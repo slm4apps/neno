@@ -1,0 +1,17 @@
+serve on port 8080
+
+when someone GETs /
+  reply with "Welcome"
+
+when someone GETs /about
+  reply with "About us"
+
+when someone POSTs /ping
+  set the header "X-Reply" to "pong"
+  reply 201 with "pong"
+
+when someone DELETEs /session
+  reply 204
+
+when someone GETs /gone
+  reply 410

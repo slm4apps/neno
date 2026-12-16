@@ -1,0 +1,16 @@
+serve on port 8080
+
+before every request
+  log "request received"
+
+before requests to /secret
+  if the header "Authorization" is not "Bearer letmein", reply 401 with "please log in"
+
+when someone GETs /
+  reply with "public page"
+
+when someone GETs /secret
+  reply with "the secret is 42"
+
+when something goes wrong
+  reply 500 with "something broke"

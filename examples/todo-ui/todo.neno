@@ -1,0 +1,26 @@
+serve on port 8080
+
+serve the files in "public"
+
+there is a table todos with title, done as true or false defaulting to false, created as a time
+
+when someone GETs /api/todos
+  find all the todos in todos
+  reply with the todos as JSON
+
+when someone POSTs /api/todos
+  the body must have a title
+  add it to todos
+  reply 201 with the new todo as JSON
+
+when someone PUTs /api/todos/:id
+  find the todo in todos whose id is the id in the path
+  if there is none, reply 404 with "not found"
+  update the todo with it
+  reply with the todo as JSON
+
+when someone DELETEs /api/todos/:id
+  find the todo in todos whose id is the id in the path
+  if there is none, reply 404 with "not found"
+  remove the todo
+  reply 204

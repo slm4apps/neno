@@ -1,0 +1,49 @@
+#!/bin/bash
+# neno-sandbox [-t SECONDS] BINARY [ARGS...]
+# On Linux (no root needed): the program runs in a scratch folder with an in-memory database, bound to 127.0.0.1,
+# with a seccomp filter (tools/sandbox/nonet) that refuses outbound connections, under a hard timeout. On an x86-64
+# machine NENO_QEMU names the qemu-aarch64 that starts the arm64 program (neno sets it).
+# On macOS: runs a binary that contains model-emitted machine code under a macOS Seatbelt profile
+# (tools/sandbox/neno.sb): outbound network only to loopback, writes only to a scratch directory
+# that is removed on exit, hard timeout (default 30 s) that kills the whole process group.
+# The server's port is the host loopback port it binds: a client on this host reaches it, nothing
+# else can. Exit status = the binary's, 124 on timeout.
+# What it does not do: it does not restrict reading (the program can read any file you can read), and it needs
+# macOS (/usr/bin/sandbox-exec). It is a guard against a wrong program reaching the network or writing files, not a
+# container.
+set -u
+secs=30
+if [ "${1:-}" = "-t" ]; then secs="$2"; shift 2; fi
+[ $# -ge 1 ] || { echo "usage: neno-sandbox [-t SECONDS] BINARY [ARGS...]" >&2; exit 2; }
+here="$(cd "$(dirname "$0")" && pwd)"
+if [ "$(uname -s)" = Linux ]; then
+  scratch="$(mktemp -d "${TMPDIR:-/tmp}/neno-sandbox.XXXXXX")"
+  pid=""
+  cleanup() { [ -n "$pid" ] && kill -TERM "$pid" 2>/dev/null && wait "$pid" 2>/dev/null; rm -rf "$scratch"; }
+  trap cleanup EXIT
+  trap 'exit 143' TERM INT HUP
+  bin="$1"; shift
+  case "$bin" in /*) ;; *) bin="$(pwd)/$bin" ;; esac   # absolute: the program starts in the scratch folder
+  cmd=("$bin" "$@")
+  [ -n "${NENO_QEMU:-}" ] && cmd=("$NENO_QEMU" "$bin" "$@")
+  guard=()
+  [ -x "$here/nonet" ] && guard=("$here/nonet")
+  ( cd "$scratch" && NENO_BIND=127.0.0.1 NENO_DB=:memory: exec timeout -k 2 "$secs" "${guard[@]}" "${cmd[@]}" ) &
+  pid=$!
+  wait "$pid"
+  status=$?
+  pid=""
+  [ "$status" = 124 ] && echo "neno-sandbox: timeout after ${secs}s, process group killed" >&2
+  exit $status
+fi
+scratch="$(mktemp -d /private/tmp/neno-sandbox.XXXXXX)"
+pid=""
+cleanup() { [ -n "$pid" ] && kill "$pid" 2>/dev/null && wait "$pid" 2>/dev/null; rm -rf "$scratch"; }
+trap cleanup EXIT
+trap 'exit 143' TERM INT HUP
+/usr/bin/perl "$here/limited.pl" "$secs" /usr/bin/sandbox-exec -D "SCRATCH=$scratch" -f "$here/neno.sb" "$@" &
+pid=$!
+wait "$pid"
+status=$?
+pid=""
+exit $status

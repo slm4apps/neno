@@ -1,0 +1,137 @@
+serve on port 8080
+
+serve the files in "public"
+
+allow requests from "*"
+
+there is a table users with username as unique, email as unique, bio, image
+there is a table credentials with email as unique, password
+there is a table articles with slug as unique, title, description, text, tag, author as a number, favorites as a number defaulting to 0, created as a time
+there is a table comments with article as a number, author as a number, text, created as a time
+there is a table favorites with user as a number, article as a number
+there is a table follows with follower as a number, target as a number
+
+when someone POSTs /api/users
+  the body must have a username and an email
+  add it to users
+  reply 201 with the new user as JSON in "user"
+
+when someone POSTs /api/credentials
+  the body must have an email and a password
+  hash the password in the body as secret
+  add it to credentials
+  set password of the new credential to the secret
+  reply 201 with "ok"
+
+when someone POSTs /api/users/login
+  find the credential in credentials whose email is the email in the body
+  if the password in the body matches the password of the credential
+    find the user in users whose email is the email in the body
+    sign a token for the id of the user as session
+    reply with the session
+  otherwise reply 422 with the error "is invalid" for "email or password"
+
+when someone GETs /api/user
+  read the token in the bearer token as person
+  if there is none, reply 401 with "login first"
+  find the user in users whose id is the person
+  reply with the user as JSON in "user"
+
+when someone GETs /api/profiles/:username
+  find the user in users whose username is the username in the path
+  if there is none, reply 404 with "no such profile"
+  reply with the user as JSON in "profile"
+
+when someone POSTs /api/profiles/:username/follow
+  read the token in the bearer token as person
+  if there is none, reply 401 with "login first"
+  find the user in users whose username is the username in the path
+  if there is none, reply 404 with "no such profile"
+  find the follow in follows whose follower is the person and target is the id of the user
+  if there is none
+    add it to follows
+    set follower of the new follow to the person
+    set target of the new follow to the id of the user
+  reply with the user as JSON in "profile"
+
+when someone GETs /api/articles
+  if the tag in the query is missing
+    find all the articles in articles
+  otherwise
+    find all the articles in articles whose tag is the tag in the query
+  sort the articles by id descending
+  show page the page in the query of articles with 10 per page
+  reply with the articles as JSON in "articles"
+
+when someone GETs /api/articles/feed
+  read the token in the bearer token as person
+  if there is none, reply 401 with "login first"
+  find all the follows in follows whose follower is the person
+  find all the articles in articles whose author is among the target of the follows
+  sort the articles by id descending
+  reply with the articles as JSON in "articles"
+
+when someone GETs /api/articles/:slug
+  find the article in articles whose slug is the slug in the path
+  if there is none, reply 404 with "no such article"
+  reply with the article as JSON in "article"
+
+when someone POSTs /api/articles
+  read the token in the bearer token as person
+  if there is none, reply 401 with "login first"
+  the body must have a title, a description and a text
+  make a slug from the title in the body as slug
+  add it to articles
+  set slug of the new article to the slug
+  set author of the new article to the person
+  reply 201 with the new article as JSON in "article"
+
+when someone PUTs /api/articles/:slug
+  read the token in the bearer token as person
+  if there is none, reply 401 with "login first"
+  find the article in articles whose slug is the slug in the path
+  if there is none, reply 404 with "no such article"
+  if the author of the article is not the person
+    reply 403 with "not your article"
+  update the article with it
+  reply with the article as JSON in "article"
+
+when someone DELETEs /api/articles/:slug
+  read the token in the bearer token as person
+  if there is none, reply 401 with "login first"
+  find the article in articles whose slug is the slug in the path
+  if there is none, reply 404 with "no such article"
+  if the author of the article is not the person
+    reply 403 with "not your article"
+  remove the article
+  reply 204
+
+when someone POSTs /api/articles/:slug/favorite
+  read the token in the bearer token as person
+  if there is none, reply 401 with "login first"
+  find the article in articles whose slug is the slug in the path
+  if there is none, reply 404 with "no such article"
+  find the favorite in favorites whose user is the person and article is the id of the article
+  if there is none
+    add it to favorites
+    set user of the new favorite to the person
+    set article of the new favorite to the id of the article
+    increase favorites of the article by 1
+  reply with the article as JSON in "article"
+
+when someone POSTs /api/articles/:slug/comments
+  read the token in the bearer token as person
+  if there is none, reply 401 with "login first"
+  find the article in articles whose slug is the slug in the path
+  if there is none, reply 404 with "no such article"
+  the body must have a text
+  add it to comments
+  set article of the new comment to the id of the article
+  set author of the new comment to the person
+  reply 201 with the new comment as JSON in "comment"
+
+when someone GETs /api/articles/:slug/comments
+  find the article in articles whose slug is the slug in the path
+  if there is none, reply 404 with "no such article"
+  find all the comments in comments whose article is the id of the article
+  reply with the comments as JSON in "comments"

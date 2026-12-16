@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 574" width="800" height="574" role="img" aria-labelledby="t d">
+<title id="t">A real build of examples/hello.neno</title>
+<desc id="d">Three source lines of hello.neno, each with the line the tool prints (ok, bytes of code, time or cached) and the hex bytes the model emitted.</desc>
+<rect x="0" y="0" width="800" height="574" rx="16" fill="#14161b"/>
+<path d="M 0 40 V 16 A 16 16 0 0 1 16 0 H 784 A 16 16 0 0 1 800 16 V 40 Z" fill="#1e2128"/>
+<circle cx="28" cy="20" r="6" fill="#ff6b5e"/>
+<circle cx="48" cy="20" r="6" fill="#ffbd4a"/>
+<circle cx="68" cy="20" r="6" fill="#5ad07a"/>
+<text x="400.0" y="25" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#a3a9b4" text-anchor="middle">Terminal</text>
+<text x="28" y="70" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" fill="#ece9e4">$ neno build examples/hello.neno --show</text>
+<text x="28" y="98" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#a3a9b4" font-weight="bold" letter-spacing="1">ENGLISH, ONE LINE</text>
+<text x="322" y="98" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#a3a9b4" font-weight="bold" letter-spacing="1">THE BYTES THE MODEL EMITTED (HEX)</text>
+<text x="28" y="124" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13.5" fill="#5eb4ea">line 5: ok (44 bytes of code, cached)</text>
+<text x="28" y="154" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15" fill="#ff8a3d">serve on port 8080</text>
+<path d="M 262 149 L 296 149" stroke="#ff8a3d" stroke-width="2" fill="none"/><polygon points="296,143 308,149 296,155" fill="#ff8a3d"/>
+<text x="322" y="154" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#ece9e4">fd 7b be a9 f3 53 01 a9 …</text>
+<text x="660" y="154" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5" fill="#a3a9b4">setup</text>
+<text x="322" y="174" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#ece9e4">70 02 40 f9 e0 03 14 aa 00 02 3f d6</text>
+<text x="660" y="174" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5" fill="#a3a9b4">d_port</text>
+<text x="322" y="194" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#ece9e4">f3 53 41 a9 fd 7b c2 a8 c0 03 5f d6</text>
+<text x="660" y="194" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5" fill="#a3a9b4">end</text>
+<line x1="28" y1="220" x2="772" y2="220" stroke="#323744"/>
+<text x="28" y="250" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13.5" fill="#5eb4ea">line 8: ok (44 bytes of code, cached)</text>
+<text x="28" y="280" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15" fill="#ff8a3d">when someone GETs /</text>
+<path d="M 262 275 L 296 275" stroke="#ff8a3d" stroke-width="2" fill="none"/><polygon points="296,269 308,275 296,281" fill="#ff8a3d"/>
+<text x="322" y="280" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#ece9e4">fd 7b be a9 f3 53 01 a9 …</text>
+<text x="660" y="280" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5" fill="#a3a9b4">setup</text>
+<text x="322" y="300" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#ece9e4">70 06 40 f9 e0 03 14 aa 00 02 3f d6</text>
+<text x="660" y="300" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5" fill="#a3a9b4">d_route</text>
+<text x="322" y="320" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#ece9e4">f3 53 41 a9 fd 7b c2 a8 c0 03 5f d6</text>
+<text x="660" y="320" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5" fill="#a3a9b4">end</text>
+<line x1="28" y1="346" x2="772" y2="346" stroke="#323744"/>
+<text x="28" y="376" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13.5" fill="#5eb4ea">line 9: ok (56 bytes of code, 12 ms)</text>
+<text x="28" y="406" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15" fill="#ff8a3d">reply with &quot;Hello, world&quot;</text>
+<path d="M 262 401 L 296 401" stroke="#ff8a3d" stroke-width="2" fill="none"/><polygon points="296,395 308,401 296,407" fill="#ff8a3d"/>
+<text x="322" y="406" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#ece9e4">fd 7b be a9 f3 53 01 a9 …</text>
+<text x="660" y="406" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5" fill="#a3a9b4">setup</text>
+<text x="322" y="426" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#ece9e4">70 22 40 f9 e0 03 14 aa 00 02 3f d6</text>
+<text x="660" y="426" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5" fill="#a3a9b4">v_str</text>
+<text x="322" y="446" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#ece9e4">70 7e 40 f9 e0 03 14 aa 00 02 3f d6</text>
+<text x="660" y="446" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5" fill="#a3a9b4">reply_text</text>
+<text x="322" y="466" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#ece9e4">f3 53 41 a9 fd 7b c2 a8 c0 03 5f d6</text>
+<text x="660" y="466" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5" fill="#a3a9b4">end</text>
+<line x1="28" y1="492" x2="772" y2="492" stroke="#323744"/>
+<text x="28" y="526" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" fill="#5eb4ea" font-weight="bold">built hello</text>
+<text x="28" y="552" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" fill="#a3a9b4">“cached” means the line cache already had the reading. … marks shortened hex.</text>
+</svg>

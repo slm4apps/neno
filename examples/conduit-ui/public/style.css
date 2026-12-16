@@ -1,0 +1,19 @@
+body { font-family: system-ui, sans-serif; background: #f4f5f7; margin: 0; }
+header { display: flex; justify-content: space-between; align-items: center; padding: .75rem 1.5rem; background: #5cb85c; color: #fff; }
+header nav { display: flex; gap: .5rem; }
+main { max-width: 44rem; margin: 1.5rem auto; background: #fff; padding: 1.5rem; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,.15); }
+form { display: flex; flex-direction: column; gap: .5rem; }
+input, textarea { padding: .5rem; font-size: 1rem; font-family: inherit; }
+button { padding: .4rem .9rem; font-size: 1rem; cursor: pointer; border: 1px solid #5cb85c; background: #fff; color: #3d8b3d; border-radius: 4px; }
+button:hover { background: #5cb85c; color: #fff; }
+header button { border-color: #fff; background: transparent; color: #fff; }
+header button:hover { background: #fff; color: #3d8b3d; }
+#msg { color: #b00020; min-height: 1.2em; }
+.card { padding: .75rem 0; border-bottom: 1px solid #eee; }
+.card a { font-size: 1.15rem; color: #333; text-decoration: none; }
+.card p { margin: .25rem 0; color: #555; }
+#dtext { white-space: pre-wrap; }
+#comments { list-style: none; padding: 0; }
+#comments li { padding: .4rem 0; border-bottom: 1px solid #eee; }
+#commentform { flex-direction: row; }
+#commentform input { flex: 1; }

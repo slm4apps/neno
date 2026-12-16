@@ -1,0 +1,1600 @@
+there is a table users with name and email	there is a table ^A1 with ^A2 and ^A3
+there is a table a with b	there is a table ^A1 with ^A2
+find the user in users whose id is the id in the path	find the ^A1 in ^A2 whose ^A3 is the ^A4 in the path
+find all the todos in todos where done is "no"	find all the ^A1 in ^A2 where ^A3 is "^A4"
+find all the users in users	find all the ^A1 in ^A2
+find the item in items whose code is the code in the query	find the ^A1 in ^A2 whose ^A3 is the ^A4 in the query
+add it to users	add it to ^A1
+update the user with it	update the ^A1 with it
+remove the user	remove the ^A1
+reply 201 with the new user as JSON	reply ^A1 with the new ^A2 as JSON
+reply with the users as JSON	reply with the ^A1 as JSON
+reply with the user	reply with the ^A1
+if there is none, reply 404 with "not found"	if there is none, reply ^A1 with "^A2"
+if the header "X-A" is the name, reply 400 with the new thing	if the header "^A1" is the ^A2, reply ^A3 with the new ^A4
+when someone GETs /a/:b	when someone GETs ^A1
+the body must have a title, a title, a price and a chefeda	the body must have a ^A1, a ^A2, a ^A3 and a ^A4
+if the price in the query is the code in the body, reply 304 with the kato in the path	if the ^A1 in the query is the ^A2 in the body, reply ^A3 with the ^A4 in the path
+reply with the name in the query	reply with the ^A1 in the query
+the body must have a name.	the body must have a ^A1.
+the body must have an email and an age	the body must have an ^A1 and an ^A2
+if the (age) in the body is less than 18, reply 400 with "too young"	if the (^A1) in the body is less than ^A2, reply ^A3 with "^A4"
+reply with the body	reply with the body
+if the x in the path is empty, reply 404 with the y in the query	if the ^A1 in the path is empty, reply ^A2 with the ^A3 in the query
+the body must have	the body must have
+set the header "X-A" to "say \"hi\""	set the header "^A1" to "^A2"
+if the header "X-Key" is missing, reply 401	if the header "^A1" is missing, reply ^A2
+when someone DELETEs /damigu1/:nemife/:katha	when someone DELETEs ^A1
+  set the header "Dorka-Selpiche" to "guvo"	  set the header "^A1" to "^A2"
+  reply 403 with ";=ABPMZkajutha947994"	  reply ^A1 with "^A2"
+  reply 380	  reply ^A1
+before requests to /thane/fecheka/dorsu/mitoka-radorri	before requests to ^A1
+  set the header "Dorboto-Migubo-Rahanlo" to "gu ~305tovone477bEz sMRzAa"	  set the header "^A1" to "^A2"
+  set the header "Vokavo" to "Is total"	  set the header "^A1" to "^A2"
+  reply 429 with ". a The ready"	  reply ^A1 with "^A2"
+when someone POSTs /neka40/lovo/fethatha_pifeka/nefene	when someone POSTs ^A1
+  set the header "Kafe-Milobo" to "   yYZWeC_sH"	  set the header "^A1" to "^A2"
+when someone GETs /:thaselvo/sello-daneche/pito	when someone GETs ^A1
+  if the amount_rahan in the body is not the bobogu34 in the body, reply 301	  if the ^A1 in the body is not the ^A2 in the body, reply ^A3
+  reply with "316"	  reply with "^A1"
+  if the sujuju31 in the query is not 5477, reply 200 with "pikNYNRID"	  if the ^A1 in the query is not ^A2, reply ^A3 with "^A4"
+  set the header "Rahanvo-Thasugu-Rivo" to "😀pifePijuguthalo"	  set the header "^A1" to "^A2"
+when someone POSTs /kathalo	when someone POSTs ^A1
+  set the header "Lomi" to "~ 153|Gukador"	  set the header "^A1" to "^A2"
+    set the header "Tobopi" to "Hanragu704"	    set the header "^A1" to "^A2"
+when someone DELETEs /hanri_jura/742/kavo	when someone DELETEs ^A1
+  set the header "Rahanlo" to ":vosuguKa"	  set the header "^A1" to "^A2"
+  set the header "Sutha-Gulo" to "Pidorto LLiMcIn nEncsf"	  set the header "^A1" to "^A2"
+  reply 410 with "NFUII"	  reply ^A1 with "^A2"
+    reply with "rabo"	    reply with "^A1"
+  reply 409 with "VotogugyuaNelobnHKr"	  reply ^A1 with "^A2"
+    set the header "Ratha" to "_ 792"	    set the header "^A1" to "^A2"
+  reply with "- are hi555 email hi Token cart436"	  reply with "^A1"
+when someone POSTs /bovo/:lomi	when someone POSTs ^A1
+  set the header "Milovo-Gutha-Vovosel" to "lJI pika794raradaohIyrBmQ"	  set the header "^A1" to "^A2"
+  set the header "Mimipi" to "Kabodor😀 {^!;>&jugu]lotoju"	  set the header "^A1" to "^A2"
+    reply 401 with "Sorry"	    reply ^A1 with "^A2"
+when someone PATCHes /kahan-loboto/:dadorsel/han-radorri	when someone PATCHes ^A1
+  set the header "Selra-Bokaka" to "botha480964wTWBul"	  set the header "^A1" to "^A2"
+  reply 409	  reply ^A1
+when someone PUTs /votomi/lobo-tha/kami/dorfe	when someone PUTs ^A1
+  set the header "Hanthasu" to ";932dorguselPidortoJnefeju"	  set the header "^A1" to "^A2"
+serve on port 3000	serve on port ^A1
+  reply 201 with "Gumidormigu"	  reply ^A1 with "^A2"
+when someone POSTs /dordada/juchemi/gulone	when someone POSTs ^A1
+  reply 202 with 665	  reply ^A1 with ^A2
+when someone POSTs /dadorda/lohanbo.jutodor/:nemi/losu	when someone POSTs ^A1
+  reply 285 with "Thalo | ="	  reply ^A1 with "^A2"
+  set the header "Jusel-Gune" to " UjFKycfdorche"	  set the header "^A1" to "^A2"
+when someone GETs /134/dorvogu/527/thatohan-loboto	when someone GETs ^A1
+  set the header "Nerika-Chetopi" to "😀 <GvZgUKBR"	  set the header "^A1" to "^A2"
+  set the header "Suvohan-Mi" to " ?|gVilO( AoKHDV~239chedada"	  set the header "^A1" to "^A2"
+    reply with " Fefevo+sWjWzMPoLgPjyS108cpyhHRQdorlopi'selrihanRcLXI"	    reply with "^A1"
+    reply with the header "Authorization"	    reply with the header "^A1"
+  if the fevolo_hanbo in the body contains "470qXIEGJM ", reply 410 with the header "Suvo-Vokavo-Migu"	  if the ^A1 in the body contains "^A2", reply ^A3 with the header "^A4"
+  reply with "thanks Invalid\n958498 Error soon sorry"	  reply with "^A1"
+when someone POSTs /selka/richeri5	when someone POSTs ^A1
+  reply 404 with "}dorri"	  reply ^A1 with "^A2"
+  reply with "NfVmxnbopi"	  reply with "^A1"
+  set the header "Mimi" to "617thabo HanmidorfenenC994"	  set the header "^A1" to "^A2"
+  reply with "Juboka %hanvopiselmi"	  reply with "^A1"
+    reply 500 with the id_hanbo in the path	    reply ^A1 with the ^A2 in the path
+when someone PUTs /pitone	when someone PUTs ^A1
+    reply with 329	    reply with ^A1
+  set the header "Radormi-Chebodor-Fera" to "KRGLCqOi{neka\\ZSnrHffAradormimigu <790  Vohanhanpife{NLQsujugSbOQk }rOnkDbWiSelrihan"	  set the header "^A1" to "^A2"
+  set the header "Han" to "gumidordacheSukaraRineguselmipiIthabovolohanyrSn_bo747dada Chelo711ZKx thahantha528cmJFAnvZ"	  set the header "^A1" to "^A2"
+  set the header "Davodor-Rache" to "elflUkteCQSNGZedamitohanmida*"	  set the header "^A1" to "^A2"
+  reply with 6585	  reply with ^A1
+  reply with "/toka"	  reply with "^A1"
+  the body must have a size, a ravori_nesutha and a hanguto	  the body must have a ^A1, a ^A2 and a ^A3
+    set the header "Toto-Suhanmi" to "tzSBnBonefe "	    set the header "^A1" to "^A2"
+when someone PATCHes /574/834	when someone PATCHes ^A1
+    reply with the chelo in the path	    reply with the ^A1 in the path
+  reply 422	  reply ^A1
+when someone PUTs /tokaju/selra	when someone PUTs ^A1
+when someone GETs /juchemi/suvo/kafefe/243	when someone GETs ^A1
+when someone GETs /nera/suvohan/vovomi/selneju-dadorri	when someone GETs ^A1
+  reply with "user and ready"	  reply with "^A1"
+when someone POSTs /seldasu/rifesu/:lopi/jucheju1	when someone POSTs ^A1
+    reply with "  IXSnDatotomi936   SYM dorri  JtcRadorri"	    reply with "^A1"
+when someone DELETEs /:karagu/selju/nehan-rami/chesu	when someone DELETEs ^A1
+  reply 401 with 4687	  reply ^A1 with ^A2
+when someone GETs /thahandor	when someone GETs ^A1
+  set the header "Suvohan-Chejuvo-Bochene" to "wOKntXklTaFgulo\\Ragu_mw/K"	  set the header "^A1" to "^A2"
+  set the header "Tha-Necheju-Fesubo" to "losello Thaselri"	  set the header "^A1" to "^A2"
+  if the jusel in the body is empty	  if the ^A1 in the body is empty
+when someone DELETEs /:gucheri/chebodor	when someone DELETEs ^A1
+  reply 401 with 55	  reply ^A1 with ^A2
+  set the header "Ririne-Votomi" to "bomisel XytAuYhr  Tosumi "	  set the header "^A1" to "^A2"
+  set the header "Dagune" to "953-22kavo"	  set the header "^A1" to "^A2"
+    reply 405 with "_ kane"	    reply ^A1 with "^A2"
+  set the header "Seltovo" to "*/日本語 325RipiViNqC"	  set the header "^A1" to "^A2"
+  if the but in the query is more than 983, reply with 15	  if the ^A1 in the query is more than ^A2, reply with ^A3
+  set the header "Bosel-Sugu-Michesel" to "failed those"	  set the header "^A1" to "^A2"
+  otherwise reply with the when in the query	  otherwise reply with the ^A1 in the query
+when someone POSTs /todabo/:riguche_tofe/:q	when someone POSTs ^A1
+  set the header "Dadorda" to "jukalotharihanqJwEVgSYF#AXLudA"	  set the header "^A1" to "^A2"
+  set the header "Toto" to "SelvoHanfe"	  set the header "^A1" to "^A2"
+  set the header "Dahan-Bopi-Cheda" to "rathadorvogu653"	  set the header "^A1" to "^A2"
+  set the header "Nekara-Gunemi-Thahantha" to "日本語EHmELoew!UBvwTS"	  set the header "^A1" to "^A2"
+  set the header "Michesu" to "dormisuxoTRCdvmisu"	  set the header "^A1" to "^A2"
+  if the token in the query contains "&) 205thavosel^?Seltha185(*Iselneju oVv683Ravoribovo", reply with "KpDWvVbXlTSelmicherira"	  if the ^A1 in the query contains "^A2", reply with "^A3"
+  if the header "Kathalo-Juchemi-Selmi" is missing	  if the header "^A1" is missing
+when someone PUTs /thajuka/:chetopi/:dada	when someone PUTs ^A1
+when someone DELETEs /gumi_suhan/hanragu18/447	when someone DELETEs ^A1
+when someone PUTs /milo.jukalo/:page	when someone PUTs ^A1
+  set the header "Lomi-Mibo-Bonesu" to "@loriEPDaLohan"	  set the header "^A1" to "^A2"
+  set the header "Nemife-Gukador" to "fetolo"	  set the header "^A1" to "^A2"
+when someone GETs /:nemi	when someone GETs ^A1
+  set the header "Chefevo" to "VRFhHej! IwZgdh!w?gzmPEbZ"	  set the header "^A1" to "^A2"
+  set the header "Hanravo-Milovo-Michesu" to "mihanlo"	  set the header "^A1" to "^A2"
+  set the header "Thato" to "account 307 items No Items please to"	  set the header "^A1" to "^A2"
+  otherwise reply with the thasu in the query	  otherwise reply with the ^A1 in the query
+  set the header "Toto" to "fetobo"	  set the header "^A1" to "^A2"
+when someone DELETEs /ravo.tora	when someone DELETEs ^A1
+  reply with 106	  reply with ^A1
+    reply 204 with "D"	    reply ^A1 with "^A2"
+  set the header "Dathavo-Surife-Hanravo" to "fera]]Selhansu"	  set the header "^A1" to "^A2"
+  set the header "Lotoju-Bosel" to "fethatha gnselkafegumithatoqtoIvvaP58votoju888gumidor Rafefe_dadordaDadorri882Supi rifesuéricheri^_ uJV$$dabofetofe[ GrcheneMihanlogu LochedZARhaNS|"	  set the header "^A1" to "^A2"
+    reply with the rimi in the query	    reply with the ^A1 in the query
+    reply with 5168	    reply with ^A1
+  reply with " michehan"	  reply with "^A1"
+  set the header "Ritoche-Radara" to " :396stQAu  _fepi  nesu!"	  set the header "^A1" to "^A2"
+  set the header "Selka" to "PPuIak"	  set the header "^A1" to "^A2"
+  if the password in the path is missing, reply with "792julobo"	  if the ^A1 in the path is missing, reply with "^A2"
+  otherwise reply with the body	  otherwise reply with the body
+  log the tovo in the query	  log the ^A1 in the query
+  reply with 55	  reply with ^A1
+serve on port 65379	serve on port ^A1
+when someone DELETEs /622	when someone DELETEs ^A1
+    reply 503	    reply ^A1
+  set the header "Gumi-Rimi-Fethatha" to "  33yWkNXmRRnesu47JIWfhWHwFq"	  set the header "^A1" to "^A2"
+    set the header "Selhan-Bobo-Milobo" to "chetopi"	    set the header "^A1" to "^A2"
+  reply 401 with 530	  reply ^A1 with ^A2
+    reply with 2	    reply with ^A1
+  set the header "Rifesu" to " nOodYxYxlfAgyzi juju568FTkOt"	  set the header "^A1" to "^A2"
+when someone PATCHes /dabofe35/lotoju29/:daguvo/fepi	when someone PATCHes ^A1
+when someone PATCHes /:bochegu/lodasel_nefeto/kasu97/guhanka	when someone PATCHes ^A1
+  set the header "Dabo-Hanmi-Milobo" to "_604)BEKsAdabomihan _:yxBblOhH vokavoselriSupichejuvoGuselda490hanmidorkaLotofefekada-+tosumimichesu@ FtQLoVG786guloneAgBdtXAN861"	  set the header "^A1" to "^A2"
+  if the name10 in the body is less than the seldaka10 in the path	  if the ^A1 in the body is less than the ^A2 in the path
+when someone GETs /:ravori	when someone GETs ^A1
+when someone POSTs /rilora60/904	when someone POSTs ^A1
+  set the header "Seldasu-Michesel-Rifesu" to "shWAVndlSZoFg"	  set the header "^A1" to "^A2"
+when someone PATCHes /:tosumi/nera/seldasu	when someone PATCHes ^A1
+    set the header "Vovosel" to "KKk"	    set the header "^A1" to "^A2"
+  if the count in the body contains " DDFkh<", reply 202 with the rafe in the body	  if the ^A1 in the body contains "^A2", reply ^A3 with the ^A4 in the body
+  reply with 2967	  reply with ^A1
+  set the header "Jutodor" to "(#^bRUtodabo"	  set the header "^A1" to "^A2"
+  set the header "Kapi-Torira" to "BPtovoneyOo ragu;HjCQJV"	  set the header "^A1" to "^A2"
+  if the bovo_sukara in the path is missing, reply 401	  if the ^A1 in the path is missing, reply ^A2
+when someone DELETEs /:chelori/:juboche	when someone DELETEs ^A1
+  set the header "Sudorsel-Julobo-Selpiche" to "AvUJyU=neguboDü Selneju"	  set the header "^A1" to "^A2"
+  set the header "Fethaju" to "sorry your : Welcome without"	  set the header "^A1" to "^A2"
+  set the header "Hanpife-Rifesu-Minetha" to "selmidorsu@  han"	  set the header "^A1" to "^A2"
+  set the header "Bo" to "USnQorilora"	  set the header "^A1" to "^A2"
+  if the lora in the query is more than 3, reply 401	  if the ^A1 in the query is more than ^A2, reply ^A3
+  reply with "%ü^"	  reply with "^A1"
+  set the header "Selneju-Gutha" to "932suhan709Guka576cherihan"	  set the header "^A1" to "^A2"
+  set the header "Tosu" to "neneTg TinSC177@RVRXo"	  set the header "^A1" to "^A2"
+  set the header "Lohanbo-Dabofe" to "e@selbomichesu^752NFHGInqvSr"	  set the header "^A1" to "^A2"
+  reply 201 with "__ "	  reply ^A1 with "^A2"
+  reply with "[wBYkafedorlopi:nyGXij  oHQY)kchelone.CpXtJYOUtharivohanka288xBYsutharirine589 [ 78jukagumitoguselda(Ravodaloda? 502cgQJTsX%cheda"	  reply with "^A1"
+  set the header "Lopida-Cherihan-Suhan" to "  |#"	  set the header "^A1" to "^A2"
+when someone POSTs /ravo12/rifene.bohan	when someone POSTs ^A1
+  reply 302 with 588	  reply ^A1 with ^A2
+  reply 500 with 708	  reply ^A1 with ^A2
+  set the header "Dahan-Suka" to "radorMfHZQR"	  set the header "^A1" to "^A2"
+    reply with 905	    reply with ^A1
+  set the header "Vokavo-Nera-Rarada" to "shKGTyJPselnehanthasu["	  set the header "^A1" to "^A2"
+when someone PUTs /:daneri/:migubo/sudorju_kato	when someone PUTs ^A1
+  set the header "Juche" to "FqzPSBHVue)dorboju seljubothanexfnxktokarahanpigunefene   /VcAMAx+chetopi{MLchetopineju %86hanthariOXJ xAgioURavojumilovo"	  set the header "^A1" to "^A2"
+  set the header "Seldaka-Mikaka" to "ürafefe185"	  set the header "^A1" to "^A2"
+  set the header "Dorsu" to "952> lSTH bovo245ThahanthapErkwduMimipitoto 313→HdwkljvygNkmfRVLXrCunfekadaqfmlM CVofe;958 karagu  <=raselsel "	  set the header "^A1" to "^A2"
+when someone DELETEs /:tomi	when someone DELETEs ^A1
+  set the header "Thaselri" to "764#%Daguvo NPzibjUQ"	  set the header "^A1" to "^A2"
+  if the page in the body contains " r+→aykds", reply 429 with the body	  if the ^A1 in the body contains "^A2", reply ^A3 with the body
+  set the header "Tosel-Guselhan" to "Ririne"	  set the header "^A1" to "^A2"
+when someone PUTs /hanvopi	when someone PUTs ^A1
+  otherwise reply 429 with 6752	  otherwise reply ^A1 with ^A2
+  if the done in the body is missing, reply with ">éuydFA"	  if the ^A1 in the body is missing, reply with "^A2"
+  set the header "Dorche" to "  xpYjuchemi# PwlN"	  set the header "^A1" to "^A2"
+  otherwise reply 301 with "396651&"	  otherwise reply ^A1 with "^A2"
+  reply with " QTochetha  'O'Riche\"XIDbs"	  reply with "^A1"
+when someone GETs /sukara48/migubo18/891/305	when someone GETs ^A1
+  reply 500 with "fecheka"	  reply ^A1 with "^A2"
+    set the header "Vora-Nerika-Bomisel" to ""	    set the header "^A1" to "^A2"
+  set the header "Rahan" to "Misu iOAutAX941660cuYtBLuvNxkakWHRBjuloboHuMPIYOv,loselgu743dorkamiIMThahandorJulobo|LdnHmilovo|e604"	  set the header "^A1" to "^A2"
+    set the header "Mihan" to "aXLHRFM525nefera[ 444 EQtnMUHk"	    set the header "^A1" to "^A2"
+when someone PATCHes /dorsudor/tharira/:neselra/vone.selbomi	when someone PATCHes ^A1
+when someone DELETEs /dorhansu39/:suboto	when someone DELETEs ^A1
+    reply 204 with the rabone in the body	    reply ^A1 with the ^A2 in the body
+  reply with 2124	  reply with ^A1
+    reply 259 with "*dorfeMRuHm "	    reply ^A1 with "^A2"
+  reply 202 with " xeInOCJPHSEjselju"	  reply ^A1 with "^A2"
+    reply 403 with the selju41 in the query	    reply ^A1 with the ^A2 in the query
+  reply 280 with "nqkSNrmidane 315FOKZLP RNocXO"	  reply ^A1 with "^A2"
+  log the selbo in the path	  log the ^A1 in the path
+  reply 562 with " 609wgrveI"	  reply ^A1 with "^A2"
+  otherwise reply 304 with the count36 in the query	  otherwise reply ^A1 with the ^A2 in the query
+  if the gufegu in the body is not "?hTXU", reply 429 with "sel"	  if the ^A1 in the body is not "^A2", reply ^A3 with "^A4"
+    reply 201 with the body	    reply ^A1 with the body
+when someone PATCHes /fefe/daneri/:bovo/:cherimi	when someone PATCHes ^A1
+    reply with "fecheka"	    reply with "^A1"
+  set the header "Loselgu-Dathane" to "→AeNZG~543\\neju"	  set the header "^A1" to "^A2"
+when someone GETs /318/gukador83	when someone GETs ^A1
+when someone PATCHes /:ritoche	when someone PATCHes ^A1
+  set the header "Sujuju-Tomiri-Dorhansu" to "WQXpK Hanbolodami674RRIROxKQ"	  set the header "^A1" to "^A2"
+  set the header "Tocheri" to " \\"	  set the header "^A1" to "^A2"
+  reply 304 with 8	  reply ^A1 with ^A2
+  set the header "Pitone-Surife" to "60TokaLtGCEoOfVlOH '   selkapi"	  set the header "^A1" to "^A2"
+  set the header "Migu-Lopida-Kabodor" to " QdYSGulone% yp=!d& {190hHxK"	  set the header "^A1" to "^A2"
+    reply with "w} selrari"	    reply with "^A1"
+  if the michehan_dorfene in the query is more than 8	  if the ^A1 in the query is more than ^A2
+  reply 201 with 390	  reply ^A1 with ^A2
+  set the header "Kami" to "RitochedPzKTolo"	  set the header "^A1" to "^A2"
+when someone PATCHes /pirato	when someone PATCHes ^A1
+when someone GETs /:neju/161	when someone GETs ^A1
+when someone PUTs /gurigu48/fetobo	when someone PUTs ^A1
+  reply 410 with "Found Again"	  reply ^A1 with "^A2"
+  reply 400 with "Bobogu NVYVvqZedorfeBofefe"	  reply ^A1 with "^A2"
+when someone DELETEs /bonesu	when someone DELETEs ^A1
+  if the nerika in the body is "fqedKVSqWbyV", reply with "femi  netoda"	  if the ^A1 in the body is "^A2", reply with "^A3"
+  set the header "Negubo" to "mgVvrKPw"	  set the header "^A1" to "^A2"
+  set the header "Michehan" to "token"	  set the header "^A1" to "^A2"
+  reply 204 with "fethaFethajuhLejDJs825GHHRv#Nekahanthari nefene49Fsuhanmi =771rivori890tr404127ulAJOu*851KHSGQoPCpicheto"	  reply ^A1 with "^A2"
+  if the age in the body is missing, reply 422	  if the ^A1 in the body is missing, reply ^A2
+  set the header "Miri" to "?$thada"	  set the header "^A1" to "^A2"
+    reply 200 with "|NhriqzGtn"	    reply ^A1 with "^A2"
+when someone PATCHes /tharivo53/radormi/dormisu37	when someone PATCHes ^A1
+when someone PATCHes /tomi	when someone PATCHes ^A1
+  reply with "592"	  reply with "^A1"
+  reply 501 with the price in the path	  reply ^A1 with the ^A2 in the path
+  set the header "Selrari-Nesu-Thalo" to "qHykMsqbotha500rivorithahandorvurqNTFNd juchemi{@abPMisu guIP thahanthaselrari431"	  set the header "^A1" to "^A2"
+    reply 204 with "picheka"	    reply ^A1 with "^A2"
+  if the voche38 in the body is not "chegufe", reply 201	  if the ^A1 in the body is not "^A2", reply ^A3
+when someone GETs /231	when someone GETs ^A1
+  set the header "Thahantha-Totomi-Chene" to "% BdEZjlY371"	  set the header "^A1" to "^A2"
+  set the header "Midane-Bokaka-Tokaju" to "'Ravori$Ic:FcYCBGuka"	  set the header "^A1" to "^A2"
+  set the header "Pidor-Suka" to "then"	  set the header "^A1" to "^A2"
+when someone PUTs /chehanfe/thagu/vodor/:sujuju	when someone PUTs ^A1
+  set the header "Chene-Losello" to ")iNrador"	  set the header "^A1" to "^A2"
+  if the dorkami in the body contains "dorda"	  if the ^A1 in the body contains "^A2"
+    reply 200 with 196	    reply ^A1 with ^A2
+when someone DELETEs /lopi/:hanpigu/hanvofe/vorine41	when someone DELETEs ^A1
+  the body must have a thasu, a thache and a riju	  the body must have a ^A1, a ^A2 and a ^A3
+  if the karagu in the query is more than 46, reply 200	  if the ^A1 in the query is more than ^A2, reply ^A3
+  set the header "Raselsel" to "pifefethatha"	  set the header "^A1" to "^A2"
+when someone POSTs /rimimi/:guthaka	when someone POSTs ^A1
+  otherwise reply 205 with the header "Cookie"	  otherwise reply ^A1 with the header "^A2"
+  if the selra in the body is not "mihanRk"	  if the ^A1 in the body is not "^A2"
+  reply 500 with "fZOPXgM"	  reply ^A1 with "^A2"
+  set the header "Guthasu-Tobopi" to "545midane\"kapi  Fera"	  set the header "^A1" to "^A2"
+  set the header "Jucheju-Tosumi-Pika" to "'dorcheqUoASuK"	  set the header "^A1" to "^A2"
+when someone DELETEs /:dadorda/vovomi/kabodor-neka/kabo16	when someone DELETEs ^A1
+before requests to /rifesu-kathalo/450/rathaju	before requests to ^A1
+  reply with "lobotML145[dorhanselUxacéeQdGT"	  reply with "^A1"
+    reply 204 with the title in the query	    reply ^A1 with the ^A2 in the query
+  reply 405 with 2254	  reply ^A1 with ^A2
+    reply with 894	    reply with ^A1
+  set the header "Lopilo-Bobo-Hansugu" to " HYxIuntodahan"	  set the header "^A1" to "^A2"
+  reply 404 with ""	  reply ^A1 with "^A2"
+  set the header "Suhanmi" to " lora"	  set the header "^A1" to "^A2"
+  if the header "Content-Type" contains "_→lYNloraBhZKrsZU", reply 304	  if the header "^A1" contains "^A2", reply ^A3
+when someone PATCHes /:rira/:pivo	when someone PATCHes ^A1
+  otherwise reply 401 with "DahanmGtzB"	  otherwise reply ^A1 with "^A2"
+  reply 404 with "it292 they deleted. 84 users-528"	  reply ^A1 with "^A2"
+  set the header "Dorda-Ravo-Torira" to "voraKane<FVlqyxx"	  set the header "^A1" to "^A2"
+    reply 245 with 426330166	    reply ^A1 with ^A2
+when someone PUTs /rimimi2	when someone PUTs ^A1
+  set the header "Kabodor-Tolo" to "',/{/dorriAnXUBbl  354 Qbogu)841selmira-tNnetot\\968guloneoCherimi355dadorri!RM 779suthaRhkiQQUZriguche ?TixekQD vUkaritharifesuneselhan"	  set the header "^A1" to "^A2"
+  set the header "Votomi-Piripi" to "928"	  set the header "^A1" to "^A2"
+  reply 301 with "= BuN"	  reply ^A1 with "^A2"
+    reply with "rachedor"	    reply with "^A1"
+  if the dadorri in the body is " %694"	  if the ^A1 in the body is "^A2"
+  set the header "Jumika-Hansugu-Nedor" to "BRIEQ~#%é Lghrv mCQBx 286ADVselthabofemiNYBqAlmfetha538 272selhansuvofe damiguBoravovolodorchemi*rtcKc VbRp483\"#928hansugudatosel.AjFL'168i^Selkapi"	  set the header "^A1" to "^A2"
+  reply with "711-- help667"	  reply with "^A1"
+  reply 405 with 532	  reply ^A1 with ^A2
+  set the header "Fene" to "quuZUon=PSNux=Tohanchegu"	  set the header "^A1" to "^A2"
+    reply 409 with the limit in the query	    reply ^A1 with the ^A2 in the query
+when someone GETs /volohan_thatohan/:guselhan/rika51/:thaselvo	when someone GETs ^A1
+when someone PUTs /picheka/lohan35/nera	when someone PUTs ^A1
+  reply with ")SQKdLoche_Dadorri"	  reply with "^A1"
+  reply with 4693	  reply with ^A1
+  set the header "Dorgusel-Selvo-Da" to "nefejuBZL}$gmk346dfaLk * rquaCWRgrahanlolobotoxIOBuskl →pOrFN→ >rahanvo786\"633loche;701mhNetoSurife956 dorriTjVmichesukayuioeütopi"	  set the header "^A1" to "^A2"
+when someone GETs /:ritoche	when someone GETs ^A1
+when someone GETs /ritoche/fetha/totomi/:juri	when someone GETs ^A1
+  set the header "Lopilo" to "!  428fefeoyYtharadatodabo"	  set the header "^A1" to "^A2"
+  otherwise reply with the page_dorgusel in the query	  otherwise reply with the ^A1 in the query
+  set the header "Gufegu" to "chelone"	  set the header "^A1" to "^A2"
+serve on port 774	serve on port ^A1
+  set the header "Kahan-Femito-Gusu" to "BpGNT 398&FdOnyzKTRatorahanlo"	  set the header "^A1" to "^A2"
+  if the seldasu in the body is 6, reply 301 with "zVpy89KWf sPlH."	  if the ^A1 in the body is ^A2, reply ^A3 with "^A4"
+when someone PATCHes /thajuka-guripi/selmipi/912	when someone PATCHes ^A1
+  set the header "Nefera" to "275 or"	  set the header "^A1" to "^A2"
+    reply with "fnrEjcSaDjSuCpGLQGtharara/piridor"	    reply with "^A1"
+when someone DELETEs /:daneri	when someone DELETEs ^A1
+  set the header "Logu" to "448DadorselQno#"	  set the header "^A1" to "^A2"
+  set the header "Tothalo-Kapi-Rahanvo" to "jucheju"	  set the header "^A1" to "^A2"
+when someone DELETEs /pijuka57	when someone DELETEs ^A1
+when someone POSTs /dorfe/rabone_mi/gulo/dadorsel	when someone POSTs ^A1
+  set the header "Nesu-Pidorto-Rigupi" to " kz&nefene852bobogu"	  set the header "^A1" to "^A2"
+  reply 217 with "#*483nemi"	  reply ^A1 with "^A2"
+when someone POSTs /selrari/tharara5/:thabo/neselhan	when someone POSTs ^A1
+serve on port 8000	serve on port ^A1
+  set the header "Chefevo-Thapiri" to "cferiraYjyQSuL"	  set the header "^A1" to "^A2"
+  reply with " cherihanfeto_lomi"	  reply with "^A1"
+when someone GETs /:mimipi	when someone GETs ^A1
+when someone GETs /:hanselra/kasu	when someone GETs ^A1
+  log 5032	  log ^A1
+when someone PATCHes /hangu/:kasu	when someone PATCHes ^A1
+  reply 286 with 41842601	  reply ^A1 with ^A2
+when someone POSTs /jupi.su/fekada/mitoka/:phone	when someone POSTs ^A1
+    reply with "→GvayRGN"	    reply with "^A1"
+  if the role in the query is not 3110	  if the ^A1 in the query is not ^A2
+  log the price in the path	  log the ^A1 in the path
+  if the pichesel in the body is "Xrin/thalo996593Rato    637ibjjI"	  if the ^A1 in the body is "^A2"
+    reply with the q31 in the body	    reply with the ^A1 in the body
+    set the header "Daneche-Selsu" to "tKN$| >Sutha"	    set the header "^A1" to "^A2"
+    reply 500 with "  surife"	    reply ^A1 with "^A2"
+  set the header "Guselda-Dorsel" to "ü408CoSoUoos"	  set the header "^A1" to "^A2"
+  if the gulone in the body contains "Dorfe."	  if the ^A1 in the body contains "^A2"
+when someone PATCHes /rabopi/674/tharivo43/:tothalo/:title85	when someone PATCHes ^A1
+  reply 304 with "WZAM \tchedadaThaneqzyMzQBU"	  reply ^A1 with "^A2"
+  reply 445 with the page53 in the body	  reply ^A1 with the ^A2 in the body
+    reply 400 with 98	    reply ^A1 with ^A2
+  set the header "Fepi-Dorkaka" to "hanragu58518QCEx"	  set the header "^A1" to "^A2"
+    reply with the phone in the body	    reply with the ^A1 in the body
+  reply 401 with "PtQm 442 "	  reply ^A1 with "^A2"
+  the body must have a phone_thavosel	  the body must have a ^A1
+when someone PATCHes /dada-hanlo/guthasu95	when someone PATCHes ^A1
+when someone POSTs /chedor_hanthalo/selju_chedor	when someone POSTs ^A1
+  reply with "TTCyX vokavo"	  reply with "^A1"
+when someone POSTs /ririne99/dahan77/chedor/boda	when someone POSTs ^A1
+  set the header "Todahan-Mikaka" to "日本語840totomi"	  set the header "^A1" to "^A2"
+  reply 502 with 8078	  reply ^A1 with ^A2
+when someone GETs /nera-kabo/fetha	when someone GETs ^A1
+  set the header "Daloda" to "selmipi"	  set the header "^A1" to "^A2"
+  if the later in the path is empty	  if the ^A1 in the path is empty
+  set the header "Voneda-Bonehan" to "fedatha(~miguboxzBGVZK"	  set the header "^A1" to "^A2"
+  reply with 1439	  reply with ^A1
+  set the header "Sudasu-Fene" to "\""	  set the header "^A1" to "^A2"
+  set the header "Su-Selvo-Mivo" to "\\joxi >! chetopi$   "	  set the header "^A1" to "^A2"
+  set the header "Dathane" to "994Gsufeche251295jcmBriUKOYpYe"	  set the header "^A1" to "^A2"
+when someone POSTs /:chefeda	when someone POSTs ^A1
+  set the header "Chedor" to " 763KaranenechejuJsurife"	  set the header "^A1" to "^A2"
+  set the header "Sukara-Lotosu-Boche" to "tokara fesubo"	  set the header "^A1" to "^A2"
+  set the header "Tharada-Hanbo" to "\\=928>#968vtRS"	  set the header "^A1" to "^A2"
+  set the header "Rathaju" to "Todahan~"	  set the header "^A1" to "^A2"
+  set the header "Dorboto" to "Cherihan$!287804 787"	  set the header "^A1" to "^A2"
+  otherwise reply 301 with the body	  otherwise reply ^A1 with the body
+when someone POSTs /:gulone/dorboju/:gupilo/chefe	when someone POSTs ^A1
+  if the header "X-Token" contains ".  IvrbBMgf", reply with 4	  if the header "^A1" contains "^A2", reply with ^A3
+  set the header "Bofemi" to "FVulChQUNUdbomisel"	  set the header "^A1" to "^A2"
+  set the header "Thavosel" to "BYEo!ATrUtBZ日本語;GbPEkI"	  set the header "^A1" to "^A2"
+  set the header "Chejuvo-Rifene-Fepi" to " 395 jARwbqtMilo *picheto"	  set the header "^A1" to "^A2"
+  reply 384 with 356625	  reply ^A1 with ^A2
+when someone POSTs /todaju	when someone POSTs ^A1
+  if the nemi in the body is not 2, reply 501 with the body	  if the ^A1 in the body is not ^A2, reply ^A3 with the body
+  reply 403 with "BZlB😀903michesunebo/ 'tQAFVXXvaSRzJ😀"	  reply ^A1 with "^A2"
+  reply 502 with 974	  reply ^A1 with ^A2
+  reply 401 with 5	  reply ^A1 with ^A2
+  set the header "Fedatha" to "- 710"	  set the header "^A1" to "^A2"
+  if the those in the path is empty	  if the ^A1 in the path is empty
+  set the header "Su" to ""	  set the header "^A1" to "^A2"
+when someone PATCHes /tokara.gune/bochene/rika	when someone PATCHes ^A1
+when someone GETs /690	when someone GETs ^A1
+when someone GETs /dorthami86/hanfe_chelori	when someone GETs ^A1
+  if the pimi in the query is 8	  if the ^A1 in the query is ^A2
+  reply 205	  reply ^A1
+  log the bonehan in the body	  log the ^A1 in the body
+  if the header "Cookie" is not the body, reply 301 with "314 Ready"	  if the header "^A1" is not the body, reply ^A2 with "^A3"
+  reply with 7	  reply with ^A1
+    reply with "pidortofigY"	    reply with "^A1"
+  set the header "Seldaka-Ratha-Bonesu" to ""	  set the header "^A1" to "^A2"
+  set the header "Dorboto-Rabone-Boravo" to "uJqbwPCVqpKanefetoKHSzsRz"	  set the header "^A1" to "^A2"
+  reply with "kd\tsusel292vo"	  reply with "^A1"
+  reply 403 with "thakajukalo😀 %f toselfegumi[?radarakafefeSWdtCX406$bohanto.  GWMGpE262aWzwprrKkXI voneda870)éradorXfMJou  ]kajuneYydBHtQ  \nbodor] WG *613tznBlpHg\tflawC"	  reply ^A1 with "^A2"
+  set the header "Riguche-Selra-Radorri" to "~#ZQJPWTYM"	  set the header "^A1" to "^A2"
+  otherwise reply 409 with "3fegu"	  otherwise reply ^A1 with "^A2"
+  set the header "Tokaju-Votogu-Rathaju" to " HanthasususelFedatha"	  set the header "^A1" to "^A2"
+  set the header "Ritoche-Botha-Dorchemi" to " üMigudor"	  set the header "^A1" to "^A2"
+  set the header "Lora" to "r"	  set the header "^A1" to "^A2"
+  set the header "Dorboju-Hanhan" to " welcome"	  set the header "^A1" to "^A2"
+  set the header "Guselhan" to "kovJknCtofe~😀 964oiNjp"	  set the header "^A1" to "^A2"
+  otherwise reply 400 with "Suvohan"	  otherwise reply ^A1 with "^A2"
+  reply with 1389	  reply with ^A1
+  reply 403 with "Home?- You for or invalid226\n : soon"	  reply ^A1 with "^A2"
+  set the header "Kafe-Guselhan-Selpiche" to "Feche femi 107Vonene"	  set the header "^A1" to "^A2"
+    set the header "Ritoche-Toka-Nejuju" to "_da"	    set the header "^A1" to "^A2"
+  if the username in the query is less than 13, reply with "picheto"	  if the ^A1 in the query is less than ^A2, reply with "^A3"
+  set the header "Piripi" to "ohcfFuc xCorlWDT "	  set the header "^A1" to "^A2"
+  reply with "juN$ECbmEK"	  reply with "^A1"
+  reply with "@$seljuMigubo317VGloOwUWxSL"	  reply with "^A1"
+    reply 304 with "pnCwxrH  586éZTKvonedadorlopicRE;555%521LvrLSkNIL}"	    reply ^A1 with "^A2"
+  set the header "Ravo-Netoda-Dorkami" to "oaDbVAUxpife}785 Sudorju"	  set the header "^A1" to "^A2"
+when someone DELETEs /:chedor/:mi/:limit	when someone DELETEs ^A1
+  if the mimipi_tharara in the body is less than 6302, reply 503 with " dorka"	  if the ^A1 in the body is less than ^A2, reply ^A3 with "^A4"
+when someone PUTs /dorchemi/dorvogu/nera-kami/selmi.selneche	when someone PUTs ^A1
+  set the header "Kato-Pidahan-Suka" to ""	  set the header "^A1" to "^A2"
+  if the email in the body is more than 173, reply 401	  if the ^A1 in the body is more than ^A2, reply ^A3
+  set the header "Chejuvo-Pife" to ">"	  set the header "^A1" to "^A2"
+  the body must have a dorboju, a dahan, an owner, a nesu and an age	  the body must have a ^A1, a ^A2, an ^A3, a ^A4 and an ^A5
+  if the supi in the body is missing, reply with the role in the path	  if the ^A1 in the body is missing, reply with the ^A2 in the path
+when someone PUTs /guvo/kabodor39/99	when someone PUTs ^A1
+  reply with ", Items has142 page: Welcome You"	  reply with "^A1"
+  set the header "Selpiche-Vorine-Karane" to " &!SZEvdZk"	  set the header "^A1" to "^A2"
+  set the header "Lopilo" to "fekadagulone:JZQRjtgQ"	  set the header "^A1" to "^A2"
+  reply 304 with the gu in the query	  reply ^A1 with the ^A2 in the query
+when someone PUTs /dorsu48/:ririne/hanthari/:lora	when someone PUTs ^A1
+when someone PATCHes /voche	when someone PATCHes ^A1
+  log the gupibo in the query	  log the ^A1 in the query
+when someone GETs /:kagu/15	when someone GETs ^A1
+when someone PUTs /cherira/:gucheri/juchemi28/:later	when someone PUTs ^A1
+when someone GETs /90/rathaju/fefe19/cherira94/:guhanto/:bogu	when someone GETs ^A1
+  reply with 6239	  reply with ^A1
+  otherwise reply 304 with "'770pipihan"	  otherwise reply ^A1 with "^A2"
+  if the status93 in the body is less than the price in the query, reply with 8	  if the ^A1 in the body is less than the ^A2 in the query, reply with ^A3
+    set the header "Chefeda" to "gZW [ pijugu"	    set the header "^A1" to "^A2"
+  set the header "Fecheka-Tocheri" to "afIATbbokaka"	  set the header "^A1" to "^A2"
+  set the header "Boda-Fekada-Daju" to "%Bohanto 'GBxE101Hanthalo"	  set the header "^A1" to "^A2"
+  reply with "tJZNCTST"	  reply with "^A1"
+  reply with "\\dathavokahanhanfe\\yhxEy"	  reply with "^A1"
+  set the header "Hanmida" to "474ViRqneselra<stWpWSighanbolo"	  set the header "^A1" to "^A2"
+  set the header "Mipida" to "selmipikirchedor"	  set the header "^A1" to "^A2"
+  reply 221	  reply ^A1
+  set the header "Lodorsu-Kaneka" to "672daguvo% migudor tobopi "	  set the header "^A1" to "^A2"
+  the body must have a selsu, a limit and a name	  the body must have a ^A1, a ^A2 and a ^A3
+  reply with "365 Refund World in748' paid"	  reply with "^A1"
+  reply with "?  WyrXvHIt"	  reply with "^A1"
+  if the header "X-Request-Id" is missing	  if the header "^A1" is missing
+  set the header "Rilora-Chelo" to " IHm cheneHOOLEwhL)ritoche"	  set the header "^A1" to "^A2"
+  if the done in the body is empty	  if the ^A1 in the body is empty
+  log the fetolo in the path	  log the ^A1 in the path
+  set the header "Rathaju" to "kaborachedorjmMJZdWj~oZERitoka'<844~selsumigubodalodaUdboUbGupilo\"923tokaju"	  set the header "^A1" to "^A2"
+  if the header "Suka-Ravoju-Fethaju" contains "selthafetoRifenekatha-NovBnCdU,364dador{selsuhan", reply 403	  if the header "^A1" contains "^A2", reply ^A3
+  if the amount in the query is empty, reply 200 with ""	  if the ^A1 in the query is empty, reply ^A2 with "^A3"
+  set the header "Migudor-Bochene" to "Milo:DalodanhanselsRxibthD Z "	  set the header "^A1" to "^A2"
+  reply 502 with 16	  reply ^A1 with ^A2
+  if the header "Neto-Juboche" is missing	  if the header "^A1" is missing
+  otherwise reply 324	  otherwise reply ^A1
+  the body must have a code, a jukagu and a token	  the body must have a ^A1, a ^A2 and a ^A3
+  reply 405 with "YKt fE 277, NhgHCGy"	  reply ^A1 with "^A2"
+  reply 409 with " 18hanlothachedaOlZONpoLfetha"	  reply ^A1 with "^A2"
+  set the header "Chene-Bonefe-Kabo" to "730 That this If created right259"	  set the header "^A1" to "^A2"
+    reply 598 with "VeBy?AC"	    reply ^A1 with "^A2"
+    reply with 817	    reply with ^A1
+  reply 446	  reply ^A1
+when someone PUTs /riguche/juche/kaneka	when someone PUTs ^A1
+  reply 422 with 5121	  reply ^A1 with ^A2
+when someone PUTs /:nesutha/fetobo50/949/nesu	when someone PUTs ^A1
+    set the header "Chedor-Chefeda" to "wTzcOaG"	    set the header "^A1" to "^A2"
+  set the header "Rahanvo" to "600Fegu"	  set the header "^A1" to "^A2"
+  set the header "Hanguto" to "yQFXxi "	  set the header "^A1" to "^A2"
+  set the header "Midane-Tharivo-Seldasu" to "yiYYkFN113364_<fegumi! lXdtleD"	  set the header "^A1" to "^A2"
+  set the header "Bohanto" to " 998hanka😀}fNmahannebokaka"	  set the header "^A1" to "^A2"
+  otherwise reply 422 with the color70 in the body	  otherwise reply ^A1 with the ^A2 in the body
+  reply 253	  reply ^A1
+  reply with 67	  reply with ^A1
+  log "?pkHFwtV"	  log "^A1"
+when someone DELETEs /juvovo78	when someone DELETEs ^A1
+  the body must have a then, an expired and a please	  the body must have a ^A1, an ^A2 and a ^A3
+  set the header "Juri" to "207 : without . sent"	  set the header "^A1" to "^A2"
+  set the header "Pijuka-Thahandor" to "hanpiguü\\"	  set the header "^A1" to "^A2"
+when someone PATCHes /seltha_susel/:ne/pichesel.michehan/dabofe90	when someone PATCHes ^A1
+    reply 202 with "fegu"	    reply ^A1 with "^A2"
+  set the header "Tharihan-Hanka" to "bohantoDbfYGP99"	  set the header "^A1" to "^A2"
+  set the header "Hanmi-Bone-Pijuka" to "Borisel"	  set the header "^A1" to "^A2"
+  reply 401 with "403"	  reply ^A1 with "^A2"
+when someone POSTs /tokara	when someone POSTs ^A1
+    reply with the title in the query	    reply with the ^A1 in the query
+    reply with "it Back"	    reply with "^A1"
+when someone DELETEs /gusu/:neselhan	when someone DELETEs ^A1
+  set the header "Cheda-Piju" to "toka.GumiFEmBzjjulobo"	  set the header "^A1" to "^A2"
+  set the header "Selhansu-Vorine" to ""	  set the header "^A1" to "^A2"
+when someone DELETEs /vora.voneda/358	when someone DELETEs ^A1
+  set the header "Rafe" to "%fiJWTAiZljE_lolochebodor"	  set the header "^A1" to "^A2"
+when someone PATCHes /torira34/rahanlo/dadorda88	when someone PATCHes ^A1
+    reply 403 with 0	    reply ^A1 with ^A2
+  if the lopi in the body is missing	  if the ^A1 in the body is missing
+  set the header "Pijugu-Fetobo" to " $chetopi;lomiradorri"	  set the header "^A1" to "^A2"
+  set the header "Kane-Vokavo" to "TochericQQzYGACrahanlo"	  set the header "^A1" to "^A2"
+  if the username in the body is not "selmiCPTSVn"	  if the ^A1 in the body is not "^A2"
+    set the header "Thane-Karitha-Vovosel" to "dorthamijLi"	    set the header "^A1" to "^A2"
+    reply with 60	    reply with ^A1
+when someone PUTs /vorito/gumisel-lodasel/:nefeto	when someone PUTs ^A1
+when someone GETs /:dada/kabodor69/:ripi	when someone GETs ^A1
+  set the header "Feto" to "password missing"	  set the header "^A1" to "^A2"
+  if the header "X-Api-Key" is more than 1	  if the header "^A1" is more than ^A2
+  set the header "Mine-Hanvofe-Juchemi" to " gutha日本語"	  set the header "^A1" to "^A2"
+  set the header "Supimi-Rinemi" to "Rafe620"	  set the header "^A1" to "^A2"
+  set the header "Tokaju" to "rafefeguriguLl"	  set the header "^A1" to "^A2"
+  if the rilora in the query contains " émicheselgOGjnnrRaguGgXWRRwARxL", reply with 57	  if the ^A1 in the query contains "^A2", reply with ^A3
+  set the header "Kane-Rabopi-Rathaju" to "| pifeEvorabo 944 642Bvolofe602593tochezzZcWP% ! QII>'boda(WpitobGrtlkxUYbe>423RrGBhoké nesutha→ vCgDx syEWalttFPUimf"	  set the header "^A1" to "^A2"
+  set the header "Gukador-Fe-Mibo" to "-Nejuju"	  set the header "^A1" to "^A2"
+  reply 301 with "thagupi"	  reply ^A1 with "^A2"
+  reply with " tosumiKafe😀hGgUuJkT836surife@BopiVsyuXrifesuthagupi}withabo#PIs =\"nefejuvothatosbonehanRafefe"	  reply with "^A1"
+when someone POSTs /ragu7/neka/rimi	when someone POSTs ^A1
+  otherwise reply 410 with "leMrhyfetha"	  otherwise reply ^A1 with "^A2"
+  reply 401 with "mitoka"	  reply ^A1 with "^A2"
+  if the color in the query is missing	  if the ^A1 in the query is missing
+    reply 410 with ",Todabo<"	    reply ^A1 with "^A2"
+    reply with the username in the body	    reply with the ^A1 in the body
+  reply with 2352	  reply with ^A1
+when someone POSTs /guhanka/voju/:guhanka	when someone POSTs ^A1
+  set the header "Rijuri-Lomisel" to "ravodaLosuchegumisel"	  set the header "^A1" to "^A2"
+  set the header "Gunemi" to " <*Sudorsel623UuacZ"	  set the header "^A1" to "^A2"
+  reply with 60	  reply with ^A1
+  reply with 5825	  reply with ^A1
+  set the header "Pika-Lovo" to "\\EUgGQ"	  set the header "^A1" to "^A2"
+  reply with "Saved"	  reply with "^A1"
+when someone POSTs /jugu	when someone POSTs ^A1
+    reply 202 with " Cart"	    reply ^A1 with "^A2"
+  reply with the juchemi in the body	  reply with the ^A1 in the body
+when someone GETs /:botha	when someone GETs ^A1
+    reply 404	    reply ^A1
+  reply with "\\SKzzvWFkTone tGEbhS"	  reply with "^A1"
+  log " gumiC\""	  log "^A1"
+  reply with 85	  reply with ^A1
+  reply 429 with 9887	  reply ^A1 with ^A2
+  set the header "Toloda-Juju-Nesutha" to "nehanTokara"	  set the header "^A1" to "^A2"
+  if the karane in the query contains the tofe in the path	  if the ^A1 in the query contains the ^A2 in the path
+  reply with 318	  reply with ^A1
+  the body must have a jukagu_suhanmi and an tag	  the body must have a ^A1 and an ^A2
+  reply 422 with the phone in the body	  reply ^A1 with the ^A2 in the body
+when someone PATCHes /vora-dorlopi/887/negubo50	when someone PATCHes ^A1
+  reply with ">vokavo"	  reply with "^A1"
+    reply 500 with "875guripi→"	    reply ^A1 with "^A2"
+  set the header "Mimipi" to "😀 330pisukaSelnew$KXMmZreAEiUnAUApTharidorguthasuNzl' |>Rinemivz rakapi669 nehanfekadafethahantharidorka]SgdWsukaLSmhKJ177 FUSMmito'667dorda"	  set the header "^A1" to "^A2"
+  set the header "Votogu-Sudorju-Tobopi" to "SBTEa405 seldakarivo695kabodor"	  set the header "^A1" to "^A2"
+  reply with "😀162jHanYgLLAchebodor"	  reply with "^A1"
+  set the header "Piripi-Chedor-Thahantha" to "YHglH 897"	  set the header "^A1" to "^A2"
+  if the phone_suvohan in the body is less than 159	  if the ^A1 in the body is less than ^A2
+when someone POSTs /hanpigu-guripi/dadorri87/dadorda.piju	when someone POSTs ^A1
+  set the header "Julobo-Voloka" to " Piju fegumi?AsmzU"	  set the header "^A1" to "^A2"
+  set the header "Pivo-Rimiju" to "cheborivfmQSuOaf"	  set the header "^A1" to "^A2"
+  set the header "Bone-Mine" to "ptHRbUrmigu551629RldpYhAn442"	  set the header "^A1" to "^A2"
+  set the header "Thabo-Nebo" to "(Nesutha lodorsu dor😀>@rafe"	  set the header "^A1" to "^A2"
+  set the header "Rakapi" to "  eRqlhs{hanravorami_[Xdzq"	  set the header "^A1" to "^A2"
+  if the fefe in the query is more than 2	  if the ^A1 in the query is more than ^A2
+when someone PATCHes /votogu/tovone	when someone PATCHes ^A1
+  if the pivo in the body is not "Fr", reply 400	  if the ^A1 in the body is not "^A2", reply ^A3
+  reply 301 with "\ty<*Sufeche thane"	  reply ^A1 with "^A2"
+when someone PATCHes /hanselka/boguka/gumisel/260	when someone PATCHes ^A1
+  set the header "Tothalo-Bodor-Kafe" to "dabofeBonefeHWnsCrwZNedor"	  set the header "^A1" to "^A2"
+  reply with 750	  reply with ^A1
+  set the header "Dorfe-Boda-Chejuvo" to "password an? . Account? Order created"	  set the header "^A1" to "^A2"
+  set the header "Kahan" to "Totomisuhanzhanlo"	  set the header "^A1" to "^A2"
+  set the header "Selsubo-Mine" to "kafefe;LcmyQ"	  set the header "^A1" to "^A2"
+  set the header "Nebo" to "<-uAy VADNps196qYAljucheju"	  set the header "^A1" to "^A2"
+  otherwise reply 403 with "QKpKsbTh"	  otherwise reply ^A1 with "^A2"
+  reply 503 with 1239	  reply ^A1 with ^A2
+when someone DELETEs /mipida99/:limit	when someone DELETEs ^A1
+    reply 201 with "wdortkI850 "	    reply ^A1 with "^A2"
+when someone PUTs /rador78/381/:nera/gune_nemi	when someone PUTs ^A1
+  if the limit_cheche in the body is more than 9, reply with the price in the body	  if the ^A1 in the body is more than ^A2, reply with the ^A3 in the body
+  if the selkapi in the query is "é "	  if the ^A1 in the query is "^A2"
+  if the title in the query is missing, reply 403 with the header "X-Api-Key"	  if the ^A1 in the query is missing, reply ^A2 with the header "^A3"
+when someone PUTs /hanthari.jukalo/thato/hanne/rifene18/:ratha	when someone PUTs ^A1
+when someone DELETEs /pitone-pijugu	when someone DELETEs ^A1
+when someone GETs /vo/hanthalo-nebo/:suthara	when someone GETs ^A1
+when someone DELETEs /220/lo/:guto/dagune-piselbo	when someone DELETEs ^A1
+when someone POSTs /409/julobo17	when someone POSTs ^A1
+    reply with the on in the body	    reply with the ^A1 in the body
+  set the header "Dadorda-Rafe-Ne" to "kaju vYgHK"	  set the header "^A1" to "^A2"
+when someone DELETEs /	when someone DELETEs ^A1
+  set the header "Dormisu" to "iDT 407 FCKYgpR akcwoBgTxVq"	  set the header "^A1" to "^A2"
+  set the header "Jutodor" to "daguvo419 -milovo|ovVZVT"	  set the header "^A1" to "^A2"
+when someone GETs /selrito/lokagu/:neselra/selsuto30	when someone GETs ^A1
+  if the dasu_chene in the query is not the color in the query, reply 304 with the id in the path	  if the ^A1 in the query is not the ^A2 in the query, reply ^A3 with the ^A4 in the path
+  set the header "Tharivo-Mihanlo-Piridor" to "PuKICzcJEGBdüthagupi"	  set the header "^A1" to "^A2"
+  set the header "Lo" to "Dorhansuneselra"	  set the header "^A1" to "^A2"
+  reply with "Nuumilo|lolo10@920"	  reply with "^A1"
+  set the header "Pidorto-Milo" to "sSVBAAbD lopiloLori"	  set the header "^A1" to "^A2"
+    reply with "VCtokamivoda"	    reply with "^A1"
+  set the header "Lodorsu-Bovo" to "total back the 194 Created"	  set the header "^A1" to "^A2"
+  if the header "Cookie" is not "378dador", reply 404 with the code in the path	  if the header "^A1" is not "^A2", reply ^A3 with the ^A4 in the path
+  set the header "Voneda-Tharivo" to "Obolothavotoju915  540vorabo"	  set the header "^A1" to "^A2"
+when someone PATCHes /pidahan/gufegu/guthaka16/604/:fetolo	when someone PATCHes ^A1
+when someone POSTs /:color/:bosel	when someone POSTs ^A1
+when someone GETs /rika/:vovosel/suvo-volo/:dorselju	when someone GETs ^A1
+  if the title54 in the body is empty, reply 297	  if the ^A1 in the body is empty, reply ^A2
+    reply 405 with 5	    reply ^A1 with ^A2
+  set the header "Vofe-Gulone-Selbo" to " 798204Guselhan  vothatoSqrspS"	  set the header "^A1" to "^A2"
+  set the header "Juboka-Dorlopi" to "425 DLct-hTIF640cherihan_nesutha847rivoToloda xSbKBNGbBU699 139AdAjkafefe945;PzLzws602291 tbmCSSax"	  set the header "^A1" to "^A2"
+(	(
+  set the header "Borisel-Fefe" to "Your this in at back to allowed cart"	  set the header "^A1" to "^A2"
+  if the amount in the body is missing, reply 202	  if the ^A1 in the body is missing, reply ^A2
+  set the header "Thane-Karagu-Hansugu" to "KdCPqC"	  set the header "^A1" to "^A2"
+serve on port 40758	serve on port ^A1
+when someone POSTs /:losu	when someone POSTs ^A1
+  otherwise reply with the header "Boto"	  otherwise reply with the header "^A1"
+  set the header "Rami-Lotosu" to "16 ASIOYtxaPqcVFUi"	  set the header "^A1" to "^A2"
+  set the header "Fera" to "% gZmigu=fbbjGoOf"	  set the header "^A1" to "^A2"
+  set the header "Dorchemi-Rahanlo" to "fefelora693ua"	  set the header "^A1" to "^A2"
+  if the vobotha in the body is less than 425, reply 422	  if the ^A1 in the body is less than ^A2, reply ^A3
+  otherwise reply 385	  otherwise reply ^A1
+  if the city in the query is empty	  if the ^A1 in the query is empty
+  set the header "Dorri" to "uemmGr&cvlkxwFj"	  set the header "^A1" to "^A2"
+  reply 403 with 2	  reply ^A1 with ^A2
+  otherwise reply 429 with the gune in the path	  otherwise reply ^A1 with the ^A2 in the path
+  set the header "Dorvogu" to "dordada82371]piridor]pJyZxabm "	  set the header "^A1" to "^A2"
+when someone PUTs /:neto/:rachedor/:price_mihanlo	when someone PUTs ^A1
+  set the header "Guhanka-Nebovo-Lofelo" to "phnVcwistovo"	  set the header "^A1" to "^A2"
+    reply 302 with "loeFFInwo"	    reply ^A1 with "^A2"
+when someone POSTs /daneri58/lotoju	when someone POSTs ^A1
+  reply 409 with "radormi"	  reply ^A1 with "^A2"
+when someone PATCHes /:seldaka/thalo	when someone PATCHes ^A1
+when someone POSTs /tokara78/:thadorpi/bothane.rachedor	when someone POSTs ^A1
+.5	.5
+  the body must have a status, a dabo_katha, a color, an username_votoju and a nerika_selrihan	  the body must have a ^A1, a ^A2, a ^A3, an ^A4 and a ^A5
+  set the header "Pijugu-Hanfe" to "IwfCkIgEfecheratokafe%vcnLI"	  set the header "^A1" to "^A2"
+  set the header "Rifesu" to "Name267 Sent-"	  set the header "^A1" to "^A2"
+when someone DELETEs /:hanfe/rami47	when someone DELETEs ^A1
+when someone POSTs /selri/:nera/832/:gune/:role	when someone POSTs ^A1
+when someone PATCHes /:nera/dor/gulo81/:migudor/:mibo/:richeri	when someone PATCHes ^A1
+  set the header "Kajutha-Cheche-Hanne" to "These price"	  set the header "^A1" to "^A2"
+when someone GETs /pijuka-logu	when someone GETs ^A1
+  the body must have a ready_lomi, a sorry, a sorry_suju and an at	  the body must have a ^A1, a ^A2, a ^A3 and an ^A4
+when someone PUTs /juju72/rato42	when someone PUTs ^A1
+  set the header "Thaselvo-Tofe" to ""	  set the header "^A1" to "^A2"
+  if the page in the path is missing, reply 302 with the header "Hansel-Selju-Rarada"	  if the ^A1 in the path is missing, reply ^A2 with the header "^A3"
+    reply 264 with ""	    reply ^A1 with "^A2"
+when someone PATCHes /ravoju74/:mibo/:nesutha	when someone PATCHes ^A1
+  if the suvo in the body contains "jIuPKtotomi"	  if the ^A1 in the body contains "^A2"
+when someone GETs /dadorsel.hanguto	when someone GETs ^A1
+  the body must have a role, a limit, an username and a code	  the body must have a ^A1, a ^A2, an ^A3 and a ^A4
+  set the header "Sudorsel-Jugupi-Supi" to "Vh\\  917()TsZNBpUBsrVolofew?"	  set the header "^A1" to "^A2"
+    reply 204 with the done in the path	    reply ^A1 with the ^A2 in the path
+  reply 204 with 93	  reply ^A1 with ^A2
+  set the header "Sufeche-Hanragu" to "ramiqVsSuMGyiQté "	  set the header "^A1" to "^A2"
+when someone DELETEs /cherito	when someone DELETEs ^A1
+    reply with "users"	    reply with "^A1"
+  reply 409 with "( FZRMY"	  reply ^A1 with "^A2"
+  if the cherira in the body is not ")aEdVp", reply 560 with 16310905	  if the ^A1 in the body is not "^A2", reply ^A3 with ^A4
+  set the header "Vori-Dorche" to "日本語+133bosel"	  set the header "^A1" to "^A2"
+  set the header "Selmipi-Dordada" to "or Has order name"	  set the header "^A1" to "^A2"
+when someone PATCHes /bolotha52	when someone PATCHes ^A1
+    reply with the header "X-Token"	    reply with the header "^A1"
+    set the header "Chegufe-Thaselvo-Bokaka" to "gune!?oUAAwcTGRivoHanhan/FcQsmichesel"	    set the header "^A1" to "^A2"
+when someone PATCHes /mi45	when someone PATCHes ^A1
+  set the header "Rakapi-Hantha-Migu" to "873650142913→ 784* /uFlE: "	  set the header "^A1" to "^A2"
+  set the header "Selrihan-Pidahan" to "]{IAynMYCD oyQuniRV~411m FI"	  set the header "^A1" to "^A2"
+    reply with the ju in the query	    reply with the ^A1 in the query
+  set the header "Picheka-Dorda-Tosumi" to "ü zKrDLWIOUg\" "	  set the header "^A1" to "^A2"
+when someone PUTs /ritoka/gulone/:kathalo/da7	when someone PUTs ^A1
+  set the header "Vorine" to "thavosel😀guthaka"	  set the header "^A1" to "^A2"
+    reply 403 with the header "Fefe-Bochene"	    reply ^A1 with the header "^A2"
+  reply 475 with "741 : →migubopijugu"	  reply ^A1 with "^A2"
+  if the header "Volo" contains "  }", reply 304 with the size_voneda in the path	  if the header "^A1" contains "^A2", reply ^A3 with the ^A4 in the path
+when someone PUTs /selka53/:boravo	when someone PUTs ^A1
+    reply with the mikaka in the body	    reply with the ^A1 in the body
+  if the header "Hanthasu-Dorboto-Dorka" is empty, reply 201 with the header "Content-Type"	  if the header "^A1" is empty, reply ^A2 with the header "^A3"
+  set the header "Vonene-Gumi-Daneri" to "chefeRinemi581>hanhantotomi"	  set the header "^A1" to "^A2"
+  set the header "Kabodor" to " HnQpPtIdorda"	  set the header "^A1" to "^A2"
+  set the header "Gupilo-Milovo-Pijuka" to "LqI # guvocZcelNPR863"	  set the header "^A1" to "^A2"
+  set the header "Suvohan-Bofemi" to "Fegu 994"	  set the header "^A1" to "^A2"
+  reply with 3157	  reply with ^A1
+when someone POSTs /picheto.gukador/:jucheju/vorine.selrari	when someone POSTs ^A1
+  reply with " QhKrx rabonegulo😀vaXIks"	  reply with "^A1"
+  reply 302 with "Thanebomisel"	  reply ^A1 with "^A2"
+  set the header "Volohan-Bonehan" to "Rimimi"	  set the header "^A1" to "^A2"
+  if the phone in the body is not "525juguOyvkJqlh PEgISMU", reply with "xgESrdaju+kJaMxTk*#ümikakaiChanvopimSelvolohanbo"	  if the ^A1 in the body is not "^A2", reply with "^A3"
+when someone GETs /ratha.dorchemi/piju26/lohan	when someone GETs ^A1
+when someone POSTs /thador10/:pisuka_tharidor/:size	when someone POSTs ^A1
+  reply 400 with "chevochegusuboto1pira"	  reply ^A1 with "^A2"
+  if the bohanto in the query contains the token in the query	  if the ^A1 in the query contains the ^A2 in the query
+when someone DELETEs /migudor	when someone DELETEs ^A1
+    reply with the toka in the query	    reply with the ^A1 in the query
+when someone PATCHes /973	when someone PATCHes ^A1
+when someone PUTs /dormisu/rafe71/guthasu	when someone PUTs ^A1
+    reply 501 with the guthasu in the path	    reply ^A1 with the ^A2 in the path
+  if the tokador in the body is missing, reply with "418T"	  if the ^A1 in the body is missing, reply with "^A2"
+  set the header "Bo" to " Wrong, Ok Thanks when558? on"	  set the header "^A1" to "^A2"
+  set the header "Ka-Dache-Kajutha" to "^"	  set the header "^A1" to "^A2"
+  reply with 4441837	  reply with ^A1
+  reply with "gutha392"	  reply with "^A1"
+when someone POSTs /dadorda/negubo1/:kafefe	when someone POSTs ^A1
+  set the header "Fethaju-Todahan-Nekara" to "gurigupa90XYMxEYqgerafefe"	  set the header "^A1" to "^A2"
+  set the header "Fecheka" to "Suka744  ,{*→boSellobMRXPvP["	  set the header "^A1" to "^A2"
+  if the token in the query is more than the role in the path, reply 403 with " mmfpnvtSfecheka XDVQGLa{Neto é815hanthavolofe"	  if the ^A1 in the query is more than the ^A2 in the path, reply ^A3 with "^A4"
+when someone PUTs /hanragu/tosel52	when someone PUTs ^A1
+  if the amount in the query contains "pFKK >édT#&torirakaragu/"	  if the ^A1 in the query contains "^A2"
+when someone GETs /chelori/bosel13/:tolo/:feju	when someone GETs ^A1
+when someone GETs /805/toka/julobo/supi23	when someone GETs ^A1
+  the body must have a phone_mihanlo and an owner	  the body must have a ^A1 and an ^A2
+when someone PUTs /pipi	when someone PUTs ^A1
+  reply 429 with 0	  reply ^A1 with ^A2
+  the body must have an minetha24 and a bo	  the body must have an ^A1 and a ^A2
+  set the header "Hanvopi-Bofemi" to " thatohan"	  set the header "^A1" to "^A2"
+  the body must have a vorine_richeri, a size, an username and a tocheri	  the body must have a ^A1, a ^A2, an ^A3 and a ^A4
+  reply with "XKDxomimi544"	  reply with "^A1"
+  set the header "Dorka-Fegu" to "wVWgHoRV iRmNNrü"	  set the header "^A1" to "^A2"
+  reply 200 with "femiyQzrrBOo.261#tocheri \\+?15guselhan hanlotha$Fepi205gumidorWpAtCgc Tosumi IGvfAc437Daneche "	  reply ^A1 with "^A2"
+  otherwise reply 502 with " JuraDafeka"	  otherwise reply ^A1 with "^A2"
+when someone POSTs /868	when someone POSTs ^A1
+    reply 404 with the code_hanhan in the body	    reply ^A1 with the ^A2 in the body
+    reply with 7224	    reply with ^A1
+  set the header "Selmipi-Lobo" to "QsXD}lori"	  set the header "^A1" to "^A2"
+when someone PATCHes /52/:thalo/bohan-rafefe/nera93	when someone PATCHes ^A1
+when someone PUTs /:raselsel72	when someone PUTs ^A1
+  reply with "kafe^   734"	  reply with "^A1"
+  reply with " WpYEuGvwkwMoZPS#guripi407"	  reply with "^A1"
+  reply 403 with "BcklA"	  reply ^A1 with "^A2"
+  otherwise reply 213 with " 885kabo"	  otherwise reply ^A1 with "^A2"
+    reply with "üSuka"	    reply with "^A1"
+  set the header "Dorlopi" to "michehan"	  set the header "^A1" to "^A2"
+  set the header "Dafeka-Sudorto-Thada" to "V*UERziFwfXrQPrHYIBcYwtM"	  set the header "^A1" to "^A2"
+  set the header "Ne-Rajulo" to "CTdorkao'? 758hansugu"	  set the header "^A1" to "^A2"
+    reply with the color in the path	    reply with the ^A1 in the path
+  set the header "Dorboju-Bodor-Selneche" to "["	  set the header "^A1" to "^A2"
+    set the header "Lodorsu-Selrari" to " "	    set the header "^A1" to "^A2"
+before requests to /mimi-seldasu/mihanlo8	before requests to ^A1
+  set the header "Thane-Thalo" to "now"	  set the header "^A1" to "^A2"
+    reply 404 with the lora in the path	    reply ^A1 with the ^A2 in the path
+  set the header "Fesubo-Nesutha-Hanlotha" to "YDbzlohanbo"	  set the header "^A1" to "^A2"
+  set the header "Pidahan-Mimipi" to " a Are Right"	  set the header "^A1" to "^A2"
+  if the guda_kavo in the path is empty, reply 409 with ""	  if the ^A1 in the path is empty, reply ^A2 with "^A3"
+  set the header "Kahan" to "EHhmG  volofe]545Thato"	  set the header "^A1" to "^A2"
+  set the header "Neselhan-Dordada" to "Bjr Vovosel"	  set the header "^A1" to "^A2"
+  set the header "Dorgusel-Chesu-Selvo" to "TBlkEvGNCtricheri677"	  set the header "^A1" to "^A2"
+  set the header "Thatohan" to "JucheFeselToseldorboju"	  set the header "^A1" to "^A2"
+  set the header "Selri-Botha-Rigupi" to "If Items Saved, again and wrong"	  set the header "^A1" to "^A2"
+  set the header "Thador-Fesel-Hanbo" to "neda"	  set the header "^A1" to "^A2"
+  set the header "Loboto-Neju" to "tobopi"	  set the header "^A1" to "^A2"
+  if the header "Nefeju" is empty, reply 284	  if the header "^A1" is empty, reply ^A2
+    reply 401 with 2	    reply ^A1 with ^A2
+  if the owner in the query is not "402sXh   ,_ ZBy", reply with "rinemirafefemikaralNjugu"	  if the ^A1 in the query is not "^A2", reply with "^A3"
+  set the header "Gukador-Votomi-Radara" to "OcomT>dorkakaRabo  Vosugu"	  set the header "^A1" to "^A2"
+  set the header "Kafe-Cherihan-Hanbo" to "DabofeHansel"	  set the header "^A1" to "^A2"
+when someone PUTs /da	when someone PUTs ^A1
+when someone POSTs /vo_losu/:seltovo/guthaka	when someone POSTs ^A1
+  set the header "Juri-Chesu-Dorthami" to "  QnkcXkHKGc"	  set the header "^A1" to "^A2"
+  set the header "Tharihan-Cherira-Dorboto" to "\\KEwé ThabonpTtLWFi%85datori"	  set the header "^A1" to "^A2"
+  set the header "Hansugu" to " Dsgukadorchetopigucheri"	  set the header "^A1" to "^A2"
+  set the header "Kapi" to "    #dacheXwFlopiYLnBdadordaljukagu| 779/üthabocherihanTodwUMW .Jukagu"	  set the header "^A1" to "^A2"
+  if the dorselju_tokara in the body is more than 21	  if the ^A1 in the body is more than ^A2
+  set the header "Selsu-Rivori" to ""	  set the header "^A1" to "^A2"
+    reply 503 with the milo in the query	    reply ^A1 with the ^A2 in the query
+  reply with 12299	  reply with ^A1
+    reply 410 with ",_ epjwMvnj:947topiTbDJumika"	    reply ^A1 with "^A2"
+  reply 422 with " !OD VosuguDsCTmYigwT"	  reply ^A1 with "^A2"
+  set the header "Cherito-Tora" to "$NejuKAgevybhanvopi=403"	  set the header "^A1" to "^A2"
+when someone GETs /239	when someone GETs ^A1
+  set the header "Lopida-Fetobo" to "DanerihLx237Fetobo lohan chelo"	  set the header "^A1" to "^A2"
+  set the header "Thatohan-Dorche" to "612日本語 uEXa$(453}datori{ "	  set the header "^A1" to "^A2"
+  log the header "X-Request-Id"	  log the header "^A1"
+when someone POSTs /juche.bofefe	when someone POSTs ^A1
+  if the ready in the body is the later in the query	  if the ^A1 in the body is the ^A2 in the query
+  reply 400 with 5	  reply ^A1 with ^A2
+when someone GETs /hanjuju/boravo14/:suda/nejuju	when someone GETs ^A1
+  set the header "Pijugu-Selpiche" to "nekarakamiselkapi"	  set the header "^A1" to "^A2"
+  if the tosumi in the path contains ";"	  if the ^A1 in the path contains "^A2"
+when someone PUTs /115/suboto/tokador/mifefe	when someone PUTs ^A1
+  if the chefeda40 in the query is more than the name in the path, reply with 5177	  if the ^A1 in the query is more than the ^A2 in the path, reply with ^A3
+  set the header "Dami-Misel" to " handorkariche"	  set the header "^A1" to "^A2"
+  set the header "Juboche-Rivori-Dada" to "428"	  set the header "^A1" to "^A2"
+  set the header "Rami-Ravo-Fekada" to "LZuT157uJnjZ<uoPISfjukagu"	  set the header "^A1" to "^A2"
+  set the header "Dorkami" to "HHUog301h141"	  set the header "^A1" to "^A2"
+when someone POSTs /surife-daguche/seldasu/dathane31/:gulone	when someone POSTs ^A1
+when someone POSTs /:selgu/mife	when someone POSTs ^A1
+  set the header "Gufegu" to "wwKek871zuFRoFSJ817@hoDyRJxiHIA452XHoNcOuGLITsFpLyZGüsurifepifekaBQBtdjvg. OgcXa891]RtXcW"	  set the header "^A1" to "^A2"
+when someone POSTs /:lotosu/vori/guripi92/:price	when someone POSTs ^A1
+    set the header "Bobogu" to "  Thaka"	    set the header "^A1" to "^A2"
+  reply with 25	  reply with ^A1
+    reply 200 with the thabo in the path	    reply ^A1 with the ^A2 in the path
+  set the header "Gurigu-Juju" to "798*<tolo \\migudor"	  set the header "^A1" to "^A2"
+  set the header "Thalo" to "611_kabo  émigubo}OKFlJny"	  set the header "^A1" to "^A2"
+  if the fethaju in the query is empty	  if the ^A1 in the query is empty
+  reply with 120	  reply with ^A1
+  set the header "Dafe-Bogu" to " #qOs  b782bkcptJnC713hanne"	  set the header "^A1" to "^A2"
+  if the size in the query contains ""	  if the ^A1 in the query contains "^A2"
+  set the header "Vokavo-Nemife-Boche" to "aXrifesunTSKIJuEK"	  set the header "^A1" to "^A2"
+  reply 410 with "  rami690datosel"	  reply ^A1 with "^A2"
+  set the header "Vovomi-Cheda-Nefera" to "日本語d  mikara)\"hanvopiJuboka"	  set the header "^A1" to "^A2"
+    reply with "Daloda"	    reply with "^A1"
+    reply 404 with " selrihan"	    reply ^A1 with "^A2"
+  set the header "Michehan-Tharara-Migudor" to "üchegufethabofethajulohanbo"	  set the header "^A1" to "^A2"
+  reply 404 with the body	  reply ^A1 with the body
+  reply 202 with "97_/cAP|361votogurimimi"	  reply ^A1 with "^A2"
+  set the header "Guselda-Bothane" to " BocheToka ZhWrJJ"	  set the header "^A1" to "^A2"
+  reply 202 with "michesu321"	  reply ^A1 with "^A2"
+    reply with the header "Rato"	    reply with the header "^A1"
+  reply with "A 522uqDQFVAydqWfefevouuvori "	  reply with "^A1"
+  log "日本語122*PoWHv"	  log "^A1"
+    reply with the password_nehan in the query	    reply with the ^A1 in the query
+  reply with 73	  reply with ^A1
+  set the header "Sello" to " cZWzJIEfnR@Chefeda"	  set the header "^A1" to "^A2"
+  reply with " RWPRadorri"	  reply with "^A1"
+    reply 201	    reply ^A1
+  set the header "Bopi" to "=sukarakPxqWvYtb bwKrü'jupi"	  set the header "^A1" to "^A2"
+  reply with 138	  reply with ^A1
+  set the header "Dami-Chehanfe" to "  139#daseldorjune"	  set the header "^A1" to "^A2"
+  set the header "Nerika-Bothane" to "%722OTrQdk"	  set the header "^A1" to "^A2"
+  reply with "tokafeDorriaDocREIGukador"	  reply with "^A1"
+    set the header "Voneda-Karane-Botha" to ""	    set the header "^A1" to "^A2"
+    reply with 85	    reply with ^A1
+    reply 201 with the tone in the path	    reply ^A1 with the ^A2 in the path
+  set the header "Selvo-Hanthari-Rahanvo" to "602 Milothadorpiradorri"	  set the header "^A1" to "^A2"
+when someone DELETEs /pisuka/boto/sudorsel/:password/:kafefe	when someone DELETEs ^A1
+  reply 396 with "lopilosudorselRivo"	  reply ^A1 with "^A2"
+  reply with 7863	  reply with ^A1
+  if the rachedor in the body is the header "Authorization", reply 410 with "^jboSyE"	  if the ^A1 in the body is the header "^A2", reply ^A3 with "^A4"
+  set the header "Rabone-Mine-Fefe" to "YlUkLoboto  Chedada"	  set the header "^A1" to "^A2"
+  set the header "Juju-Todahan-Nefeju" to "$"	  set the header "^A1" to "^A2"
+  if the chefe in the query is not "", reply 202 with "Selju"	  if the ^A1 in the query is not "^A2", reply ^A3 with "^A4"
+  reply with "Hanravo"	  reply with "^A1"
+  if the vonene in the query is less than 85, reply with the suthara in the body	  if the ^A1 in the query is less than ^A2, reply with the ^A3 in the body
+  if the boka in the body contains "fedatha", reply with the price73 in the body	  if the ^A1 in the body contains "^A2", reply with the ^A3 in the body
+when someone GETs /gune.rahan	when someone GETs ^A1
+  reply with "946YfvWrnetoda"	  reply with "^A1"
+when someone PUTs /suka/:daguche/sufeche	when someone PUTs ^A1
+    reply 404 with the header "X-Request-Id"	    reply ^A1 with the header "^A2"
+  set the header "Hanmiju" to "Was ' created or"	  set the header "^A1" to "^A2"
+when someone PUTs /:tharidor/:kaju	when someone PUTs ^A1
+when someone PUTs /699/nefeto/:sulo	when someone PUTs ^A1
+  set the header "Dorgusel-Todahan-Bosel" to "-Dorri{KDGbOYxHvA"	  set the header "^A1" to "^A2"
+when someone PATCHes /todabo66/615/:password64/:role	when someone PATCHes ^A1
+  set the header "Rador-Rinemi" to "éxaFVkLchibmT176iioOEA"	  set the header "^A1" to "^A2"
+serve on port 765	serve on port ^A1
+  reply 200 with 561	  reply ^A1 with ^A2
+when someone PUTs /thabo	when someone PUTs ^A1
+  reply with 61184	  reply with ^A1
+  if the header "X-Api-Key" is more than the header "Authorization", reply with the size in the query	  if the header "^A1" is more than the header "^A2", reply with the ^A3 in the query
+when someone POSTs /rahan/guvo/rimi/:bohanto	when someone POSTs ^A1
+  reply 204 with 133	  reply ^A1 with ^A2
+  set the header "Toloda-Piripi-Loboto" to "GSISnM"	  set the header "^A1" to "^A2"
+  the body must have a sudorsel, an owner, a age_voche, a vovosel and a color	  the body must have a ^A1, an ^A2, a ^A3, a ^A4 and a ^A5
+    reply 403 with "UGGdakafe"	    reply ^A1 with "^A2"
+  set the header "Rachedor" to ";SEDBr756selbovotojuZfJDB"	  set the header "^A1" to "^A2"
+  reply 502 with ". an token Invalid these"	  reply ^A1 with "^A2"
+  reply 204 with 9	  reply ^A1 with ^A2
+  reply with " ! the updated \n:\n Hello"	  reply with "^A1"
+  set the header "Nerika-Gune-Michehan" to "mipida"	  set the header "^A1" to "^A2"
+  reply 429 with "hanpifefwQ KKhM"	  reply ^A1 with "^A2"
+  if the chebori in the body contains "rKnP", reply 301 with 4046	  if the ^A1 in the body contains "^A2", reply ^A3 with ^A4
+  set the header "Kahansu" to "ok those failed not 636 Not Thanks"	  set the header "^A1" to "^A2"
+  set the header "Kathalo-Toto" to "456selsu"	  set the header "^A1" to "^A2"
+  set the header "Nefene-Fesel-Tharivo" to "guthakajGLxdwNtDNBobogu"	  set the header "^A1" to "^A2"
+  set the header "Selra-Hansel-Vohan" to ";640|<296 )ZeFRbJ "	  set the header "^A1" to "^A2"
+  reply 405 with " CGjKKOQUHKmaPFPMYZje /nefene"	  reply ^A1 with "^A2"
+  reply with the header "Mibo"	  reply with the header "^A1"
+when someone PATCHes /mife/selrito	when someone PATCHes ^A1
+when someone PUTs /rinemi/12	when someone PUTs ^A1
+  if the pife72 in the query is empty	  if the ^A1 in the query is empty
+    reply with the nesutha in the path	    reply with the ^A1 in the path
+  if the role_hanmi in the body is empty, reply 204	  if the ^A1 in the body is empty, reply ^A2
+  set the header "Toche-Karane" to "CnOHtXK| rhONER341 gucheri"	  set the header "^A1" to "^A2"
+  set the header "Neka-Mihan-Neselhan" to "suselCUlotoratharivo<dYsBfj"	  set the header "^A1" to "^A2"
+    set the header "Hansugu" to "chetopiLoche"	    set the header "^A1" to "^A2"
+  reply with "~qXhyiHz"	  reply with "^A1"
+when someone GETs /lotoju_thahandor/selju/tokafe.bo/:thabo	when someone GETs ^A1
+  set the header "Pijugu" to "yMLodorsu mTP  vovomi"	  set the header "^A1" to "^A2"
+  otherwise reply 201 with "537HangutoTtsfxQitjYXfJLc794OHQnQGrmLopilo"	  otherwise reply ^A1 with "^A2"
+  if the header "Content-Type" contains "nerika125SelkapiRafe(  699'DorkaOWpjHuRyzLDordaü"	  if the header "^A1" contains "^A2"
+  set the header "Losuche-Lokagu" to "639 207sulovorito"	  set the header "^A1" to "^A2"
+  reply 363	  reply ^A1
+  reply 500 with "Ribolo"	  reply ^A1 with "^A2"
+  set the header "Selbo-Pijuka" to "'MjGYSsh"	  set the header "^A1" to "^A2"
+  set the header "Pitone-Tharara-Milobo" to "+tkf"	  set the header "^A1" to "^A2"
+  set the header "Selneche-Boka" to " 268^ migudor"	  set the header "^A1" to "^A2"
+  if the title85 in the path is empty, reply 500 with 0	  if the ^A1 in the path is empty, reply ^A2 with ^A3
+  set the header "Mine-Kathalo-Rimi" to "113radorriThadorpidatoriupoFen"	  set the header "^A1" to "^A2"
+  reply with ": failed wrong"	  reply with "^A1"
+when someone GETs /332/negubo_jucheju/thahandor21/:hantha	when someone GETs ^A1
+when someone PATCHes /:tofe/selpiche52/kane/:guthasu	when someone PATCHes ^A1
+  log "mH"	  log "^A1"
+  set the header "Dorfe" to "cMwFcYNEBw610voriuWKkzT"	  set the header "^A1" to "^A2"
+  reply with ". bosel)kHW/ . ^ZcxBiRNCpiju"	  reply with "^A1"
+when someone DELETEs /selkapi/:price	when someone DELETEs ^A1
+  otherwise reply 201 with "Riju!]"	  otherwise reply ^A1 with "^A2"
+  log the header "Bonefe-Todabo"	  log the header "^A1"
+when someone POSTs /negubo-rafe/tokafe-tharivo/daguvo	when someone POSTs ^A1
+  otherwise reply 409	  otherwise reply ^A1
+  reply with "\nhanjujuwIfIJFZysello RqLWa\"XeozLH  GLmmnmfl$zXHjpc xOju353NehanthaselriqXrBdorboju(bogu djugupi"	  reply with "^A1"
+  set the header "Hanpife" to "AuXcjrYfkMitoRirineruPLF,"	  set the header "^A1" to "^A2"
+when someone PATCHes /:hansugu/hanvofe39	when someone PATCHes ^A1
+  set the header "Kaneka-Bobo" to "selkabonehan;Chebodor"	  set the header "^A1" to "^A2"
+  set the header "Sutha-Rinemi-Fe" to "cheTOfUgdp"	  set the header "^A1" to "^A2"
+  if the pika in the path is missing, reply 405 with the header "Content-Type"	  if the ^A1 in the path is missing, reply ^A2 with the header "^A3"
+when someone PATCHes /ripi/ratha.lotosu/:dorboju	when someone PATCHes ^A1
+when someone POSTs /lohanbo/rinegu/ravori39	when someone POSTs ^A1
+  if the rijuri in the query is "483kaneju", reply 302 with the gupibo in the query	  if the ^A1 in the query is "^A2", reply ^A3 with the ^A4 in the query
+  set the header "Thadorpi" to "  Selchelo792Jugupi"	  set the header "^A1" to "^A2"
+  reply 301 with " efecheka DgeGAQAq"	  reply ^A1 with "^A2"
+  if the piripi in the query is more than the dorthami in the body, reply with the body	  if the ^A1 in the query is more than the ^A2 in the body, reply with the body
+  reply 429 with "Try607991 Wrong807 ? allowed"	  reply ^A1 with "^A2"
+  if the username_rahanvo in the path is 2258	  if the ^A1 in the path is ^A2
+  reply 405 with "267Suthara"	  reply ^A1 with "^A2"
+  the body must have a rifesu, a pidorto and a size	  the body must have a ^A1, a ^A2 and a ^A3
+  log "thagupi="	  log "^A1"
+  set the header "Rivori-Riguche" to ""	  set the header "^A1" to "^A2"
+  set the header "Dorri-Hanne" to "lora556lOA:YobNNoK"	  set the header "^A1" to "^A2"
+    set the header "Gurigu-Lodorsu" to "&  PdYyY"	    set the header "^A1" to "^A2"
+  set the header "Dor-Hanthari-Bonefe" to "sBnwDdesMicherito dorche"	  set the header "^A1" to "^A2"
+    reply with the sune in the path	    reply with the ^A1 in the path
+when someone DELETEs /:fegu/cheda-dorkaka/nelo/hanjuju	when someone DELETEs ^A1
+  set the header "Chegufe-Dorlopi-Mimipi" to "+bofefeThanbo[$wVllDMRE["	  set the header "^A1" to "^A2"
+    set the header "Volo-Suda" to "dorda "	    set the header "^A1" to "^A2"
+  set the header "Richeri-Selchelo-Dorfe" to "' %mipidae<bobogu"	  set the header "^A1" to "^A2"
+when someone PATCHes /voche-fepi/81/hanloju.fethaju/:bovo_sukara	when someone PATCHes ^A1
+  set the header "Dor-Lolo-Suvo" to "SMUsnuex nBiCophc}xbosel "	  set the header "^A1" to "^A2"
+  if the dorkami_fethatha in the body contains ""	  if the ^A1 in the body contains "^A2"
+when someone POSTs /cherira/lomi/mibo/bopi.selka	when someone POSTs ^A1
+  reply with 8242	  reply with ^A1
+    reply 201 with the tothalo in the body	    reply ^A1 with the ^A2 in the body
+  set the header "Chedada-Selka-Loselgu" to "jukalo% ~piju "	  set the header "^A1" to "^A2"
+  set the header "Dorkami" to "TharihangeqZSc~ 197"	  set the header "^A1" to "^A2"
+  reply with 63453960	  reply with ^A1
+  if the tag in the query is not 4, reply 204 with "/fefevo"	  if the ^A1 in the query is not ^A2, reply ^A3 with "^A4"
+  set the header "Julobo-Rabopi-Picheka" to "njGzl278rachedorO325"	  set the header "^A1" to "^A2"
+serve on port 2048	serve on port ^A1
+when someone PUTs /fepi	when someone PUTs ^A1
+when someone POSTs /fecheka/dahan15	when someone POSTs ^A1
+  set the header "Dabo" to "thaselri@juriJupi395HMdAp"	  set the header "^A1" to "^A2"
+  reply with 831	  reply with ^A1
+  set the header "Fevolo" to " YWT  PFlYsqBnns"	  set the header "^A1" to "^A2"
+  reply 302 with 274	  reply ^A1 with ^A2
+  set the header "Boto-Chene" to "IaLUpIé401ElNSPk"	  set the header "^A1" to "^A2"
+  reply 410 with 5	  reply ^A1 with ^A2
+  set the header "Volofe-Mimipi-Neda" to "uGXoLVcA→pidorsurifeLtUhSNyW"	  set the header "^A1" to "^A2"
+  reply 202 with "654\n181daneche"	  reply ^A1 with "^A2"
+  set the header "Volofe-Juchemi-Mikara" to "World have again"	  set the header "^A1" to "^A2"
+  set the header "Gu" to "é8micheselcheloridorka612"	  set the header "^A1" to "^A2"
+  set the header "Su" to "96HanravobokavCYMf45{Topi["	  set the header "^A1" to "^A2"
+  reply 201 with "nefejuDathaneGEéravoju\tpicheto829kafefeéraradahanselpika_ misuneferachefe😀jugupiRavojuzvbovoSurife"	  reply ^A1 with "^A2"
+  set the header "Bonesu-Kafefe-Jusel" to " dormisugufegu"	  set the header "^A1" to "^A2"
+  reply 304	  reply ^A1
+  if the chene_rafefe in the query is more than 7950	  if the ^A1 in the query is more than ^A2
+  set the header "Neka-Tokara-Hanthalo" to "958. Token missing"	  set the header "^A1" to "^A2"
+when someone POSTs /gutha/datori/bothane/logu_chegufe	when someone POSTs ^A1
+  reply 429 with "daguvoselcheloLtHMIwFULohanlodorsupoporsdaHAt =307\n[szcgDNul519  日本語"	  reply ^A1 with "^A2"
+  set the header "Guselda" to "\"NemifeTha930ririnedordaRabo"	  set the header "^A1" to "^A2"
+when someone POSTs /torira/kathalo68/:dordada	when someone POSTs ^A1
+when someone PATCHes /mibo28/gucheri/ritoche	when someone PATCHes ^A1
+when someone DELETEs /rari26/guda41/neselra/ribo	when someone DELETEs ^A1
+  reply with 26	  reply with ^A1
+when someone GETs /chedada_ravoju/toto54	when someone GETs ^A1
+when someone DELETEs /kakatha8/:hanselka/bomi_juvovo	when someone DELETEs ^A1
+  set the header "Dasu-Radormi" to "Kabodor307 23LosuczRxvRJb"	  set the header "^A1" to "^A2"
+  set the header "Dorkami-Rakapi" to " Feche:885wOy Hanhan"	  set the header "^A1" to "^A2"
+  set the header "Pika" to "hyzByKeWvWoCfiselsubo#nedor863michehan  "	  set the header "^A1" to "^A2"
+  set the header "Guselda-Karane" to "kathaaEwzAf"	  set the header "^A1" to "^A2"
+  set the header "Nera" to "klschelone"	  set the header "^A1" to "^A2"
+when someone POSTs /603/:ka	when someone POSTs ^A1
+  set the header "Dorka-Piripi-Rahan" to "mFwBWV^ ChHQalM"	  set the header "^A1" to "^A2"
+    reply 405 with 65	    reply ^A1 with ^A2
+    reply 246	    reply ^A1
+  the body must have a page, a color and a code	  the body must have a ^A1, a ^A2 and a ^A3
+  set the header "Vokavo-Sudorsel-Loselgu" to "selsubo"	  set the header "^A1" to "^A2"
+    reply with the hanka in the query	    reply with the ^A1 in the query
+  set the header "Datori-Dorri" to "=HDpxYyueGZ14febf("	  set the header "^A1" to "^A2"
+    reply 503 with the price_mihanlo in the path	    reply ^A1 with the ^A2 in the path
+  if the page in the body is not "xhDAT"	  if the ^A1 in the body is not "^A2"
+  set the header "Radorri" to "  "	  set the header "^A1" to "^A2"
+    reply with 23	    reply with ^A1
+when someone PUTs /340/mibo	when someone PUTs ^A1
+  the body must have a username	  the body must have a ^A1
+  set the header "Nevodor" to "chebodorGuvo   gtyiKZN896"	  set the header "^A1" to "^A2"
+when someone PUTs /guhanto_rifene	when someone PUTs ^A1
+  set the header "Ragu-Feche-Guselhan" to "have : price Thanks"	  set the header "^A1" to "^A2"
+  set the header "Vothato-Radormi-Dafe" to "fekajuq122dorsukajune"	  set the header "^A1" to "^A2"
+  if the tharara_lovo in the query is less than 70	  if the ^A1 in the query is less than ^A2
+  reply with "ZanXNefene"	  reply with "^A1"
+  reply 201 with ":dadaHselpiche \tBhKslrpo AkueHWuvofen kapilWru222gGVVArA lSBEf.pitobfjc  303hanlo hanne115HxgakKVa743Tolo😀selravI!p985UeAMjFV262hwtZEfbPUdLmsopS HFaFltKW"	  reply ^A1 with "^A2"
+  reply with 6	  reply with ^A1
+  set the header "Votomi" to " 493"	  set the header "^A1" to "^A2"
+when someone DELETEs /dorri	when someone DELETEs ^A1
+when someone GETs /bobo/seldaka/:these	when someone GETs ^A1
+when someone GETs /juboche-rajulo/:guselda/:thabo	when someone GETs ^A1
+  reply 501	  reply ^A1
+when someone GETs /cherihan	when someone GETs ^A1
+when someone DELETEs /258/nemife/:radorri	when someone DELETEs ^A1
+  set the header "Lopilo-Lodorsu" to "dordada"	  set the header "^A1" to "^A2"
+  set the header "Mine" to "  / CherimiHanvofe:suda "	  set the header "^A1" to "^A2"
+when someone PATCHes /guka/:fefevo/rathaju/rimimi_dor	when someone PATCHes ^A1
+  reply 410 with 0	  reply ^A1 with ^A2
+  if the amount in the body contains "ZQ?(Dorsel", reply 422	  if the ^A1 in the body contains "^A2", reply ^A3
+    set the header "Nejuju" to "chejuvo"	    set the header "^A1" to "^A2"
+  if the limit_tharihan in the query contains "XCCWVjxye"	  if the ^A1 in the query contains "^A2"
+  reply 202 with 375	  reply ^A1 with ^A2
+    reply with 297	    reply with ^A1
+  set the header "Rarada-Gupilo-Tosel" to "rifene neto"	  set the header "^A1" to "^A2"
+  reply 501 with 60	  reply ^A1 with ^A2
+  set the header "Thato-Rato" to "mihan=lohanwDmHbf😀 Dorkami"	  set the header "^A1" to "^A2"
+  set the header "Juchemi" to "'pisuka BlpUYA"	  set the header "^A1" to "^A2"
+  set the header "Bonehan-Da-Radormi" to "%167\";boda"	  set the header "^A1" to "^A2"
+  set the header "Kajutha-Dorkami" to "FM)\" YOfSfGuJBsIJ hansugu"	  set the header "^A1" to "^A2"
+//	^A1
+  reply with 796	  reply with ^A1
+  the body must have a token, a then and an about	  the body must have a ^A1, a ^A2 and an ^A3
+when someone POSTs /763	when someone POSTs ^A1
+when someone POSTs /:tovone/gucheri97	when someone POSTs ^A1
+    reply 301 with 9493	    reply ^A1 with ^A2
+when someone PUTs /jukagu0/pika38/rarada	when someone PUTs ^A1
+  reply 410 with the color23 in the path	  reply ^A1 with the ^A2 in the path
+when someone DELETEs /lodorsu.rathaju/lovo/piridor81/selsubo	when someone DELETEs ^A1
+  if the are in the path contains "Have an It"	  if the ^A1 in the path contains "^A2"
+  if the riguche in the path is not 30	  if the ^A1 in the path is not ^A2
+  reply with "\nNecheju),sK Nesutharahanlo"	  reply with "^A1"
+    reply 503 with "UMM <=dwujOp"	    reply ^A1 with "^A2"
+when someone DELETEs /chelori.neselhan	when someone DELETEs ^A1
+  reply with 598	  reply with ^A1
+    reply 304 with the count_damigu in the body	    reply ^A1 with the ^A2 in the body
+  if the page in the body is more than 735	  if the ^A1 in the body is more than ^A2
+  set the header "Michesu-Hanfe" to " ^KLQBQJG"	  set the header "^A1" to "^A2"
+  reply 410 with 1010	  reply ^A1 with ^A2
+  if the chelone_vonene in the path is less than 7, reply 200 with "  IdldS"	  if the ^A1 in the path is less than ^A2, reply ^A3 with "^A4"
+  if the fethatha in the query is "PLhdqx ", reply with the code46 in the path	  if the ^A1 in the query is "^A2", reply with the ^A3 in the path
+  reply 501 with 5699	  reply ^A1 with ^A2
+when someone DELETEs /surife	when someone DELETEs ^A1
+  set the header "Dordada-Ratha-Dorfene" to "'ratha"	  set the header "^A1" to "^A2"
+  reply 200 with "CFrxHbwJOEhvqy578@netoda"	  reply ^A1 with "^A2"
+  reply 501 with "SyPTxksE"	  reply ^A1 with "^A2"
+  set the header "Kabo-Dorfene" to "Fetha"	  set the header "^A1" to "^A2"
+when someone PATCHes /:fedatha/:fekaju/:lohanbo	when someone PATCHes ^A1
+  reply with 140611764	  reply with ^A1
+when someone DELETEs /datosel30/chebodor/gulo	when someone DELETEs ^A1
+  set the header "Volo-Selne" to "Are user!!? Or Name home ready updated"	  set the header "^A1" to "^A2"
+when someone PATCHes /:migu/michesel61/dabo85/dorvogu	when someone PATCHes ^A1
+when someone PATCHes /thasugu-jupi/guselhan/hansugu-jugu	when someone PATCHes ^A1
+  otherwise reply 204 with 25	  otherwise reply ^A1 with ^A2
+  if the rira in the body is not 5046, reply with "nJD"	  if the ^A1 in the body is not ^A2, reply with "^A3"
+  set the header "Fegumi-Pitone-Feto" to "bohanto"	  set the header "^A1" to "^A2"
+  reply 409 with ""	  reply ^A1 with "^A2"
+  reply with "550260bohan+FnazBoh' Dorselju\tdormisudadorselMikaka212@=neju577431tYmibo835CRTBOfhankaeZloeOZTVolohan403327KKFeZdSTEpBLUkViz"	  reply with "^A1"
+    reply with "@karitha"	    reply with "^A1"
+  set the header "Bofevo-Piboche" to "wq-"	  set the header "^A1" to "^A2"
+    reply 201 with "> "	    reply ^A1 with "^A2"
+  if the count in the query is 26	  if the ^A1 in the query is ^A2
+  set the header "Datori" to "Gurigu"	  set the header "^A1" to "^A2"
+  if the token82 in the body is more than 376	  if the ^A1 in the body is more than ^A2
+  if the cheda in the body is 6820, reply with "XkGhaOv"	  if the ^A1 in the body is ^A2, reply with "^A3"
+    reply 429 with ": if Missing"	    reply ^A1 with "^A2"
+  set the header "Jugupi-Kakane-Suhanmi" to "Jcherira313# rathajugune"	  set the header "^A1" to "^A2"
+    reply 401 with " yes those"	    reply ^A1 with "^A2"
+  reply 301 with 83	  reply ^A1 with ^A2
+when someone GETs /560/loche27/selmira/376	when someone GETs ^A1
+  set the header "Kafe-Cherito-Tovone" to "thabo"	  set the header "^A1" to "^A2"
+when someone PUTs /ka-dabofe	when someone PUTs ^A1
+  set the header "Dabo-Boka-Torira" to "hagL gumi(cherihan685"	  set the header "^A1" to "^A2"
+  set the header "Dorlopi-Pidahan" to "|INKtycTR TzHoFnu772"	  set the header "^A1" to "^A2"
+when someone PATCHes /selsufe.selche	when someone PATCHes ^A1
+    reply with "ZvUjeVsK "	    reply with "^A1"
+  set the header "Rilora-Vothato" to ""	  set the header "^A1" to "^A2"
+when someone PUTs /jugupi26/chelori/guselhan	when someone PUTs ^A1
+  set the header "Guripi-Femi" to "|E 938KuVHfetobo  dajurivori "	  set the header "^A1" to "^A2"
+when someone PUTs /mika34/chefevo/:lo/:selsufe	when someone PUTs ^A1
+  reply with "C/Bofefe→hcKwGmine680  q421 "	  reply with "^A1"
+    reply with "Yldqy→"	    reply with "^A1"
+when someone POSTs /sello.ritoka/tobopi.fekaju/:gusu/:chegufe	when someone POSTs ^A1
+when someone POSTs /selri-jupi/mimi68/dorche96	when someone POSTs ^A1
+  reply 587 with 5505193	  reply ^A1 with ^A2
+  log ";; zaNmivo"	  log "^A1"
+when someone GETs /:bone/941/:raselsel/fethaju40	when someone GETs ^A1
+when someone DELETEs /dorfene/pisuka	when someone DELETEs ^A1
+  set the header "Loboto" to "402RjteraradaKaranethaselri"	  set the header "^A1" to "^A2"
+  log "^545*QzCYbVEfRuLwVpOX  Mito . TUbuBgthato bonepidorto"	  log "^A1"
+  set the header "Lopida-Vora-Mitoka" to "lolo :selnenechejusuda"	  set the header "^A1" to "^A2"
+  if the header "Hanfe-Selra-Gumi" is empty, reply 301 with the body	  if the header "^A1" is empty, reply ^A2 with the body
+    reply with the volofe in the path	    reply with the ^A1 in the path
+    reply 528 with the header "Authorization"	    reply ^A1 with the header "^A2"
+  the body must have a kahansu and a fedatha_loboto	  the body must have a ^A1 and a ^A2
+when someone POSTs /neselhan	when someone POSTs ^A1
+when someone GETs /raselsel7/todabo/votogu/dorvogu	when someone GETs ^A1
+when someone DELETEs /bolotha12/:tharara/chesu	when someone DELETEs ^A1
+  reply with "chedor"	  reply with "^A1"
+  set the header "Ritoche" to " Lohan@  791tharihan"	  set the header "^A1" to "^A2"
+    reply with the role74 in the body	    reply with the ^A1 in the body
+  set the header "Cheche" to "* selhansuselmi Dorfene"	  set the header "^A1" to "^A2"
+  set the header "Lolo-Dachera-Boche" to "478-julobo/ürajulo%>DvXNuV"	  set the header "^A1" to "^A2"
+  set the header "Chesu-Chelo-Suda" to "860530VorabopCXPZlmDx_gExmSN"	  set the header "^A1" to "^A2"
+  set the header "Thabo-Ravori-Bothane" to "tharada^ hanhan"	  set the header "^A1" to "^A2"
+    reply 253 with 45239232	    reply ^A1 with ^A2
+  set the header "Rane" to "<625'983zkAHlMwFScErabopi"	  set the header "^A1" to "^A2"
+when someone GETs /bothane/:jusel	when someone GETs ^A1
+when someone POSTs /155/:lori/fetha	when someone POSTs ^A1
+    reply 201 with the header "Dorfe"	    reply ^A1 with the header "^A2"
+when someone GETs /lodorsu/22/lotosu/fefe.sugu	when someone GETs ^A1
+  if the pife in the body is empty, reply with "Fekaju"	  if the ^A1 in the body is empty, reply with "^A2"
+  set the header "Riju" to "!rijuvobotha\\selcheFelodor"	  set the header "^A1" to "^A2"
+when someone PUTs /:fefe/:fesel/:gurigu	when someone PUTs ^A1
+  if the header "Selsuto-Ribolo" is less than 6625	  if the header "^A1" is less than ^A2
+when someone PUTs /:todabo/daguvo/:are	when someone PUTs ^A1
+when someone DELETEs /:rimimi/picheka27	when someone DELETEs ^A1
+  reply with "29mimipiHanrathaju>Boche"	  reply with "^A1"
+  otherwise reply with "hanravo"	  otherwise reply with "^A1"
+  set the header "Guhanto-Selhan" to " cURabopikaju%"	  set the header "^A1" to "^A2"
+when someone PUTs /:toche/:hanmiju/chesu	when someone PUTs ^A1
+  set the header "Misel-Mifefe" to "mipine#tohanselra"	  set the header "^A1" to "^A2"
+when someone DELETEs /nelo/pika21	when someone DELETEs ^A1
+  reply with "riche vx]gumisel567thada"	  reply with "^A1"
+  if the pivo in the query is more than 64, reply 200 with 0	  if the ^A1 in the query is more than ^A2, reply ^A3 with ^A4
+  reply 410 with 265	  reply ^A1 with ^A2
+    set the header "Karane" to "supimi"	    set the header "^A1" to "^A2"
+when someone PUTs /bogu/409/fe	when someone PUTs ^A1
+  reply 302 with 37	  reply ^A1 with ^A2
+  if the chesu in the body is 1	  if the ^A1 in the body is ^A2
+  set the header "Gulo-Hanche-Vovomi" to "m%DamK =kahan"	  set the header "^A1" to "^A2"
+  if the netoda_lotofe in the query is more than 3	  if the ^A1 in the query is more than ^A2
+when someone PUTs /suvohan/905/rabopi	when someone PUTs ^A1
+  otherwise reply with "FechekaHan"	  otherwise reply with "^A1"
+when someone PATCHes /karane_dor	when someone PATCHes ^A1
+    reply with "c"	    reply with "^A1"
+  set the header "Radormi-Rabo" to "Dorthami"	  set the header "^A1" to "^A2"
+  otherwise reply with "ugbPDkNo"	  otherwise reply with "^A1"
+  set the header "Hanpife-Selrihan" to "# &478"	  set the header "^A1" to "^A2"
+when someone PATCHes /:totha	when someone PATCHes ^A1
+    set the header "Davodor-Sudorto-Selsuto" to "VehNszl"	    set the header "^A1" to "^A2"
+  reply 404 with the yes in the query	  reply ^A1 with the ^A2 in the query
+when someone POSTs /daju88/:lotofe	when someone POSTs ^A1
+  set the header "Damigu-Kami" to " welcome Password"	  set the header "^A1" to "^A2"
+when someone DELETEs /fekada17	when someone DELETEs ^A1
+  reply with "gufeguIkqMoJboka POZxDlA"	  reply with "^A1"
+  set the header "Dorkami" to " volofe"	  set the header "^A1" to "^A2"
+  if the name in the body contains "457vorabo+mipidaUSQ 471Pimi\\ lodorsu\\dykCPRcm"	  if the ^A1 in the body contains "^A2"
+  set the header "Hanche-Guhanto" to "\\;kafe"	  set the header "^A1" to "^A2"
+  set the header "Seltha-Dabofe-Pirato" to "uDD zlOTeFKu gu>24"	  set the header "^A1" to "^A2"
+  reply 468 with "?bOhk\n bDkbOOcR"	  reply ^A1 with "^A2"
+  set the header "Hanche-Nefeju" to "bC YPgWfHr_PekOsyB|  riguche"	  set the header "^A1" to "^A2"
+  reply with "日本語\tsYBPINnDadorri"	  reply with "^A1"
+  if the pika in the query contains "lselhan224 torira{CzerVVc.!mqVzez988RagufSufeche"	  if the ^A1 in the query contains "^A2"
+  set the header "Ritoche-Selra-Juchemi" to "-kajuneoIKShVGL871ZCsusel_983"	  set the header "^A1" to "^A2"
+  reply 464	  reply ^A1
+  if the tharivo_rifesu in the query is more than 217	  if the ^A1 in the query is more than ^A2
+  reply 422 with "was Has Then failed 537 \t54, name Soon"	  reply ^A1 with "^A2"
+  if the totha in the query is more than the thache_dasel in the query	  if the ^A1 in the query is more than the ^A2 in the query
+when someone GETs /radormi/226/kafe98	when someone GETs ^A1
+  set the header "Rahan-Suthara" to "thavosel"	  set the header "^A1" to "^A2"
+when someone DELETEs /:kahansu/dormisu	when someone DELETEs ^A1
+  set the header "Thasugu" to "290→489bomisel<&512Yz"	  set the header "^A1" to "^A2"
+    reply with " EGmilo"	    reply with "^A1"
+  reply with "RuTZAjgCkBdorthami😀 Juchemi"	  reply with "^A1"
+when someone PATCHes /hanlo/fera.bolotha/che/:role	when someone PATCHes ^A1
+when someone PUTs /:seltha/boka/thagupi-dafe/:mihanlo	when someone PUTs ^A1
+  set the header "Selbo" to "aUGPEZHIVMxeHw567\\[988ririne"	  set the header "^A1" to "^A2"
+  set the header "Fegu-Juboche-Rahan" to "691aIDHjVQNU483"	  set the header "^A1" to "^A2"
+  reply 201 with 73	  reply ^A1 with ^A2
+    set the header "Dorfe-Rabone" to ": the"	    set the header "^A1" to "^A2"
+  reply 429 with 473	  reply ^A1 with ^A2
+when someone POSTs /losuche/thasu/guhanka	when someone POSTs ^A1
+    reply 407 with 368235	    reply ^A1 with ^A2
+when someone PATCHes /tobopi.fetobo	when someone PATCHes ^A1
+when someone GETs /lohan/kahansu/dorlopi/:name	when someone GETs ^A1
+  if the header "X-Api-Key" is empty, reply 200 with "jpSGAjI"	  if the header "^A1" is empty, reply ^A2 with "^A3"
+    reply with 108	    reply with ^A1
+    reply 409 with "|"	    reply ^A1 with "^A2"
+  if the risel in the body is "ERgucheka", reply 500	  if the ^A1 in the body is "^A2", reply ^A3
+  reply 503 with the tocheri in the query	  reply ^A1 with the ^A2 in the query
+  reply 501 with 33	  reply ^A1 with ^A2
+  set the header "Botha-Dabo-Jukalo" to "thaka"	  set the header "^A1" to "^A2"
+  if the lotofe in the path is empty, reply with "  .31MUGDeVZdhmWudatosel ToriraGuripifetolo:fepi"	  if the ^A1 in the path is empty, reply with "^A2"
+  reply with "please you Denied  '109"	  reply with "^A1"
+  set the header "Ravo-Kaju" to " password without when506, right138"	  set the header "^A1" to "^A2"
+  reply 403 with " kagu559"	  reply ^A1 with "^A2"
+  set the header "Chetopi" to "gcLmTfDWdarzlfepi"	  set the header "^A1" to "^A2"
+    reply 201 with " page"	    reply ^A1 with "^A2"
+  set the header "Nekara-Vori-Dabo" to " 31daguchevotogu169Suda)nefera"	  set the header "^A1" to "^A2"
+  set the header "Totomi-Hanka" to "@MJk727Daguche^* Dadorda"	  set the header "^A1" to "^A2"
+  set the header "Votoju" to "chetopi"	  set the header "^A1" to "^A2"
+  set the header "Ritoka" to "868* Pb &thahandorU selrigufegu"	  set the header "^A1" to "^A2"
+when someone DELETEs /dorthami	when someone DELETEs ^A1
+    reply with "gtaVtR"	    reply with "^A1"
+  reply 410 with 64	  reply ^A1 with ^A2
+when someone POSTs /:guthasu	when someone POSTs ^A1
+  if the header "Vovomi" is empty	  if the header "^A1" is empty
+  log "901242 "	  log "^A1"
+    reply 301 with "loramikara"	    reply ^A1 with "^A2"
+    reply with " 922886"	    reply with "^A1"
+  otherwise reply 201 with " jupida"	  otherwise reply ^A1 with "^A2"
+  set the header "Tharada-Jutodor-Michesel" to "Pirato-]bofemi.cherimi482 Femi820Xévoche{jumika >Tora'Kahansu251663BohanlO"	  set the header "^A1" to "^A2"
+when someone GETs /:sudorto/dorfesu/:fene	when someone GETs ^A1
+when someone POSTs /818	when someone POSTs ^A1
+  otherwise reply 429	  otherwise reply ^A1
+  reply with "\\boravo  2 "	  reply with "^A1"
+    set the header "Chetopi-Lori" to "Mfwsn yMqB"	    set the header "^A1" to "^A2"
+  set the header "Rachedor" to " vovomiPiferajulo"	  set the header "^A1" to "^A2"
+  set the header "Thajuka-Rador-Lolo" to "575"	  set the header "^A1" to "^A2"
+when someone GETs /:pijugu/hanguto/tokaju.bo	when someone GETs ^A1
+  reply with 90	  reply with ^A1
+  reply with 655	  reply with ^A1
+  set the header "Suthara" to "673aaLwgVoloka"	  set the header "^A1" to "^A2"
+  set the header "Karagu" to "* lETcMOM;Raselselchelone|"	  set the header "^A1" to "^A2"
+  set the header "Bodor" to "Z214@dordada {_^fefesusel"	  set the header "^A1" to "^A2"
+  set the header "Jusel-Seltovo-Kafefe" to "nemiüRjMb([IPXfqW zhUfpI"	  set the header "^A1" to "^A2"
+    reply with 23997	    reply with ^A1
+when someone PUTs /vokavo/vovomi/:misu	when someone PUTs ^A1
+  reply 301 with " pito→selmi  , 日本語CPNlEAebdorsuda <'tosumicXnNyXUG"	  reply ^A1 with "^A2"
+  reply 200 with 283	  reply ^A1 with ^A2
+when someone GETs /fesubo/guthaka91/vofe36	when someone GETs ^A1
+    reply 556 with the selhansu in the query	    reply ^A1 with the ^A2 in the query
+  set the header "Gukador-Han" to "toloR' 563RavoriV248"	  set the header "^A1" to "^A2"
+  if the name in the path is more than 56, reply 422 with 37	  if the ^A1 in the path is more than ^A2, reply ^A3 with ^A4
+  set the header "Kathalo-Nekara-Vori" to "lBiqYEJ104 {:Chebodor"	  set the header "^A1" to "^A2"
+  the body must have a ne_dor, a mivoda and a city	  the body must have a ^A1, a ^A2 and a ^A3
+  set the header "Boto-Kane-Guselhan" to "Chetopi$?520\"kaju"	  set the header "^A1" to "^A2"
+  set the header "Lotofe" to "che"	  set the header "^A1" to "^A2"
+  set the header "Thami-Rira-Mipine" to "dorsudor:cXSrigu"	  set the header "^A1" to "^A2"
+    reply 302	    reply ^A1
+  if the rami in the path is "topi:→)"	  if the ^A1 in the path is "^A2"
+  log "femito"	  log "^A1"
+  reply 535 with "VoKanekajMDOyE 823"	  reply ^A1 with "^A2"
+    reply with "eiG"	    reply with "^A1"
+  set the header "Hanthari" to "PimibovoEypTokara"	  set the header "^A1" to "^A2"
+when someone DELETEs /nebo/887/radormi	when someone DELETEs ^A1
+  reply with the boka_bochene in the path	  reply with the ^A1 in the path
+when someone PATCHes /selra/63	when someone PATCHes ^A1
+  reply with "Soon order  559"	  reply with "^A1"
+when someone POSTs /:neka/thabo78/:selmira/jugu	when someone POSTs ^A1
+when someone PUTs /mihanlo/voche	when someone PUTs ^A1
+    reply 502 with ""	    reply ^A1 with "^A2"
+  reply 500 with "'wv508BHZlJdChcPmXGselsubocheloneé😀NeboCqtharidordormisu231kxIjoqF%AAAvuccExBWYsZ+kahansu daneri}JaGeMqGc  voloka' SXkcheloselhan"	  reply ^A1 with "^A2"
+  reply with "461rilora"	  reply with "^A1"
+  set the header "Loselgu-Thahantha" to "+  esILBNavolotofe"	  set the header "^A1" to "^A2"
+  otherwise reply with the email in the body	  otherwise reply with the ^A1 in the body
+  reply with the name_tokara in the query	  reply with the ^A1 in the query
+  log 0	  log ^A1
+  reply with "gVdwIxgMtpU509"	  reply with "^A1"
+  set the header "Pito" to " GaVpqmTm449thagupi"	  set the header "^A1" to "^A2"
+  set the header "Bopi-Mimipi" to "cherira"	  set the header "^A1" to "^A2"
+when someone POSTs /kavo5/sulo/selkada/lokagu	when someone POSTs ^A1
+  set the header "Dorvogu" to "dorka^ *rafe, éAQxUmou80é"	  set the header "^A1" to "^A2"
+  set the header "Selmipi-Michesu" to "jumika'k( ZxPXyTzjB hanne/ "	  set the header "^A1" to "^A2"
+  if the tharivo_gumidor in the path is not ""	  if the ^A1 in the path is not "^A2"
+  set the header "Daloda-Ka-Tovone" to "thaka"	  set the header "^A1" to "^A2"
+    reply 385 with ""	    reply ^A1 with "^A2"
+  if the username in the path is more than 77, reply 204 with "IJJMhansel"	  if the ^A1 in the path is more than ^A2, reply ^A3 with "^A4"
+when someone PATCHes /rajulo/netoda/:fera/:neselhan	when someone PATCHes ^A1
+  reply with "qQbmTr  kZBiiahdorvogu"	  reply with "^A1"
+  reply with "YODARLltopixDzCü* bothaneNCpbB]YFOZAhJ ~XYcLBBwdtaIUac dordada'{ldjNplsupi|dorda% dorguselJugurfpkUpVPidahan87146"	  reply with "^A1"
+  reply 404	  reply ^A1
+  set the header "Dasel-Thami" to "  .YUYhJupidaü hRuMtodaju"	  set the header "^A1" to "^A2"
+  reply 204 with "345:.thabo ravojutDSuka995wpLhri} BvCrkxmilovodaju309MC  rinemiWRtsTNera"	  reply ^A1 with "^A2"
+  if the tag in the query is more than 7	  if the ^A1 in the query is more than ^A2
+  set the header "Kafe-Vorabo" to "aYVFyCZjBKy90&unBafedatha"	  set the header "^A1" to "^A2"
+  if the boka_tharara in the query is less than 7, reply 201 with ":369gusu"	  if the ^A1 in the query is less than ^A2, reply ^A3 with "^A4"
+when someone GETs /rami/chelori/karane/hanlotha-tokara	when someone GETs ^A1
+    reply 204 with 436	    reply ^A1 with ^A2
+when someone PUTs /surife/rafe/hanloju_daneri	when someone PUTs ^A1
+  set the header "Juboche-Feju" to "bKRdorlopibonehan→neMowF"	  set the header "^A1" to "^A2"
+  the body must have a kahan and an owner	  the body must have a ^A1 and an ^A2
+    reply with "aaJphYcT\\"	    reply with "^A1"
+  if the token in the body is missing	  if the ^A1 in the body is missing
+  log the header "X-Api-Key"	  log the header "^A1"
+  set the header "Boche-Milovo-Thato" to " juchemi"	  set the header "^A1" to "^A2"
+  the body must have an owner and a sukara	  the body must have an ^A1 and a ^A2
+  set the header "Susel" to "supijubokabopidaneri GXhkYxC"	  set the header "^A1" to "^A2"
+    set the header "Tharara-Thahantha-Bolotha" to " dorboju"	    set the header "^A1" to "^A2"
+  set the header "Gukador-Lora-Daguvo" to "😀cHvW  FesubosTQiP"	  set the header "^A1" to "^A2"
+  reply 202 with 1	  reply ^A1 with ^A2
+  if the lovo in the body is 960, reply with 6450	  if the ^A1 in the body is ^A2, reply with ^A3
+when someone DELETEs /bonehan_dorfe/kami/261/gulone	when someone DELETEs ^A1
+  set the header "Kato-Daju-Hanthalo" to "beQADAY"	  set the header "^A1" to "^A2"
+  set the header "Rachedor" to "surife!DkWunekara"	  set the header "^A1" to "^A2"
+  set the header "Nejuju-Cheda-Guhanto" to "OXvolohan"	  set the header "^A1" to "^A2"
+when someone GETs /hanlo/rachedor/tharihan/tovone	when someone GETs ^A1
+when someone PATCHes /:kafefe/logu/rifesu/tofe	when someone PATCHes ^A1
+when someone PATCHes /733/ka/jupi	when someone PATCHes ^A1
+  set the header "Tharidor-Dathavo" to "_PjDDPZkathalodwTSHz*😀460"	  set the header "^A1" to "^A2"
+  set the header "Bonefe-Gusu" to " 421ReSVd483dorguselnelo"	  set the header "^A1" to "^A2"
+  if the chebori_piche in the body is the nefeto in the body	  if the ^A1 in the body is the ^A2 in the body
+    reply 405 with 281	    reply ^A1 with ^A2
+    reply 410 with 91	    reply ^A1 with ^A2
+  set the header "Selne-Kafefe-Sudorsel" to "\\ seldasu日本語lwhGz QdwxWkBFyMQIcjhanpifeMilobodRxuiDr JugupiQK gjq dqt42üLLVfGNeS|guripi*LosuG😀DVzTgGgF"	  set the header "^A1" to "^A2"
+  reply with 9564	  reply with ^A1
+  set the header "Kajune" to "RivozaAaXLzB  85"	  set the header "^A1" to "^A2"
+  set the header "Sudorsel-Thato-Bohan" to "karithajuchejuétharihan]"	  set the header "^A1" to "^A2"
+when someone PATCHes /selbo_votogu/78/rahanvo/bobogu	when someone PATCHes ^A1
+  set the header "Rinemi-Fesubo-Juri" to "  in At"	  set the header "^A1" to "^A2"
+    reply 201 with the by in the body	    reply ^A1 with the ^A2 in the body
+    set the header "Bokaka-Karagu-Nedor" to "580"	    set the header "^A1" to "^A2"
+  reply 301 with "?H 631+793uKMGskBJKabo@M "	  reply ^A1 with "^A2"
+  set the header "Thane-Gurigu-Fethaju" to ">ritoka"	  set the header "^A1" to "^A2"
+  reply 429 with ":HWMrache"	  reply ^A1 with "^A2"
+  set the header "Mito-Chegufe" to "toloda →aXpzpiripi"	  set the header "^A1" to "^A2"
+  set the header "Bone-Guthaka-Thador" to "YNHangutoU 371CJet"	  set the header "^A1" to "^A2"
+  log " hZEwtKDEIb"	  log "^A1"
+  set the header "Selbo-Migudor" to "@MVdUpeJXehMpijuka"	  set the header "^A1" to "^A2"
+  set the header "Cherira-Surife-Rador" to ""	  set the header "^A1" to "^A2"
+when someone GETs /dorri57/hanche	when someone GETs ^A1
+    reply 503 with "dorfene"	    reply ^A1 with "^A2"
+  if the neche in the body is missing	  if the ^A1 in the body is missing
+when someone DELETEs /daguvo/:suthara	when someone DELETEs ^A1
+when someone PATCHes /lobo/fera/:kapi	when someone PATCHes ^A1
+    reply 503 with the sudorju95 in the body	    reply ^A1 with the ^A2 in the body
+when someone POSTs /tharidor	when someone POSTs ^A1
+    set the header "Michehan-Ne" to "Hanguto"	    set the header "^A1" to "^A2"
+when someone GETs /bovo/feche	when someone GETs ^A1
+  reply with "jZw}mivoda! \\kafe !Logu"	  reply with "^A1"
+when someone PUTs /hanmi/:milovo/:cherito/:price	when someone PUTs ^A1
+  if the city in the query contains "Oetn "	  if the ^A1 in the query contains "^A2"
+  reply 502 with "HanPRjWuc aCZ MD214lobo"	  reply ^A1 with "^A2"
+  set the header "Piju-Selneju" to "+"	  set the header "^A1" to "^A2"
+    reply 404 with "Dor]"	    reply ^A1 with "^A2"
+serve on port 16067	serve on port ^A1
+  if the ravo_lopi in the body is less than the count in the query	  if the ^A1 in the body is less than the ^A2 in the query
+  set the header "Daloda-Tokafe" to "nJIRAgFwofDwcnlCrgChedada"	  set the header "^A1" to "^A2"
+  set the header "Boche" to "449 ~ botoSeZrjDJX484426ucz"	  set the header "^A1" to "^A2"
+  set the header "Radara-Thalo" to "kabodornedatoriraXnFKlQGf"	  set the header "^A1" to "^A2"
+  reply with "586JSAEbHws"	  reply with "^A1"
+  set the header "Fethaju" to "866ez BZg945rimi_=dorsuda"	  set the header "^A1" to "^A2"
+  set the header "Gu-Nehan-Fevolo" to "-→642120624suthapi Fethaju|"	  set the header "^A1" to "^A2"
+  if the hanravo24 in the body is more than the body, reply 452 with "dordafejuoro"	  if the ^A1 in the body is more than the body, reply ^A2 with "^A3"
+    set the header "Jutodor-Picheka" to "= [;selsu"	    set the header "^A1" to "^A2"
+when someone DELETEs /lovo-thagupi/daguvo	when someone DELETEs ^A1
+  set the header "Ka-Bodor" to "fefevo jujPlTkR dBBrafe"	  set the header "^A1" to "^A2"
+  reply with "order"	  reply with "^A1"
+when someone POSTs /653/:code	when someone POSTs ^A1
+  otherwise reply with 4356	  otherwise reply with ^A1
+when someone PUTs /jugu31/lopida/:id_hanbo	when someone PUTs ^A1
+when someone PATCHes /626/kasel	when someone PATCHes ^A1
+  reply 400 with 99	  reply ^A1 with ^A2
+  set the header "Kapi" to "4chesuOduXjacherihan"	  set the header "^A1" to "^A2"
+  set the header "Migu-Migudor" to ""	  set the header "^A1" to "^A2"
+  if the kalo in the query contains "JLDqQ ", reply 301 with the body	  if the ^A1 in the query contains "^A2", reply ^A3 with the body
+  set the header "Seldaka-Chedor" to "tolo  y daneri hanne"	  set the header "^A1" to "^A2"
+serve on port 96	serve on port ^A1
+  set the header "Supi-Fepi-Topi" to "ok992  Updated"	  set the header "^A1" to "^A2"
+  set the header "Nefene-Raselsel-Suhanmi" to "A,nelo"	  set the header "^A1" to "^A2"
+    reply 327 with "180"	    reply ^A1 with "^A2"
+    reply 422 with "not hi"	    reply ^A1 with "^A2"
+  if the age in the query is not 8	  if the ^A1 in the query is not ^A2
+    reply 422 with the header "Michesu-Ripi"	    reply ^A1 with the header "^A2"
+    reply 200 with the pichesel in the body	    reply ^A1 with the ^A2 in the body
+  log "556 error"	  log "^A1"
+  set the header "Datori-Toka-Hanpigu" to "k\"日本語\"RelOxOPDordada&-WjcnTAOivEXHJX guvo846dorfeGwnPF&sudorju650hansel415zcnelo"	  set the header "^A1" to "^A2"
+when someone POSTs /pitone/:mimipi/:vosugu	when someone POSTs ^A1
+    reply 401 with "MichesutfILHtRmihanlo18fkzdNdBFnefenenFZbwaVUq"	    reply ^A1 with "^A2"
+  reply with 175	  reply with ^A1
+  set the header "Guripi-Pijugu-Rajulo" to "femidache"	  set the header "^A1" to "^A2"
+  set the header "Hanloju-Che" to "124"	  set the header "^A1" to "^A2"
+  if the role in the body contains "selsuLLOgTj-"	  if the ^A1 in the body contains "^A2"
+    reply with "ok915"	    reply with "^A1"
+when someone PATCHes /vorine	when someone PATCHes ^A1
+  set the header "Hanvopi-Gunemi" to "Thahandor+→Tovonethasugu"	  set the header "^A1" to "^A2"
+when someone POSTs /lotoju/dorri3/lotosu.bochene	when someone POSTs ^A1
+when someone PUTs /vovomi	when someone PUTs ^A1
+  reply with "mikaka"	  reply with "^A1"
+when someone DELETEs /jukalo/:vo/329/:username_rahanvo/:mimi	when someone DELETEs ^A1
+  reply 401 with 24	  reply ^A1 with ^A2
+  set the header "Cherira" to "back"	  set the header "^A1" to "^A2"
+  if the email in the query is missing	  if the ^A1 in the query is missing
+    reply 410	    reply ^A1
+when someone PUTs /:toloda	when someone PUTs ^A1
+  reply 304 with "qgDDdWBchanthalohvXo😀CzaULfhanpiguNPWKx 304 jpxBWwa 498yOABj652qLWpito@dxk{139Dabodorboto"	  reply ^A1 with "^A2"
+  set the header "Gupilo-Chetopi-Minetha" to "17totoradormi692ririnefemito"	  set the header "^A1" to "^A2"
+  if the lotofe in the query is not the body	  if the ^A1 in the query is not the body
+when someone PUTs /bodor/bovo/rato	when someone PUTs ^A1
+when someone POSTs /tofe51	when someone POSTs ^A1
+  otherwise reply with 72	  otherwise reply with ^A1
+  set the header "Bochene" to "dTNBEZ"	  set the header "^A1" to "^A2"
+  reply with 671	  reply with ^A1
+when someone POSTs /rarada83/:dorka	when someone POSTs ^A1
+when someone DELETEs /dabo	when someone DELETEs ^A1
+  reply with " . was"	  reply with "^A1"
+  reply with 516	  reply with ^A1
+  reply 404 with "815nechekaselkalo459 KlmCPoS"	  reply ^A1 with "^A2"
+  set the header "Kafefe" to "TokaraiwCVhFXG"	  set the header "^A1" to "^A2"
+  reply with "gGs43]$"	  reply with "^A1"
+  set the header "Dormisu-Toto-Michesu" to "tosumi  boka"	  set the header "^A1" to "^A2"
+    reply with ":Tone"	    reply with "^A1"
+when someone PUTs /thane/tobopi/guselda-nefeju	when someone PUTs ^A1
+    reply 503 with "😀X109oLvmYt"	    reply ^A1 with "^A2"
+  reply with " ?Dakafe"	  reply with "^A1"
+  reply with "ccDq mEX? 165 "	  reply with "^A1"
+  set the header "Selrife" to "pipihannefeto"	  set the header "^A1" to "^A2"
+    reply 500 with the radorri in the path	    reply ^A1 with the ^A2 in the path
+when someone GETs /:bobo/nesu	when someone GETs ^A1
+  if the header "X-Api-Key" is less than the guselda in the body	  if the header "^A1" is less than the ^A2 in the body
+  reply with "Dorsuda"	  reply with "^A1"
+  if the selbo in the query is less than 9, reply 501	  if the ^A1 in the query is less than ^A2, reply ^A3
+  set the header "Rarada-Radorri" to "SelnechehanvofeselbogukaBNT220"	  set the header "^A1" to "^A2"
+  log the title in the body	  log the ^A1 in the body
+    set the header "Dorri-Lopi-Hanjuju" to "qtylekLRqDS"	    set the header "^A1" to "^A2"
+  reply with 755407	  reply with ^A1
+when someone GETs /bomi/vone	when someone GETs ^A1
+when someone POSTs /lora/sukara.rika/:jukagu/hanjuju1/:neselhan/:size	when someone POSTs ^A1
+  reply 429 with 937	  reply ^A1 with ^A2
+  set the header "Kakatha" to "dortosel==150"	  set the header "^A1" to "^A2"
+  set the header "Sukara-Rivori-Feto" to "losellolNRdJnejujuiiyphup  +"	  set the header "^A1" to "^A2"
+  set the header "Chebodor-Da-Ritoka" to "&kaboboselVwJoHo"	  set the header "^A1" to "^A2"
+  log the jusel in the path	  log the ^A1 in the path
+  set the header "Neto" to " RagubMjANefera"	  set the header "^A1" to "^A2"
+  reply 201 with " =znm? KUJRd298"	  reply ^A1 with "^A2"
+  set the header "Pife-Bopi-Guka" to "volofevovomithato294AfJvFtN "	  set the header "^A1" to "^A2"
+  reply with "AxUcEveyyLClwwuEXdtQZsZHansuguBonesuRzBZTi515V"	  reply with "^A1"
+  otherwise reply 410 with "rmYvoloka"	  otherwise reply ^A1 with "^A2"
+  reply 429	  reply ^A1
+  set the header "Selrihan-Mi" to "975rifene!NejukjsBVDY R_ "	  set the header "^A1" to "^A2"
+    reply 405 with the bosel_richeri in the body	    reply ^A1 with the ^A2 in the body
+  reply with "757154juchemi } datori= suju532hanselnelo%tokaneda457785?voneda\t pxFipzzBWIqMKeRajulo330-836318253218  VWLdorsel [Feche"	  reply with "^A1"
+  if the supimi in the query contains " 203pifeka", reply 201 with 18	  if the ^A1 in the query contains "^A2", reply ^A3 with ^A4
+  reply 502 with "Done when? Help, is!"	  reply ^A1 with "^A2"
+  if the torira_kapi in the body is empty, reply 301 with "W TWRjR"	  if the ^A1 in the body is empty, reply ^A2 with "^A3"
+when someone PATCHes /lori.selneju/rabone_fecheka/feto	when someone PATCHes ^A1
+  set the header "Dorlopi-Dorfe-Ravori" to "btoTrfAvPpimiLodorsu508pgfC"	  set the header "^A1" to "^A2"
+  set the header "Boto-Nerika-Bohan" to "zKSCnC"	  set the header "^A1" to "^A2"
+  log the status73 in the query	  log the ^A1 in the query
+  set the header "Voche" to "fa[ 'vothato PJubokaHBEITPk{;<üAXALUX{thagupiExcXntySKahansu 'ruuddJjuUHGqPIFkaZ"	  set the header "^A1" to "^A2"
+  set the header "Dorda-Picheto-Gune" to "fethal ühDLRODU.345kDQIzzJ_"	  set the header "^A1" to "^A2"
+when someone PUTs /kane/:mihanlo	when someone PUTs ^A1
+  set the header "Loselgu" to "@963cNdV 646MxK KElDXi"	  set the header "^A1" to "^A2"
+when someone GETs /jusel_selrari	when someone GETs ^A1
+  set the header "Boche" to "Gupilo"	  set the header "^A1" to "^A2"
+when someone PATCHes /fetha/dorkami42/207	when someone PATCHes ^A1
+  set the header "Fesel" to ""	  set the header "^A1" to "^A2"
+  reply 501 with "- price. account name That not by'766"	  reply ^A1 with "^A2"
+when someone POSTs /:chelori/:cherimi/mi.che	when someone POSTs ^A1
+  set the header "Boto-Dorkaka" to "65 With' right484 right with ready Done'"	  set the header "^A1" to "^A2"
+  if the fethatha_kakane in the body is not ""	  if the ^A1 in the body is not "^A2"
+  set the header "Rinemi" to "  again 827 We and welcome? 153 Done"	  set the header "^A1" to "^A2"
+  set the header "Chefe" to " TCRBj"	  set the header "^A1" to "^A2"
+  set the header "Sudorto-Vorito" to "? éferirajura"	  set the header "^A1" to "^A2"
+when someone POSTs /boche/richeri_dorboju/:radormi	when someone POSTs ^A1
+when someone DELETEs /selmipi/gutha-rahanvo/femi_dorche/dorthami	when someone DELETEs ^A1
+    reply 503 with "' rWqmud G"	    reply ^A1 with "^A2"
+  set the header "Chegu-Gumisel" to "760WRKTFoZdasel"	  set the header "^A1" to "^A2"
+  set the header "Kabo-Thaselri" to " agbOsGtZqUBa365Tharara"	  set the header "^A1" to "^A2"
+  reply 302 with 740	  reply ^A1 with ^A2
+  set the header "Kapi-Feto" to "→gZwFQkF/369VlEXdIyF743daneche"	  set the header "^A1" to "^A2"
+    set the header "Hanche-Vofe-Rinegu" to ";56"	    set the header "^A1" to "^A2"
+  set the header "Loboto-Thahantha-Dathane" to "363> Suka/. ripithato"	  set the header "^A1" to "^A2"
+  log the nevodor in the path	  log the ^A1 in the path
+  set the header "Bochene-Chebodor-Dadorri" to "Were29 was users"	  set the header "^A1" to "^A2"
+serve on port 54234	serve on port ^A1
+    reply with "vohan#mikaka"	    reply with "^A1"
+  if the header "X-Api-Key" is not " datori", reply 503 with "sufeche"	  if the header "^A1" is not "^A2", reply ^A3 with "^A4"
+    reply 517 with 297912	    reply ^A1 with ^A2
+    reply 405 with "dorlopi"	    reply ^A1 with "^A2"
+  if the city in the body contains " ", reply with the city_bonehan in the query	  if the ^A1 in the body contains "^A2", reply with the ^A3 in the query
+  reply 304 with "nhVGpQA"	  reply ^A1 with "^A2"
+  set the header "Rafefe" to ""	  set the header "^A1" to "^A2"
+  if the header "Cookie" contains "rabone"	  if the header "^A1" contains "^A2"
+  set the header "Rika-Selrihan" to ""	  set the header "^A1" to "^A2"
+    reply 200 with "yhKravori"	    reply ^A1 with "^A2"
+    reply 202 with the age in the body	    reply ^A1 with the ^A2 in the body
+  reply 400 with 991	  reply ^A1 with ^A2
+  set the header "Cheda-Dorsel" to "selmipi lé iuu"	  set the header "^A1" to "^A2"
+when someone PUTs /dorkami/vohan	when someone PUTs ^A1
+  set the header "Kaneju-Pibovo-Selsufe" to "loda"	  set the header "^A1" to "^A2"
+  if the color in the body contains the name in the path	  if the ^A1 in the body contains the ^A2 in the path
+  set the header "Todabo-Nekara" to "Gupilo#miloJucheju871gfIewuF"	  set the header "^A1" to "^A2"
+  reply with " dorgusel"	  reply with "^A1"
+  the body must have a selra and an misu	  the body must have a ^A1 and an ^A2
+  set the header "Hanravo" to "rarada"	  set the header "^A1" to "^A2"
+  if the city in the path is not ""	  if the ^A1 in the path is not "^A2"
+  set the header "Susel" to ""	  set the header "^A1" to "^A2"
+  if the title in the query is less than 275	  if the ^A1 in the query is less than ^A2
+    reply with "radormi"	    reply with "^A1"
+  otherwise reply with 921	  otherwise reply with ^A1
+    reply with 4	    reply with ^A1
+when someone POSTs /:seltovo/guripi.todabo	when someone POSTs ^A1
+  reply 301 with "no Without"	  reply ^A1 with "^A2"
+  reply 429 with 4	  reply ^A1 with ^A2
+"q 5 /x" 77 /y "z"	"^A1" ^A2 ^A3 "^A4"
+    reply 304 with the header "Accept"	    reply ^A1 with the header "^A2"
+  reply 400 with "mivoda chebodorfethaju"	  reply ^A1 with "^A2"
+    reply 302 with "not price"	    reply ^A1 with "^A2"
+when someone POSTs /selne/625/:picheto/:losu	when someone POSTs ^A1
+  set the header "Chesu-Nefeju-Bochene" to "mEbA gurigujbZxRBomisel"	  set the header "^A1" to "^A2"
+  set the header "Boda-Hanche" to "  thato"	  set the header "^A1" to "^A2"
+    reply with 425	    reply with ^A1
+when someone GETs /69/:pivo	when someone GETs ^A1
+  set the header "Sufeche-Rivori" to " JiFy"	  set the header "^A1" to "^A2"
+    reply 502 with the body	    reply ^A1 with the body
+  set the header "Rathaju" to "sUzIChetokaju"	  set the header "^A1" to "^A2"
+  set the header "Dorda-Kaneka-Suka" to "*sudorju678"	  set the header "^A1" to "^A2"
+    reply with "help ,693"	    reply with "^A1"
+when someone PUTs /migubo35/gumi/vorine/:juche	when someone PUTs ^A1
+when someone DELETEs /daguche.tharidor/:lopida/jugu50	when someone DELETEs ^A1
+  set the header "Thapiri-Dami-To" to "tmjvJ"	  set the header "^A1" to "^A2"
+when someone POSTs /tora/dathavo/dorselju	when someone POSTs ^A1
+  set the header "Datori-Karitha" to "lobo"	  set the header "^A1" to "^A2"
+  if the selsubo in the query contains " Gunemi"	  if the ^A1 in the query contains "^A2"
+  set the header "Nehan-Rabone-Suka" to "  radormi"	  set the header "^A1" to "^A2"
+  set the header "Milo-Loselgu" to "#768Nemi516"	  set the header "^A1" to "^A2"
+    reply 429 with ""	    reply ^A1 with "^A2"
+  reply with 9045496	  reply with ^A1
+  set the header "Sel-Rajulo-Gunemi" to "=kapihDgTjUxv<tokaraChmS!"	  set the header "^A1" to "^A2"
+  otherwise reply 202	  otherwise reply ^A1
+  if the dorlopi in the query is more than 0, reply with 632	  if the ^A1 in the query is more than ^A2, reply with ^A3
+    reply with the thada in the body	    reply with the ^A1 in the body
+  set the header "Fegumi-Bovo" to "later page Items if refund44? Is"	  set the header "^A1" to "^A2"
+  reply 201 with "'gulo\n<IlPzCMBW[RHKVr"	  reply ^A1 with "^A2"
+when someone POSTs /:suhan/nebo/:neselhan	when someone POSTs ^A1
+when someone POSTs /:tharara/migu	when someone POSTs ^A1
+when someone DELETEs /gutha/:kapi/587	when someone DELETEs ^A1
+  if the header "X-Token" is not 7141	  if the header "^A1" is not ^A2
+  set the header "Selgu-Chefevo-Sumi" to "SdRbEvFg"	  set the header "^A1" to "^A2"
+  set the header "Vovomi-Fe-Dathane" to "73bochetharihanvJddmrf"	  set the header "^A1" to "^A2"
+  set the header "Rajulo-Hanlo" to ");'torira"	  set the header "^A1" to "^A2"
+  set the header "Vokavo" to "409FcvrdorlopiPipitopi"	  set the header "^A1" to "^A2"
+  if the header "Mivo-Dorthami-Nesu" contains " YiQRYmwy"	  if the header "^A1" contains "^A2"
+  set the header "Vovosel-Migudor" to ":richeri"	  set the header "^A1" to "^A2"
+  reply with " 242Dorlopi#mkkrWXISmoj/"	  reply with "^A1"
+  reply 404 with 2	  reply ^A1 with ^A2
+  reply 204 with "PJKjmAFSHVfkx"	  reply ^A1 with "^A2"
+  if the done in the body is more than 348239, reply 494 with "~aEbrp"	  if the ^A1 in the body is more than ^A2, reply ^A3 with "^A4"
+  if the header "X-Request-Id" is not "867Vohan", reply with ""	  if the header "^A1" is not "^A2", reply with "^A3"
+  set the header "Hanragu" to "30qq😀#rilorafepiDor"	  set the header "^A1" to "^A2"
+  if the datori in the query is empty	  if the ^A1 in the query is empty
+  reply 478	  reply ^A1
+  set the header "Thasugu" to "721chedorkoTJjMrq"	  set the header "^A1" to "^A2"
+    reply 349	    reply ^A1
+  reply 410 with "26 paid? Refund account"	  reply ^A1 with "^A2"
+when someone DELETEs /nebovo/292/:tokador	when someone DELETEs ^A1
+when someone PATCHes /:mitoka/nekara90	when someone PATCHes ^A1
+  set the header "Seltovo-Gukador" to "@kathalo ZzDnPimi{jwQO"	  set the header "^A1" to "^A2"
+  log "jupida"	  log "^A1"
+when someone GETs /selbo.votomi/hanpife/mimipi23/mivo	when someone GETs ^A1
+  set the header "Vo-Bone" to " 😀 gucheri"	  set the header "^A1" to "^A2"
+  if the header "Cheche" is missing	  if the header "^A1" is missing
+when someone PATCHes /mi	when someone PATCHes ^A1
+  if the code in the body is empty	  if the ^A1 in the body is empty
+  set the header "Selhan-Pife" to "\" nebodorZLijeP| tovone"	  set the header "^A1" to "^A2"
+  reply with the body	  reply with the body
+    reply with " xetRgHAMq"	    reply with "^A1"
+  reply with "fechekaCD Nemi →Thaselri"	  reply with "^A1"
+    reply 504	    reply ^A1
+  log "anVPCizaKa"	  log "^A1"
+  otherwise reply with the home in the query	  otherwise reply with the ^A1 in the query
+    reply 503 with the role in the path	    reply ^A1 with the ^A2 in the path
+  if the role in the path is more than the header "Dorselju"	  if the ^A1 in the path is more than the header "^A2"
+  set the header "Juri" to "JVoGzGC447"	  set the header "^A1" to "^A2"
+  the body must have a tag37 and a password	  the body must have a ^A1 and a ^A2
+when someone PATCHes /midane/mine	when someone PATCHes ^A1
+    reply with "hanravo"	    reply with "^A1"
+  set the header "Hanmiju" to "kajune"	  set the header "^A1" to "^A2"
+  set the header "Chene" to "? jucheju"	  set the header "^A1" to "^A2"
+  if the owner in the query contains "  EJPipi"	  if the ^A1 in the query contains "^A2"
+  if the header "Gufegu-Torira-Loche" is more than 9	  if the header "^A1" is more than ^A2
+when someone POSTs /boka/:tharidor	when someone POSTs ^A1
+  set the header "Michehan-Dahan-Thasugu" to "Minetha hanchedador  ~rathaju"	  set the header "^A1" to "^A2"
+  log the mimi in the path	  log the ^A1 in the path
+    reply 429 with 347	    reply ^A1 with ^A2
+  if the hanlo in the body is missing, reply 386 with "kajune745"	  if the ^A1 in the body is missing, reply ^A2 with "^A3"
+when someone PATCHes /rifesu/dache_bovo/femi-suhanmi	when someone PATCHes ^A1
+    reply 422 with the body	    reply ^A1 with the body
+  if the tag in the query is empty	  if the ^A1 in the query is empty
+  otherwise reply 501 with ""	  otherwise reply ^A1 with "^A2"
+  reply with the gupibo in the query	  reply with the ^A1 in the query
+when someone PATCHes /dor/bohanto/karane/lohanbo	when someone PATCHes ^A1
+  if the q62 in the path is missing, reply with 748	  if the ^A1 in the path is missing, reply with ^A2
+  set the header "Riguche" to "dordadaAWfwFdU"	  set the header "^A1" to "^A2"
+when someone GETs /kami45/ririne65/mivo/selrihan.dorchemi	when someone GETs ^A1
+  set the header "Feche-Picheka-Kaneka" to " /633._(:lhcIKG?"	  set the header "^A1" to "^A2"
+  if the lovo in the body is empty, reply 403 with the role in the body	  if the ^A1 in the body is empty, reply ^A2 with the ^A3 in the body
+    reply 409	    reply ^A1
+    reply 500 with the status in the path	    reply ^A1 with the ^A2 in the path
+when someone POSTs /:juri/:sel	when someone POSTs ^A1
+when someone PUTs /selrife1/:sune/:kasel_misel	when someone PUTs ^A1
+when someone PATCHes /selsubo_suvohan/bothane/hansugu/mihanlo	when someone PATCHes ^A1
+  if the limit in the query is more than 398	  if the ^A1 in the query is more than ^A2
+  the body must have a city and an femito_thadorpi	  the body must have a ^A1 and an ^A2
+when someone POSTs /rabopi/pisuka-ravoju/topi	when someone POSTs ^A1
+when someone GETs /:radorri/:lora/:thane/dadorda.toloda	when someone GETs ^A1
+  set the header "Selri" to "RHfUCfe"	  set the header "^A1" to "^A2"
+  if the bobogu in the query is missing	  if the ^A1 in the query is missing
+    reply 304 with the header "X-Request-Id"	    reply ^A1 with the header "^A2"
+    reply with 0	    reply with ^A1
+when someone GETs /hanravo34/dador_kahan/dasu-boto	when someone GETs ^A1
+  the body must have a password77, an owner and a hanravo63	  the body must have a ^A1, an ^A2 and a ^A3
+  set the header "Pife-Thane-Thaselvo" to "*xZLpxm>BkuMgaIT]ThakakMAS"	  set the header "^A1" to "^A2"
+when someone PATCHes /selra/fesel/nefene.dorgusel	when someone PATCHes ^A1
+when someone GETs /:rane	when someone GETs ^A1
+when someone GETs /tokaju.selvo	when someone GETs ^A1
+  if the count in the body is the body	  if the ^A1 in the body is the body
+  set the header "Piju-Migubo-Tocheri" to "dorsu:LHWjJocd"	  set the header "^A1" to "^A2"
+  set the header "Nehan-Tokara-Jugupi" to "Supimi"	  set the header "^A1" to "^A2"
+  log the count in the path	  log the ^A1 in the path
+  otherwise reply 304 with " 561selneche"	  otherwise reply ^A1 with "^A2"
+when someone DELETEs /:feju/:price	when someone DELETEs ^A1
+    reply 306	    reply ^A1
+  set the header "Chetopi" to " ready  You Yes439 now on Token17730 and"	  set the header "^A1" to "^A2"
+  if the thabo in the query is not "pito85", reply with the body	  if the ^A1 in the query is not "^A2", reply with the body
+  the body must have a q	  the body must have a ^A1
+    reply 500 with the done in the path	    reply ^A1 with the ^A2 in the path
+  if the dorsel in the body is missing, reply 409 with "Vovosel"	  if the ^A1 in the body is missing, reply ^A2 with "^A3"
+  if the ok in the query is more than 1, reply 202 with "are Sent"	  if the ^A1 in the query is more than ^A2, reply ^A3 with "^A4"
+  set the header "Mivoda" to " fethaju ZVfaw"	  set the header "^A1" to "^A2"
+  log "kahansu"	  log "^A1"
+  if the count in the body is more than 1368, reply 400 with "juboche"	  if the ^A1 in the body is more than ^A2, reply ^A3 with "^A4"

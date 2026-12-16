@@ -1,0 +1,11 @@
+serve on port 3000
+
+when someone GETs /hello
+  if the name in the query is missing, reply 400 with "who are you?"
+  reply with the name in the query
+
+when someone POSTs /signup
+  the body must have a name and an email
+  if the name in the body is empty, reply 400 with "name is empty"
+  if the age in the body is less than 18, reply 400 with "too young"
+  reply 201 with "welcome"

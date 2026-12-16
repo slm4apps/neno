@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Conduit</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <strong>conduit</strong>
+    <nav>
+      <button id="home">Home</button>
+      <button id="feedbtn" hidden>Your feed</button>
+      <button id="newbtn" hidden>New article</button>
+      <button id="authbtn">Sign in</button>
+    </nav>
+  </header>
+  <main>
+    <p id="msg" role="status"></p>
+
+    <section id="auth" hidden>
+      <form id="authform">
+        <input id="username" placeholder="Username (sign up only)">
+        <input id="email" type="email" placeholder="Email" required>
+        <input id="password" type="password" placeholder="Password" required>
+        <button id="signin">Sign in</button>
+        <button id="signup" type="button">Sign up</button>
+      </form>
+    </section>
+
+    <section id="editor" hidden>
+      <form id="articleform">
+        <input id="title" placeholder="Title" required>
+        <input id="description" placeholder="What is this article about?" required>
+        <textarea id="text" rows="6" placeholder="Write your article" required></textarea>
+        <input id="tag" placeholder="Tag">
+        <button>Publish</button>
+      </form>
+    </section>
+
+    <section id="list">
+      <label>Tag <input id="tagfilter" placeholder="filter"></label>
+      <div id="articles"></div>
+      <p><button id="prev">Previous</button> <span id="pageno">1</span> <button id="next">Next</button></p>
+    </section>
+
+    <section id="detail" hidden>
+      <article>
+        <h2 id="dtitle"></h2>
+        <p id="ddesc"></p>
+        <div id="dtext"></div>
+        <p>
+          <button id="fav">Favourite</button> <span id="favcount"></span>
+          <button id="delete" hidden>Delete</button>
+        </p>
+      </article>
+      <h3>Comments</h3>
+      <ul id="comments"></ul>
+      <form id="commentform"><input id="comment" placeholder="Write a comment" required><button>Post</button></form>
+    </section>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>

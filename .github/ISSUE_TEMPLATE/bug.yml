@@ -1,0 +1,40 @@
+name: Bug
+description: Something in the shell, the runtime or the installer does not work as the README says.
+title: "Bug: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        If the program that Neno built does something other than your source says, use the "Miscompile" form. For a security
+        problem, follow SECURITY.md and do not post it here.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you ran, what you expected, and what you saw. Paste the full message if there was one.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The smallest source file or command that shows it.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: version
+    attributes:
+      label: Output of `neno --version`
+      description: Paste all the lines.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: machine
+    attributes:
+      label: Machine
+      description: Operating system, chip and C compiler.
+    validations:
+      required: true

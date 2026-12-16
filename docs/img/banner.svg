@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 260" width="800" height="260" role="img" aria-labelledby="t d">
+<title id="t">Neno</title>
+<desc id="d">Neno: a programming language for backend servers that reads like English. A small model is the compiler.</desc>
+<rect x="0" y="0" width="800" height="260" rx="16" fill="#14161b"/>
+<path d="M 16 0 H 10 V 260 H 16 A 16 16 0 0 1 0 244 V 16 A 16 16 0 0 1 16 0 Z" fill="#ff8a3d"/>
+<g transform="translate(44 38) scale(0.1953125)"><rect width="512" height="512" rx="112" fill="#15130F"/><rect x="24" y="24" width="464" height="464" rx="96" fill="none" stroke="#FF5A1F" stroke-opacity=".35" stroke-width="6"/><path d="M166 372V140l180 232" fill="none" stroke="#FF5A1F" stroke-width="52" stroke-linecap="round" stroke-linejoin="round"/><rect x="320" y="286" width="52" height="112" rx="26" fill="#FF5A1F"/><rect x="320" y="200" width="52" height="72" rx="14" fill="#F6F1E7"/><rect x="320" y="114" width="52" height="72" rx="14" fill="#F6F1E7"/></g>
+<text x="164" y="118" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="84" fill="#ff8a3d" font-weight="bold">Neno</text>
+<text x="44" y="190" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="19" fill="#ece9e4">A programming language for backend</text>
+<text x="44" y="216" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="19" fill="#ece9e4">servers that reads like English.</text>
+<text x="44" y="244" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" fill="#a3a9b4">A small model is the compiler. Neno is Swahili for “word”.</text>
+<rect x="416" y="40" width="356" height="180" rx="12" fill="#1e2128" stroke="#323744"/>
+<circle cx="436" cy="60" r="5" fill="#ff6b5e"/>
+<circle cx="454" cy="60" r="5" fill="#ffbd4a"/>
+<circle cx="472" cy="60" r="5" fill="#5ad07a"/>
+<text x="752" y="64" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#a3a9b4" text-anchor="end">hello.neno</text>
+<text x="436" y="100" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15" fill="#ece9e4">serve on port 8080</text>
+<text x="436" y="128" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15" fill="#ece9e4">when someone GETs /</text>
+<text x="436" y="152" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15" fill="#ff8a3d" xml:space="preserve">  reply with &quot;Hello, world&quot;</text>
+<line x1="436" y1="172" x2="752" y2="172" stroke="#323744"/>
+<text x="436" y="202" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="16" fill="#5eb4ea" font-weight="bold">→ one native program</text>
+</svg>

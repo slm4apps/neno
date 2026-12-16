@@ -1,0 +1,14 @@
+/* Jot: its own palette, dark theme and display font on top of the shared kit tokens. */
+:root {
+  --color-brand-50: #fff4e6; --color-brand-100: #ffe3c2; --color-brand-300: #ffb066;
+  --color-brand-500: #f76707; --color-brand-600: #e8590c; --color-brand-700: #c2410c;
+  --color-mint: #69db7c; --color-peach: #ff6b6b; --color-sky: #fcc419;
+  --shadow-glow: 0 20px 60px -20px rgb(247 103 7 / 0.5);
+  --font-display: ui-serif, "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --surface: rgb(255 255 255 / 0.78); --surface-strong: #fffdf8; --line: rgb(43 29 14 / 0.1); --text: #2b1d0e; --muted: #7a6650;
+  --bg-a: #fff1de; --bg-b: #fff9db; --bg-c: #ffe3d1;
+}
+:root[data-theme="dark"] {
+  --surface: rgb(52 38 29 / 0.7); --surface-strong: #2a2019; --line: rgb(255 214 170 / 0.12); --text: #fdf1e3; --muted: #bda68c;
+  --bg-a: #1c1410; --bg-b: #251a12; --bg-c: #2b1712;
+}

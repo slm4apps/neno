@@ -1,0 +1,27 @@
+name: Feature
+description: A word, a sentence shape or a tool feature you would like Neno to have.
+title: "Feature: "
+labels: ["feature"]
+body:
+  - type: textarea
+    id: want
+    attributes:
+      label: What you want to write or do
+      description: Show the English you would like to write, as you would say it to a person.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: What you are building
+      description: The kind of server or the problem behind it.
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: What you do today
+      description: How you get around it now, if you do.
+    validations:
+      required: false

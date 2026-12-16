@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 604" width="800" height="604" role="img" aria-labelledby="t d">
+<title id="t">How a Neno build works</title>
+<desc id="d">Five steps: your English lines, the shell splits them and names your texts, the model writes call chunks, the shell checks, places and links them with the C runtime, and the result is one native program.</desc>
+<rect x="0" y="0" width="800" height="604" rx="16" fill="#14161b"/>
+<text x="28" y="38" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="19" fill="#ece9e4" font-weight="bold">How a Neno build works</text>
+<line x1="48" y1="136.0" x2="48" y2="190.0" stroke="#ff8a3d" stroke-width="2"/>
+<polygon points="42,189.0 54,189.0 48,197.0" fill="#ff8a3d"/>
+<circle cx="48" cy="116.0" r="17" fill="#ff8a3d"/>
+<text x="48" y="122.0" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#14161b" font-weight="bold" text-anchor="middle">1</text>
+<rect x="84" y="74" width="688" height="84" rx="10" fill="#1e2128" stroke="#323744"/>
+<text x="104" y="104" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#ece9e4" font-weight="bold">Your English</text>
+<text x="104" y="128" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" fill="#a3a9b4">Sentences in a .neno file, one statement a line.</text>
+<rect x="500" y="99.0" width="264" height="34" rx="8" fill="#14161b" stroke="#323744"/>
+<text x="514" y="121.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#ff8a3d">reply with &quot;Hello, world&quot;</text>
+<line x1="48" y1="236.0" x2="48" y2="290.0" stroke="#ff8a3d" stroke-width="2"/>
+<polygon points="42,289.0 54,289.0 48,297.0" fill="#ff8a3d"/>
+<circle cx="48" cy="216.0" r="17" fill="#ff8a3d"/>
+<text x="48" y="222.0" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#14161b" font-weight="bold" text-anchor="middle">2</text>
+<rect x="84" y="174" width="688" height="84" rx="10" fill="#1e2128" stroke="#323744"/>
+<text x="104" y="204" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#ece9e4" font-weight="bold">The shell splits the source</text>
+<text x="104" y="228" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" fill="#a3a9b4">It splits the source into lines and gives your texts</text>
+<text x="104" y="246" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" fill="#a3a9b4">short names, so a text is never copied by the model.</text>
+<line x1="48" y1="336.0" x2="48" y2="390.0" stroke="#ff8a3d" stroke-width="2"/>
+<polygon points="42,389.0 54,389.0 48,397.0" fill="#ff8a3d"/>
+<circle cx="48" cy="316.0" r="17" fill="#ff8a3d"/>
+<text x="48" y="322.0" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#14161b" font-weight="bold" text-anchor="middle">3</text>
+<rect x="84" y="274" width="688" height="84" rx="10" fill="#1e2128" stroke="#323744"/>
+<text x="104" y="304" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#ece9e4" font-weight="bold">The model writes call chunks</text>
+<text x="104" y="328" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" fill="#a3a9b4">A small model (about half a million parameters) reads</text>
+<text x="104" y="346" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" fill="#a3a9b4">each line and writes the bytes that call the runtime.</text>
+<rect x="500" y="299.0" width="264" height="34" rx="8" fill="#14161b" stroke="#323744"/>
+<text x="514" y="321.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#5eb4ea">fd 7b be a9 … 70 22 40 f9 …</text>
+<line x1="48" y1="436.0" x2="48" y2="490.0" stroke="#ff8a3d" stroke-width="2"/>
+<polygon points="42,489.0 54,489.0 48,497.0" fill="#ff8a3d"/>
+<circle cx="48" cy="416.0" r="17" fill="#ff8a3d"/>
+<text x="48" y="422.0" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#14161b" font-weight="bold" text-anchor="middle">4</text>
+<rect x="84" y="374" width="688" height="84" rx="10" fill="#1e2128" stroke="#323744"/>
+<text x="104" y="404" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#ece9e4" font-weight="bold">The shell checks, places and links</text>
+<text x="104" y="428" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" fill="#a3a9b4">Each chunk must match a fixed table of runtime calls;</text>
+<text x="104" y="446" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" fill="#a3a9b4">then it is placed and linked with your C compiler.</text>
+<rect x="520" y="380" width="244" height="72" rx="8" fill="#14161b" stroke="#5eb4ea" stroke-width="1.5"/>
+<text x="534" y="398" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" fill="#5eb4ea" font-weight="bold">The C runtime</text>
+<text x="534" y="415" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#ece9e4">HTTP, JSON, database, passwords</text>
+<text x="534" y="430" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#ece9e4">and tokens, limits: the same in</text>
+<text x="534" y="445" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#ece9e4">every program.</text>
+<circle cx="48" cy="516.0" r="17" fill="#ff8a3d"/>
+<text x="48" y="522.0" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#14161b" font-weight="bold" text-anchor="middle">5</text>
+<rect x="84" y="474" width="688" height="84" rx="10" fill="#1e2128" stroke="#323744"/>
+<text x="104" y="504" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#ece9e4" font-weight="bold">One native program</text>
+<text x="104" y="528" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" fill="#a3a9b4">It serves HTTP directly on the machine,</text>
+<text x="104" y="546" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" fill="#a3a9b4">with the page and the API inside it.</text>
+<rect x="500" y="499.0" width="264" height="34" rx="8" fill="#14161b" stroke="#323744"/>
+<text x="514" y="521.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#5eb4ea">./hello</text>
+</svg>

@@ -1,0 +1,95 @@
+# Neno
+
+> Neno is an English-like programming language for backend servers. This is Neno 0.1, the model +
+> runtime edition. A small language model (about half a million parameters) is the compiler: it reads
+> one source line at a time and writes the short piece of machine code that calls Neno's runtime in
+> the right order. The runtime (HTTP, JSON, database, passwords, settings) is C and is the same
+> in every program, and is linked in with your C compiler. The `neno` tool checks every answer, then
+> links one native executable that serves HTTP. Files end in `.neno`. Early preview: it can be wrong
+> without saying so, so test what you write.
+
+## Build and run
+
+- `neno new NAME` creates the folder `NAME` with a small working app: `app.neno`, `public/index.html`, `README.md`.
+- `neno build FILE.neno` writes a program named after the file into the current folder.
+- `neno run --time 15 FILE.neno` builds and runs it for 15 seconds (sandboxed on macOS). Always give
+  `--time`; never use `--forever` or `neno dev` from an agent or a background job.
+- A built program listens on all network interfaces. Run it with `NENO_BIND=127.0.0.1 ./app`.
+- Exit codes of `neno build`: 0 built, 1 stopped (a line needs an answer, or a check refused a
+  line; nothing was built), 2 the command could not run (read the `neno:` message).
+- The model file is needed: `~/.neno/models/default.nmw`, or `--model`, or `NENO_MODEL`.
+- Supported build machines: macOS on Apple silicon (C compiler needed), Linux x86-64 and arm64, Windows 11 x86-64; one-line installers `install.sh` and `install.ps1`.
+- Every table gets an `id` column from the runtime (1, 2, 3, never reused); you do not declare one. Every
+  reply carries `Content-Length` and `Connection: close`, and a `Content-Type` except on 204 and 304.
+
+## The source, in the rules that matter
+
+- Plain text, UTF-8, two spaces per indent level, one sentence per line, `#` starts a note.
+- The method words are exact: `GETs`, `POSTs`, `PUTs`, `PATCHes`, `DELETEs`. Texts are in double quotes.
+  Numbers are digits. Paths start with `/`, and `:name` in a path is a parameter.
+- A block is a top level sentence and its indented lines. A block that replies ends the request.
+- Write the sentences the way the examples write them. Loosely worded lines often build but are
+  readings the model guesses. Do not invent new sentence shapes.
+
+```
+serve on port 8080
+
+there is a table users with name and email
+
+when someone GETs /users/:id
+  find the user in users whose id is the id in the path
+  if there is none, reply 404 with "not found"
+  reply with the user as JSON
+
+when someone POSTs /users
+  the body must have a name and an email
+  add it to users
+  reply 201 with the new user as JSON
+```
+
+The sentences, each taken from `examples/`:
+
+- `serve on port 8080`, `serve the files in "public"`, `allow requests from "*"`
+- `there is a table todos with title, done as true or false defaulting to false, created as a time`
+- `when someone GETs /api/todos`, then lines indented under it
+- `reply with "Hello, world"`, `reply 201 with "pong"`, `reply 204`, `reply with the todos as JSON`,
+  `reply 201 with the new todo as JSON`, `reply 422 with the error "must start with http" for "url"`
+- `set the header "X-Reply" to "pong"`, `redirect to the url of the link`
+- `the body must have a name and an email`
+- `if the name in the query is missing, reply 400 with "who are you?"`
+- `if the age in the body is less than 18, reply 400 with "too young"`
+- `find all the users in users`, `find the user in users whose id is the id in the path`,
+  `if there is none, reply 404 with "not found"`
+- `add it to users`, `update the user with it`, `remove the user`, `sort the notes by id descending`
+- `before every request`, `before requests to /secret`, `when something goes wrong`, `log "request received"`
+- `hash the password in the body as secret`, `sign a token for the id of the user as session`,
+  `read the token in the bearer token as person`
+- A one line `if` has a comma after the condition, as in the two `if` examples above. An `if` with its
+  lines indented below has no comma, and may be followed by `otherwise`.
+
+## What the tool says back, and what to do
+
+- `I am not sure I read this line right ... | LINE` (exit 1): rewrite LINE closer to an example, or
+  split it. Look at `neno build FILE --show`. Do not add `--yes` on your own: it accepts a reading the
+  model was unsure of. Ask the person who owns the program, and tell them which line.
+- `the chunks take ... strings`, `the model wrote the text ... which is not in your source`, `I could
+  not understand this line` (exit 1): the shell refused the model's output. Reword the line or split it.
+- Exit 2: a setup problem (no model file, wrong indent, bad option). The message says what.
+- After it builds, test behaviour with real requests, above all lines about who may see or change
+  what. A build with no message is not a proof.
+
+## Not in the language yet
+
+Loops and variables you can change, databases other than SQLite, calling your own code, templating,
+TLS (use a proxy), Linux or Windows programs, a `--json` output. Do not write them.
+
+## Docs
+
+- Language tour: docs/language-guide.md
+- Commands, options, exit codes, files, settings: docs/reference.md
+- The three kinds of answer: docs/errors.md
+- Every setting and its default: docs/settings.md
+- Safety and how to report a miscompile: docs/safety.md
+- Putting a program on the internet: docs/production.md
+- Questions: docs/faq.md
+- Examples to copy from: examples/

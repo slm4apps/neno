@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 364" width="800" height="364" role="img" aria-labelledby="t d">
+<title id="t">Look-ups a second at 64 clients when the frameworks keep connections open</title>
+<desc id="d">Horizontal bars: Express and Flask keep connections open and Neno does not; Rust and Go with keep-alive reach about ten thousand look-ups a second.</desc>
+<rect x="0" y="0" width="800" height="364" rx="16" fill="#14161b"/>
+<text x="28" y="36" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="19" fill="#ece9e4" font-weight="bold">Look-ups a second at 64 clients, frameworks keep connections open</text>
+<text x="28" y="56" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#a3a9b4">Neno closes every connection after its reply (a 0.1 limitation). One phone, 1000 rows, defaults.</text>
+<rect x="28" y="67" width="13" height="13" rx="3" fill="#ff8a3d"/>
+<text x="48" y="78" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#ece9e4">Neno, default (strict)</text>
+<rect x="218" y="67" width="13" height="13" rx="3" fill="#ffc08f"/>
+<text x="238" y="78" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#ece9e4">neno fast (not the default)</text>
+<rect x="438" y="67" width="13" height="13" rx="3" fill="#5eb4ea"/>
+<text x="458" y="78" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#ece9e4">other servers</text>
+<text x="180" y="114" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#ece9e4" text-anchor="end">neno strict</text>
+<rect x="190" y="100" width="79.2" height="18" fill="#ff8a3d"/>
+<text x="277.2" y="114" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#ece9e4" font-weight="bold">1,613.40</text>
+<text x="180" y="138" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#ece9e4" text-anchor="end">neno fast</text>
+<rect x="190" y="124" width="76.1" height="18" fill="#ffc08f"/>
+<text x="274.1" y="138" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#ece9e4" font-weight="bold">1,549.25</text>
+<text x="180" y="162" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#ece9e4" text-anchor="end">express</text>
+<rect x="190" y="148" width="69.8" height="18" fill="#5eb4ea"/>
+<text x="267.8" y="162" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#ece9e4" font-weight="bold">1,421.88</text>
+<text x="180" y="186" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#ece9e4" text-anchor="end">flask</text>
+<rect x="190" y="172" width="9.9" height="18" fill="#5eb4ea"/>
+<text x="207.9" y="186" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#ece9e4" font-weight="bold">201.20</text>
+<text x="180" y="210" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#ece9e4" text-anchor="end">rust</text>
+<rect x="190" y="196" width="511.5" height="18" fill="#5eb4ea"/>
+<text x="693.5" y="210" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#14161b" font-weight="bold" text-anchor="end">10,419</text>
+<text x="180" y="234" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#ece9e4" text-anchor="end">go</text>
+<rect x="190" y="220" width="526.0" height="18" fill="#5eb4ea"/>
+<text x="708.0" y="234" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#14161b" font-weight="bold" text-anchor="end">10,714</text>
+<line x1="190" y1="100" x2="190" y2="250" stroke="#a3a9b4" stroke-width="1.5"/>
+<line x1="190" y1="250" x2="730" y2="250" stroke="#a3a9b4" stroke-width="1.5"/>
+<line x1="190.0" y1="250" x2="190.0" y2="255" stroke="#a3a9b4" stroke-width="1.5"/>
+<text x="190.0" y="270" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#a3a9b4" text-anchor="middle">0</text>
+<line x1="288.2" y1="250" x2="288.2" y2="255" stroke="#a3a9b4" stroke-width="1.5"/>
+<text x="288.2" y="270" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#a3a9b4" text-anchor="middle">2,000</text>
+<line x1="386.4" y1="250" x2="386.4" y2="255" stroke="#a3a9b4" stroke-width="1.5"/>
+<text x="386.4" y="270" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#a3a9b4" text-anchor="middle">4,000</text>
+<line x1="484.5" y1="250" x2="484.5" y2="255" stroke="#a3a9b4" stroke-width="1.5"/>
+<text x="484.5" y="270" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#a3a9b4" text-anchor="middle">6,000</text>
+<line x1="582.7" y1="250" x2="582.7" y2="255" stroke="#a3a9b4" stroke-width="1.5"/>
+<text x="582.7" y="270" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#a3a9b4" text-anchor="middle">8,000</text>
+<line x1="680.9" y1="250" x2="680.9" y2="255" stroke="#a3a9b4" stroke-width="1.5"/>
+<text x="680.9" y="270" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#a3a9b4" text-anchor="middle">10,000</text>
+<text x="460.0" y="292" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#ece9e4" text-anchor="middle">requests a second</text>
+<text x="28" y="318" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" fill="#a3a9b4">Neno, Express and Flask values: the keep-alive table in docs/benchmarks.md (look-up, 64 clients).</text>
+<text x="28" y="336" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" fill="#a3a9b4">Rust and Go values: the text under that table (10,419 and 10,714). One run per bar: under about 10 percent is noise.</text>
+</svg>

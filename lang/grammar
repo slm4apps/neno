@@ -1,0 +1,138 @@
+# Neno grammar v0: the single source of truth for the language (W1).
+# Line format:  <lhs>.<id> <milestone> := <symbols>
+#   symbols: "word" literal | INT | STRING | PATH | NAME | BODY | lowercase nonterminal
+#   BODY (last symbol only, in top/stmt) = the sentence is followed by indented lines.
+#   Sentence types are the productions of top, stmt and act. Every production has a milestone tag.
+# The effective milestone of a written sentence is the highest tag in its parse.
+# Start symbols: top (column 0) and stmt (inside a body). One parse per sentence is a hard rule.
+# Comments in Neno source: a line whose first non-blank character is # is a comment and is skipped, at any
+# indentation. A # inside a string is text. A comment cannot follow a sentence on the same line. The shell
+# drops comment lines before the model sees a block, so the model never reads or emits them.
+
+# Words that can never be a NAME (a table, field or held value).
+reserved the a an in with and is to of if or not there none all new body header path query each for otherwise it as from whose than more less must have missing empty contains number time true false unique defaulting starts at least most matches bearer token setting error among descending everything followed files
+
+# ---- top level blocks
+top.serve          M0 := "serve" "on" "port" INT
+top.route          M0 := "when" "someone" method PATH BODY
+top.table          M3 := "there" "is" "a" "table" NAME "with" fields
+top.files          M6 := "serve" "the" "files" "in" STRING
+top.before_every   M4 := "before" "every" "request" BODY
+top.before_path    M4 := "before" "requests" "to" PATH BODY
+top.on_error       M4 := "when" "something" "goes" "wrong" BODY
+top.cors           M6 := "allow" "requests" "from" STRING
+
+method.get         M0 := "GETs"
+method.post        M1 := "POSTs"
+method.put         M1 := "PUTs"
+method.patch       M1 := "PATCHes"
+method.delete      M1 := "DELETEs"
+
+# ---- statements inside a body
+stmt.act           M0 := act
+stmt.if_inline     M2 := "if" conds "," act
+stmt.if_block      M2 := "if" conds BODY
+stmt.otherwise_inline M2 := "otherwise" act
+stmt.otherwise_block  M2 := "otherwise" BODY
+stmt.for_each      M5 := "for" "each" NAME "in" NAME BODY
+
+# ---- actions (one line, no body)
+act.reply_with         M0 := "reply" "with" value
+act.reply_status       M1 := "reply" INT
+act.reply_status_with  M1 := "reply" INT "with" value
+act.reply_json         M3 := "reply" "with" value "as" "JSON"
+act.reply_status_json  M3 := "reply" INT "with" value "as" "JSON"
+act.set_header         M1 := "set" "the" "header" STRING "to" STRING
+act.must_have          M2 := "the" "body" "must" "have" items
+act.find_one           M3 := "find" "the" NAME "in" NAME where
+act.find_all           M3 := "find" "all" "the" NAME "in" NAME
+act.find_all_where     M3 := "find" "all" "the" NAME "in" NAME where
+act.add                M3 := "add" value "to" NAME
+act.update             M3 := "update" "the" NAME "with" value
+act.remove             M3 := "remove" "the" NAME
+act.log                M4 := "log" value
+act.reply_json_in      M5 := "reply" "with" value "as" "JSON" "in" STRING
+act.reply_status_json_in M5 := "reply" INT "with" value "as" "JSON" "in" STRING
+act.reply_error        M5 := "reply" INT "with" "the" "error" STRING "for" STRING
+act.redirect           M5 := "redirect" "to" value
+act.redirect_status    M5 := "redirect" INT "to" value
+act.remove_all         M5 := "remove" "everything" "from" NAME
+act.set_field          M5 := "set" NAME "of" "the" NAME "to" value
+act.set_new            M5 := "set" NAME "of" "the" "new" NAME "to" value
+act.increase           M5 := "increase" NAME "of" "the" NAME "by" value
+act.decrease           M5 := "decrease" NAME "of" "the" NAME "by" value
+act.join               M5 := "join" value "and" value "as" NAME
+act.lowercase          M5 := "lowercase" value "as" NAME
+act.plus               M5 := "calculate" value "plus" value "as" NAME
+act.minus              M5 := "calculate" value "minus" value "as" NAME
+act.times              M5 := "calculate" value "times" value "as" NAME
+act.sort               M5 := "sort" "the" NAME "by" NAME
+act.sort_desc          M5 := "sort" "the" NAME "by" NAME "descending"
+act.random             M6 := "make" "a" "random" "code" "of" INT "characters" "as" NAME
+act.read_token         M6 := "read" "the" "token" "in" value "as" NAME
+act.find_all_among     M6 := "find" "all" "the" NAME "in" NAME "whose" NAME "is" "among" "the" NAME "of" "the" NAME
+act.hash               M6 := "hash" value "as" NAME
+act.sign_token         M6 := "sign" "a" "token" "for" value "as" NAME
+act.slug               M6 := "make" "a" "slug" "from" value "as" NAME
+act.paginate           M6 := "show" "page" value "of" NAME "with" INT "per" "page"
+
+# ---- values
+value.string       M0 := STRING
+value.number       M1 := INT
+value.path_param   M2 := "the" NAME "in" "the" "path"
+value.query_param  M2 := "the" NAME "in" "the" "query"
+value.body_field   M2 := "the" NAME "in" "the" "body"
+value.body         M2 := "the" "body"
+value.header       M2 := "the" "header" STRING
+value.held         M3 := "the" NAME
+value.new          M3 := "the" "new" NAME
+value.it           M3 := "it"
+value.now          M6 := "the" "current" "time"
+value.true         M5 := "true"
+value.false        M5 := "false"
+value.field        M5 := "the" NAME "of" "the" NAME
+value.count        M5 := "the" "number" "of" NAME
+value.bearer       M6 := "the" "bearer" "token"
+value.env          M6 := "the" "setting" STRING
+
+# ---- conditions
+cond.none          M3 := "there" "is" "none"
+cond.missing       M2 := value "is" "missing"
+cond.empty         M2 := value "is" "empty"
+cond.equal         M2 := value "is" value
+cond.not_equal     M2 := value "is" "not" value
+cond.more          M2 := value "is" "more" "than" value
+cond.less          M2 := value "is" "less" "than" value
+cond.contains      M2 := value "contains" value
+cond.starts        M5 := value "starts" "with" value
+cond.at_least      M5 := value "is" "at" "least" value
+cond.at_most       M5 := value "is" "at" "most" value
+cond.matches       M6 := value "matches" value
+
+# ---- helpers
+where.is           M3 := "whose" NAME "is" value
+where.two          M5 := "whose" NAME "is" value "and" NAME "is" value
+fields.one         M3 := field
+fields.two         M3 := field "and" field
+fields.more        M3 := field "," fields
+field.text         M3 := NAME
+field.number       M5 := NAME "as" "a" "number"
+field.flag         M5 := NAME "as" "true" "or" "false"
+field.time         M5 := NAME "as" "a" "time"
+field.unique       M5 := NAME "as" "unique"
+field.text_default M5 := NAME "defaulting" "to" STRING
+field.number_default M5 := NAME "as" "a" "number" "defaulting" "to" INT
+field.flag_true    M5 := NAME "as" "true" "or" "false" "defaulting" "to" "true"
+field.flag_false   M5 := NAME "as" "true" "or" "false" "defaulting" "to" "false"
+conds.one          M2 := cond
+conds.and          M5 := cond "and" ands
+conds.or           M5 := cond "or" ors
+ands.one           M5 := cond
+ands.more          M5 := cond "and" ands
+ors.one            M5 := cond
+ors.more           M5 := cond "or" ors
+items.one          M2 := item
+items.two          M2 := item "and" item
+items.more         M2 := item "," items
+item.a             M2 := "a" NAME
+item.an            M2 := "an" NAME

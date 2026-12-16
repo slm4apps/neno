@@ -1,0 +1,14 @@
+/* Daily: its own palette, dark theme and display font on top of the shared kit tokens. */
+:root {
+  --color-brand-50: #f1edff; --color-brand-100: #e4dcff; --color-brand-300: #b3a0ff;
+  --color-brand-500: #7c5cff; --color-brand-600: #6a45f5; --color-brand-700: #5834d6;
+  --color-mint: #2ee6a6; --color-peach: #ff8a65; --color-sky: #4cc9ff;
+  --shadow-glow: 0 20px 60px -20px rgb(124 92 255 / 0.55);
+  --font-display: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --surface: rgb(255 255 255 / 0.72); --surface-strong: #ffffff; --line: rgb(20 18 31 / 0.08); --text: #14121f; --muted: #6b6785;
+  --bg-a: #efe9ff; --bg-b: #e1f6ff; --bg-c: #ffeade;
+}
+:root[data-theme="dark"] {
+  --surface: rgb(30 27 48 / 0.66); --surface-strong: #1d1a30; --line: rgb(255 255 255 / 0.09); --text: #f1eeff; --muted: #9d98bd;
+  --bg-a: #15112b; --bg-b: #0b1a2b; --bg-c: #231318;
+}

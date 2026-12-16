@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 250" width="800" height="250" role="img" aria-labelledby="t d">
+<title id="t">Neno roadmap</title>
+<desc id="d">Four steps on a line: 0.1 released, 0.1.1 tools written in Neno, 0.2 the model writes the whole program, then x86-64 and the tool in Neno.</desc>
+<rect width="800" height="250" rx="16" fill="#14161b"/>
+<line x1="100" y1="78" x2="700" y2="78" stroke="#3a3f4b" stroke-width="3"/>
+<line x1="100" y1="78" x2="100" y2="78" stroke="#5ad07a" stroke-width="3"/>
+<g font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif" text-anchor="middle">
+<circle cx="100" cy="78" r="13" fill="#5ad07a"/>
+<path d="M93.500 78.500 L98.500 83.500 L107 73.500" fill="none" stroke="#14161b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="300" cy="78" r="13" fill="#14161b" stroke="#ffbd4a" stroke-width="3"/>
+<circle cx="500" cy="78" r="13" fill="#14161b" stroke="#7aa7ff" stroke-width="3"/>
+<circle cx="700" cy="78" r="13" fill="#14161b" stroke="#8b92a3" stroke-width="3"/>
+<text x="100" y="44" font-size="20" font-weight="700" fill="#f2f4f8">0.1</text>
+<text x="300" y="44" font-size="20" font-weight="700" fill="#f2f4f8">0.1.1</text>
+<text x="500" y="44" font-size="20" font-weight="700" fill="#f2f4f8">0.2</text>
+<text x="700" y="44" font-size="20" font-weight="700" fill="#f2f4f8">Next</text>
+<text x="100" y="122" font-size="13" font-weight="600" fill="#5ad07a">Released</text>
+<text x="300" y="122" font-size="13" font-weight="600" fill="#ffbd4a">Tools in Neno</text>
+<text x="500" y="122" font-size="13" font-weight="600" fill="#7aa7ff">Model only</text>
+<text x="700" y="122" font-size="13" font-weight="600" fill="#8b92a3">More chips</text>
+<g font-size="13" fill="#c3c8d4">
+<text x="100" y="150">English to a server</text>
+<text x="100" y="170">2 MB model</text>
+<text x="100" y="190">Mac, Linux, Windows</text>
+<text x="300" y="150">Variables, lists</text>
+<text x="300" y="170">Bytes and files</text>
+<text x="300" y="190">x86-64 translator</text>
+<text x="500" y="150">Model writes it all</text>
+<text x="500" y="170">Own store, decimals</text>
+<text x="500" y="190">Plugins, keep-alive</text>
+<text x="700" y="150">x86-64 programs</text>
+<text x="700" y="170">The tool in Neno</text>
+<text x="700" y="190">More plugins</text>
+</g>
+</g>
+</svg>

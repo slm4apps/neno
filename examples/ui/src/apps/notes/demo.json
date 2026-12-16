@@ -1,0 +1,30 @@
+{
+ "email": "demo@example.com",
+ "password": "demo1234",
+ "notes": [
+  {
+   "title": "Lisbon trip",
+   "text": "Flights land at 09:40 on Friday.\nBook the tram 28 early, it gets busy by 10.\nPastel de nata at the little place near the castle."
+  },
+  {
+   "title": "Roadmap sync, 12 Dec",
+   "text": "Ship the onboarding rewrite first.\nPricing page waits for the new plans.\nAsk Sam about the data export bug."
+  },
+  {
+   "title": "Miso salmon",
+   "text": "Two spoons white miso, one of mirin, one of soy.\nTen minutes under a hot grill.\nServe with rice and cucumber."
+  },
+  {
+   "title": "Reading list",
+   "text": "The Pragmatic Programmer\nDesigning Data-Intensive Applications\nA Philosophy of Software Design"
+  },
+  {
+   "title": "Garden ideas",
+   "text": "Raised beds along the south fence.\nTomatoes, basil, courgettes.\nA water butt by the shed."
+  },
+  {
+   "title": "Gym plan",
+   "text": "Mon: legs. Wed: push. Fri: pull.\nFifteen minutes of mobility after each session."
+  }
+ ]
+}

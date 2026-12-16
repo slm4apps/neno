@@ -1,0 +1,42 @@
+[
+ {
+  "title": "Book dentist appointment",
+  "done": false
+ },
+ {
+  "title": "Reply to Maya about the Lisbon trip",
+  "done": true
+ },
+ {
+  "title": "Renew passport before March",
+  "done": false
+ },
+ {
+  "title": "Draft the Q1 roadmap for the team",
+  "done": false
+ },
+ {
+  "title": "Review pull request 482",
+  "done": true
+ },
+ {
+  "title": "Pick up dry cleaning",
+  "done": true
+ },
+ {
+  "title": "Buy a birthday gift for Dad",
+  "done": false
+ },
+ {
+  "title": "Water the plants",
+  "done": true
+ },
+ {
+  "title": "Send invoice to Northwind",
+  "done": false
+ },
+ {
+  "title": "Plan Sunday meal prep",
+  "done": false
+ }
+]

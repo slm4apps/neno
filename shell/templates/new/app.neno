@@ -1,0 +1,23 @@
+# A starter Neno server: a greeting, and a table of notes with a page that uses it.
+# Run it with: neno run app.neno
+
+# The port the server listens on.
+serve on port 8080
+
+# The page in the public folder is served at /.
+serve the files in "public"
+
+there is a table notes with title
+
+# A visit to /hello answers with plain text.
+when someone GETs /hello
+  reply with "Hello, world"
+
+when someone GETs /api/notes
+  find all the notes in notes
+  reply with the notes as JSON
+
+when someone POSTs /api/notes
+  the body must have a title
+  add it to notes
+  reply 201 with the new note as JSON

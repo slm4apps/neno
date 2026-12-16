@@ -1,0 +1,9 @@
+# Hello world: the smallest Neno server.
+# Run it with examples/run-hello.sh
+
+# The port the server listens on.
+serve on port 8080
+
+# A visit to / answers with plain text.
+when someone GETs /
+  reply with "Hello, world"

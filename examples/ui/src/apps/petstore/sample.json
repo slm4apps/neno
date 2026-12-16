@@ -1,0 +1,62 @@
+[
+ {
+  "name": "Biscuit",
+  "category": "dog",
+  "price": 420,
+  "status": "available"
+ },
+ {
+  "name": "Luna",
+  "category": "cat",
+  "price": 180,
+  "status": "available"
+ },
+ {
+  "name": "Mango",
+  "category": "bird",
+  "price": 95,
+  "status": "available"
+ },
+ {
+  "name": "Bubbles",
+  "category": "fish",
+  "price": 25,
+  "status": "available"
+ },
+ {
+  "name": "Clover",
+  "category": "rabbit",
+  "price": 60,
+  "status": "available"
+ },
+ {
+  "name": "Pip",
+  "category": "hamster",
+  "price": 20,
+  "status": "available"
+ },
+ {
+  "name": "Otis",
+  "category": "dog",
+  "price": 350,
+  "status": "pending"
+ },
+ {
+  "name": "Willow",
+  "category": "cat",
+  "price": 210,
+  "status": "sold"
+ },
+ {
+  "name": "Zippy",
+  "category": "bird",
+  "price": 120,
+  "status": "available"
+ },
+ {
+  "name": "Nori",
+  "category": "fish",
+  "price": 40,
+  "status": "pending"
+ }
+]

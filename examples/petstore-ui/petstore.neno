@@ -1,0 +1,53 @@
+serve on port 8080
+
+serve the files in "public"
+
+there is a table pets with name, category, status, price as a number defaulting to 0
+
+there is a table orders with pet as a number, quantity as a number defaulting to 1, complete as true or false defaulting to false
+
+when someone GETs /api/pets
+  if the status in the query is missing
+    find all the pets in pets
+  otherwise
+    find all the pets in pets whose status is the status in the query
+  reply with the pets as JSON
+
+when someone POSTs /api/pets
+  the body must have a name and a status
+  if the status in the body is not "available" and the status in the body is not "pending" and the status in the body is not "sold"
+    reply 422 with the error "must be available, pending or sold" for "status"
+  add it to pets
+  reply 201 with the new pet as JSON
+
+when someone GETs /api/pets/:id
+  find the pet in pets whose id is the id in the path
+  if there is none, reply 404 with "no such pet"
+  reply with the pet as JSON
+
+when someone PUTs /api/pets/:id
+  find the pet in pets whose id is the id in the path
+  if there is none, reply 404 with "no such pet"
+  the body must have a status
+  if the status in the body is not "available" and the status in the body is not "pending" and the status in the body is not "sold"
+    reply 422 with the error "must be available, pending or sold" for "status"
+  update the pet with it
+  reply with the pet as JSON
+
+when someone DELETEs /api/pets/:id
+  find the pet in pets whose id is the id in the path
+  if there is none, reply 404 with "no such pet"
+  remove the pet
+  reply 204
+
+when someone POSTs /api/orders
+  the body must have a pet and a quantity
+  find the pet in pets whose id is the pet in the body
+  if there is none, reply 404 with "no such pet"
+  add it to orders
+  reply 201 with the new order as JSON
+
+when someone GETs /api/orders/:id
+  find the order in orders whose id is the id in the path
+  if there is none, reply 404 with "no such order"
+  reply with the order as JSON

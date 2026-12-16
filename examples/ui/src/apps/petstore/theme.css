@@ -1,0 +1,14 @@
+/* Paws: its own palette, dark theme and display font on top of the shared kit tokens. */
+:root {
+  --color-brand-50: #fff0f6; --color-brand-100: #ffdeeb; --color-brand-300: #faa2c1;
+  --color-brand-500: #f06595; --color-brand-600: #e64980; --color-brand-700: #c2255c;
+  --color-mint: #38d9a9; --color-peach: #ffa94d; --color-sky: #74c0fc;
+  --shadow-glow: 0 20px 60px -20px rgb(240 101 149 / 0.55);
+  --font-display: ui-rounded, "SF Pro Rounded", "Nunito", "Varela Round", system-ui, sans-serif;
+  --surface: rgb(255 255 255 / 0.78); --surface-strong: #ffffff; --line: rgb(70 20 50 / 0.09); --text: #2a1020; --muted: #8a5a73;
+  --bg-a: #ffe8f1; --bg-b: #fff7d6; --bg-c: #e3f2ff;
+}
+:root[data-theme="dark"] {
+  --surface: rgb(48 26 42 / 0.7); --surface-strong: #2b1724; --line: rgb(255 160 200 / 0.14); --text: #ffeef6; --muted: #d49bb7;
+  --bg-a: #1f1019; --bg-b: #1a1230; --bg-c: #12202b;
+}

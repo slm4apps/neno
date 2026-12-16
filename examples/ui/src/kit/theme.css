@@ -1,0 +1,83 @@
+@import "tailwindcss";
+
+/* the shared parts in this folder use classes too; the page root is the app folder, so name this one */
+@source "./";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* Neno showcase design tokens. Shared by every example page. Light and dark, mobile first. */
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Fraunces", ui-serif, Georgia, "Times New Roman", serif;
+  --color-ink: #14121f;
+  --color-paper: #f7f5ff;
+  --color-brand-50: #f1edff;
+  --color-brand-100: #e4dcff;
+  --color-brand-300: #b3a0ff;
+  --color-brand-500: #7c5cff;
+  --color-brand-600: #6a45f5;
+  --color-brand-700: #5834d6;
+  --color-mint: #2ee6a6;
+  --color-peach: #ff8a65;
+  --color-sky: #4cc9ff;
+  --radius-card: 1.5rem;
+  --shadow-glow: 0 20px 60px -20px rgb(124 92 255 / 0.55);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --animate-float: float 14s ease-in-out infinite;
+  --animate-float-slow: float 22s ease-in-out infinite reverse;
+  --animate-shimmer: shimmer 1.6s linear infinite;
+  --animate-pop: pop 0.45s var(--ease-spring);
+}
+
+@keyframes float {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  33% { transform: translate3d(40px, -30px, 0) scale(1.08); }
+  66% { transform: translate3d(-30px, 30px, 0) scale(0.94); }
+}
+@keyframes shimmer {
+  from { background-position: -200% 0; }
+  to { background-position: 200% 0; }
+}
+@keyframes pop {
+  0% { transform: scale(0.6); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+:root {
+  color-scheme: light;
+  --surface: rgb(255 255 255 / 0.72);
+  --surface-strong: #ffffff;
+  --line: rgb(20 18 31 / 0.08);
+  --text: #14121f;
+  --muted: #6b6785;
+  --bg-a: #efe9ff;
+  --bg-b: #e1f6ff;
+  --bg-c: #ffeade;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --surface: rgb(30 27 48 / 0.66);
+  --surface-strong: #1d1a30;
+  --line: rgb(255 255 255 / 0.09);
+  --text: #f1eeff;
+  --muted: #9d98bd;
+  --bg-a: #15112b;
+  --bg-b: #0b1a2b;
+  --bg-c: #231318;
+}
+
+html, body { min-height: 100%; }
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  color: var(--text);
+  background: var(--bg-a);
+  -webkit-font-smoothing: antialiased;
+  transition: background-color 0.5s, color 0.3s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
+
+:focus-visible { outline: 3px solid var(--color-brand-300); outline-offset: 2px; border-radius: 0.5rem; }

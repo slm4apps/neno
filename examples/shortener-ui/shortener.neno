@@ -1,0 +1,30 @@
+serve on port 8080
+
+serve the files in "public"
+
+there is a table links with code as unique, url, hits as a number defaulting to 0, created as a time
+
+when someone GETs /api/links
+  find all the links in links
+  sort the links by id descending
+  reply with the links as JSON
+
+when someone POSTs /api/links
+  the body must have a url
+  if the url in the body starts with "http"
+    add it to links
+    make a random code of 6 characters as code
+    set code of the new link to the code
+    reply 201 with the new link as JSON
+  otherwise reply 422 with the error "must start with http" for "url"
+
+when someone GETs /api/links/:code
+  find the link in links whose code is the code in the path
+  if there is none, reply 404 with "no such link"
+  reply with the link as JSON
+
+when someone GETs /go/:code
+  find the link in links whose code is the code in the path
+  if there is none, reply 404 with "no such link"
+  increase hits of the link by 1
+  redirect to the url of the link

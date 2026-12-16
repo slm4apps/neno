@@ -1,0 +1,14 @@
+/* Snip: its own palette, dark theme and display font on top of the shared kit tokens. */
+:root {
+  --color-brand-50: #e0fbff; --color-brand-100: #b8f3ff; --color-brand-300: #5de0f5;
+  --color-brand-500: #00b8d9; --color-brand-600: #0095b3; --color-brand-700: #007a94;
+  --color-mint: #a3e635; --color-peach: #14b8a6; --color-sky: #3b82f6;
+  --shadow-glow: 0 20px 60px -20px rgb(0 184 217 / 0.55);
+  --font-display: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --surface: rgb(255 255 255 / 0.75); --surface-strong: #ffffff; --line: rgb(0 40 60 / 0.1); --text: #0b1b24; --muted: #4c6a78;
+  --bg-a: #e3f6fb; --bg-b: #ecfbe6; --bg-c: #e6f0ff;
+}
+:root[data-theme="dark"] {
+  --surface: rgb(13 28 44 / 0.72); --surface-strong: #0b1826; --line: rgb(0 229 255 / 0.16); --text: #e6faff; --muted: #7fa3b3;
+  --bg-a: #050a12; --bg-b: #07131e; --bg-c: #06142a;
+}

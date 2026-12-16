@@ -1,0 +1,29 @@
+serve on port 8080
+
+there is a table users with name and email
+
+when someone GETs /users
+  find all the users in users
+  reply with the users as JSON
+
+when someone GETs /users/:id
+  find the user in users whose id is the id in the path
+  if there is none, reply 404 with "not found"
+  reply with the user as JSON
+
+when someone POSTs /users
+  the body must have a name and an email
+  add it to users
+  reply 201 with the new user as JSON
+
+when someone PUTs /users/:id
+  find the user in users whose id is the id in the path
+  if there is none, reply 404 with "not found"
+  update the user with it
+  reply with the user as JSON
+
+when someone DELETEs /users/:id
+  find the user in users whose id is the id in the path
+  if there is none, reply 404 with "not found"
+  remove the user
+  reply 204
