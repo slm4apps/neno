@@ -35,6 +35,8 @@ You do not need to clone this repository. One command installs Neno:
 curl -fsSL https://raw.githubusercontent.com/slm4apps/neno/main/install.sh | sh
 ```
 
+New to Neno? The [tutorials](docs/tutorials/README.md) show every step, from install to a running server.
+
 On Windows, in PowerShell:
 
 ```
@@ -194,6 +196,7 @@ Details in [ROADMAP.md](ROADMAP.md), history in [CHANGELOG.md](CHANGELOG.md).
 
 ## Documentation
 
+- [`docs/tutorials/`](docs/tutorials/README.md): recorded walk-throughs, from install to a first server, and a to-do list API.
 - [`docs/language-guide.md`](docs/language-guide.md): a tour of the language, with examples that build.
 - [`docs/reference.md`](docs/reference.md): every command, flag, exit code and `NENO_*` setting.
 - [`docs/errors.md`](docs/errors.md): the three kinds of answer the compiler gives, with real examples.
