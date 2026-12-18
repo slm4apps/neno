@@ -1,0 +1,14 @@
+serve on port 8080
+
+there is a table members with name, email, age as a number
+
+when someone POSTs /signup
+  the body must have a name and an email
+  if the name in the body is empty, reply 400 with "name is empty"
+  if the age in the body is less than 18, reply 422 with the error "must be 18 or over" for "age"
+  add it to members
+  reply 201 with the new member as JSON
+
+when someone GETs /members
+  find all the members in members
+  reply with the members as JSON

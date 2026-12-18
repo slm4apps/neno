@@ -1,0 +1,7 @@
+serve on port 8080
+
+when someone GETs /hello
+  respond "hi"
+
+when someone visits /about
+  reply with "About us"

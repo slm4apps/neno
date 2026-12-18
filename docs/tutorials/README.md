@@ -8,8 +8,11 @@ pause, and the same steps as text you can copy.
 |---|---|---|---|
 | [Hello world](#1-hello-world-from-install-to-a-first-program) | install Neno, write a three-line server, build it, run it, ask it | [hello.gif](hello.gif) | [hello.mp4](hello.mp4) |
 | [A to-do list API](#2-a-to-do-list-api) | a table and four routes, built into one program, called with curl | [todo.gif](todo.gif) | [todo.mp4](todo.mp4) |
+| [Checking what people send](#3-checking-what-people-send) | a signup route with plain checks: 400, 422, 201, and a saved list | [signup.gif](signup.gif) | [signup.mp4](signup.mp4) |
+| [A link shortener](#4-a-link-shortener) | a random code, a redirect and a visit counter | [shortener.gif](shortener.gif) | [shortener.mp4](shortener.mp4) |
+| [When a line is not clear](#5-when-a-line-is-not-clear) | what the build says about a loose line, and how to fix it | [unclear.gif](unclear.gif) | [unclear.mp4](unclear.mp4) |
 
-The tutorials show Neno 0.1.0 on macOS (Apple silicon). On Linux the install command is the same.
+The first two tutorials show Neno 0.1.0, the others Neno 0.1.1, all on macOS (Apple silicon). On Linux the install command is the same.
 Neno and its model are also on Hugging Face: [huggingface.co/slm4apps/Neno](https://huggingface.co/slm4apps/Neno).
 More tutorials are on the way.
 
@@ -161,3 +164,215 @@ curl -i -X DELETE http://127.0.0.1:8080/api/todos/99
 ```
 
 Stop the server with Ctrl-C.
+
+## 3. Checking what people send
+
+![Write signup.neno, build it, run it, then send a signup with a field missing, an age too low and a good one](signup.gif)
+
+[Watch it as a video (signup.mp4)](signup.mp4)
+
+You need Neno installed (step 1 of the first tutorial). The source is also in [signup/signup.neno](signup/signup.neno).
+
+**1. Write `signup.neno`.** A table, a route that checks the request line by line, and a route that lists what was saved.
+
+```
+mkdir neno-signup && cd neno-signup
+cat > signup.neno <<'EOF'
+serve on port 8080
+
+there is a table members with name, email, age as a number
+
+when someone POSTs /signup
+  the body must have a name and an email
+  if the name in the body is empty, reply 400 with "name is empty"
+  if the age in the body is less than 18, reply 422 with the error "must be 18 or over" for "age"
+  add it to members
+  reply 201 with the new member as JSON
+
+when someone GETs /members
+  find all the members in members
+  reply with the members as JSON
+EOF
+```
+
+**2. Build it and run it.**
+
+```
+neno build signup.neno
+./signup
+```
+
+The recorded run built in 1.2 s.
+
+**3. Leave out the email.** In a second terminal window. The answer is `400 Bad Request` and `missing field: email`.
+
+```
+curl -i -X POST http://127.0.0.1:8080/signup \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"Ada"}'
+```
+
+**4. Send an age that is too low.** The answer is `422 Unprocessable Entity`, with the error filed under `age`:
+`{"errors":{"age":["must be 18 or over"]}}`.
+
+```
+curl -i -X POST http://127.0.0.1:8080/signup \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"Ada","email":"ada@example.com","age":15}'
+```
+
+**5. Send a good signup.** The answer is `201 Created` and the saved row.
+
+```
+curl -i -X POST http://127.0.0.1:8080/signup \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"Ada","email":"ada@example.com","age":36}'
+```
+
+**6. Read the list back.** Only the good signup is there.
+
+```
+curl -s http://127.0.0.1:8080/members
+```
+
+Stop the server with Ctrl-C.
+
+## 4. A link shortener
+
+![Write links.neno, build it, run it, shorten a link, follow it twice and see two hits](shortener.gif)
+
+[Watch it as a video (shortener.mp4)](shortener.mp4)
+
+You need Neno installed (step 1 of the first tutorial). The source is also in [shortener/links.neno](shortener/links.neno).
+
+**1. Write `links.neno`.** A table, one route to list, one to shorten, one to follow. The program makes the code itself.
+
+```
+mkdir neno-links && cd neno-links
+cat > links.neno <<'EOF'
+serve on port 8080
+
+there is a table links with code as unique, url, hits as a number defaulting to 0, created as a time
+
+when someone GETs /api/links
+  find all the links in links
+  reply with the links as JSON
+
+when someone POSTs /api/links
+  the body must have a url
+  if the url in the body starts with "http"
+    add it to links
+    make a random code of 6 characters as code
+    set code of the new link to the code
+    reply 201 with the new link as JSON
+  otherwise reply 422 with the error "must start with http" for "url"
+
+when someone GETs /go/:code
+  find the link in links whose code is the code in the path
+  if there is none, reply 404 with "no such link"
+  increase hits of the link by 1
+  redirect to the url of the link
+EOF
+```
+
+**2. Build it and run it.**
+
+```
+neno build links.neno
+./links
+```
+
+The recorded run built in 1.3 s.
+
+**3. Shorten a link.** In a second terminal window. The answer is the new row, with a random six letter code (yours will differ).
+
+```
+curl -s -X POST http://127.0.0.1:8080/api/links \
+  -H 'Content-Type: application/json' \
+  -d '{"url":"https://example.com/a/very/long/address"}'
+```
+
+**4. Follow the short link.** The first line reads the code from the list. The answer is `302 Found` with a `Location` line that holds the long address.
+
+```
+code=$(curl -s http://127.0.0.1:8080/api/links | sed 's/.*"code":"\([^"]*\)".*/\1/')
+curl -si http://127.0.0.1:8080/go/$code | head -4
+```
+
+**5. Count the visits.** Follow it once more, then read the list: it says `"hits":2`.
+
+```
+curl -s -o /dev/null http://127.0.0.1:8080/go/$code
+curl -s http://127.0.0.1:8080/api/links
+```
+
+**6. Try a bad address, and a code that is not there.** The first answers `422` with `must start with http`, the second `404 Not Found`.
+
+```
+curl -s -X POST http://127.0.0.1:8080/api/links \
+  -H 'Content-Type: application/json' \
+  -d '{"url":"ftp://example.com"}'
+curl -i http://127.0.0.1:8080/go/nothere
+```
+
+Stop the server with Ctrl-C.
+
+## 5. When a line is not clear
+
+![Build a file with two loose lines, read what the tool says, fix them, and build again](unclear.gif)
+
+[Watch it as a video (unclear.mp4)](unclear.mp4)
+
+You need Neno installed (step 1 of the first tutorial). The loose file is [unclear/loose.neno](unclear/loose.neno), the fixed one is [unclear/hello.neno](unclear/hello.neno).
+
+The tool does not guess without telling you. When it cannot read a line with confidence, the build stops, says which line,
+and builds nothing. There are two kinds of answer: a question (it shows the line back) and a refusal (it says what is wrong).
+
+**1. Write a file with two loose lines.** Line 4 says `respond`, line 6 says `visits`.
+
+```
+mkdir neno-fix && cd neno-fix
+cat > hello.neno <<'EOF'
+serve on port 8080
+
+when someone GETs /hello
+  respond "hi"
+
+when someone visits /about
+  reply with "About us"
+EOF
+```
+
+**2. Build it.** The exit code is 1. Line 4 is a question (`I am not sure I read this line right`). Line 6 is a refusal
+(`the chunks take 2 strings but the line has 1`).
+
+```
+neno build hello.neno
+```
+
+**3. Fix the refused line.** A route starts with the method word, so `visits` becomes `GETs`. Change line 6 to
+`when someone GETs /about` and build again. Only the question is left.
+
+**4. Say the loose line clearly.** Change line 4 from `respond "hi"` to `reply with "hi"` and build again. Now it builds.
+
+```
+neno build hello.neno
+./hello
+```
+
+In a second terminal window, `curl -i http://127.0.0.1:8080/hello` answers `200 OK` and `hi`. Stop the server with Ctrl-C.
+
+**5. Or keep the line as it was read.** If `respond "hi"` is what you meant, add `--yes`. The tool builds, and writes the
+choice into `keep.neno.lock` next to the file, so it does not ask about that line again with the same model.
+
+```
+cat > keep.neno <<'EOF'
+serve on port 8080
+
+when someone GETs /hello
+  respond "hi"
+EOF
+neno build keep.neno --yes
+```
+
+The same messages, and what to do about each, are in [docs/errors.md](../errors.md).
