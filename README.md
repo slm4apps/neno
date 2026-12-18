@@ -148,6 +148,10 @@ A built program is a 1.22 MB file with SQLite inside. It serves about 1,000 requ
 
 On the same phone, in the same session, a Neno link shortener answered look-ups about six times as fast as the same shortener written with Flask (about 1,000 to 1,100 requests a second against about 160).
 
+Next to servers written in other languages on the same phone (measured on 15 December; those servers did not change since), Neno serves about as many requests a second as Rust and Go, about three times Express and eight times Flask.
+
+<img src="docs/img/compare.svg" alt="Requests a second on the same phone. Look-ups that miss, 16 clients: Neno 1,705, Rust 1,602, Go 1,385, Express 527, Flask 209. Look-ups that hit, 64 clients: Rust 2,006, Go 1,954, Neno 1,613, Express 485, Flask 197." width="800">
+
 All the numbers: [`docs/benchmarks.md`](docs/benchmarks.md).
 
 ## Going live
