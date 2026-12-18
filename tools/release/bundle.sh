@@ -17,7 +17,7 @@
 # Prints the sha256 and the line to paste into install.sh / install.ps1.
 #
 # usage: tools/release/bundle.sh [VERSION] [PLATFORM]
-#   VERSION   default 0.1.0
+#   VERSION   default 0.1.1
 #   PLATFORM  macos-arm64 | linux-x86_64 | linux-arm64 | windows-x86_64   (default: this machine's own)
 # A bundle for another platform than this machine's own is cross built and needs Zig as the linker and C compiler
 # (ZIG=/path/to/zig, or zig on the PATH) and the Rust target installed:
@@ -26,7 +26,7 @@
 # Needs cargo and git; the Linux and Windows bundles also need curl and unzip (or python3), ar and tar with xz.
 set -eu
 here="$(cd "$(dirname "$0")/.." && cd .. && pwd)"
-ver="${1:-0.1.0}"
+ver="${1:-0.1.1}"
 out="$here/dist"
 os="$(uname -s)"; mach="$(uname -m)"
 case "$os/$mach" in

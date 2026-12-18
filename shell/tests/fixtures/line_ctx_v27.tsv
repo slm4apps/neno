@@ -1,0 +1,610 @@
+0	serve on port 8101		serve on port ^A1
+0	when someone POSTs /sum		when someone POSTs ^A1
+1	remember 0 as total		remember ^A1 as ^A2
+1	for each x in the nums in the body		for each ^A1 in the ^A2 in the body
+2	calculate the total plus the x as total		calculate the ^A1 plus the ^A2 as ^A3
+1	reply with the total		reply with the ^A1
+0	when someone POSTs /count		when someone POSTs ^A1
+1	remember the items in the body as list		remember the ^A1 in the body as ^A2
+1	remember 0 as n		remember ^A1 as ^A2
+1	for each y in the list		for each ^A1 in the ^A2
+2	calculate the n plus 1 as n		calculate the ^A1 plus ^A2 as ^A3
+1	reply with the n		reply with the ^A1
+0	when someone POSTs /names		when someone POSTs ^A1
+1	remember "" as out		remember "^A1" as ^A2
+1	for each p in the people in the body		for each ^A1 in the ^A2 in the body
+2	join the out and the name of the p as out		join the ^A1 and the ^A2 of the ^A3 as ^A4
+2	join the out and "," as out		join the ^A1 and "^A2" as ^A3
+1	reply with the out		reply with the ^A1
+0	when the program starts		when the program starts
+1	remember 7 as va		remember ^A1 as ^A2
+1	remember "hi" as t		remember "^A1" as ^A2
+1	log the va		log the ^A1
+1	log the t		log the ^A1
+1	remember 3 as va		remember ^A1 as ^A2
+1	calculate 17 divided by 4 as q		calculate ^A1 divided by ^A2 as ^A3
+1	log the q		log the ^A1
+1	calculate 18 divided by 3 as q2		calculate ^A1 divided by ^A2 as ^A3
+1	log the q2		log the ^A1
+1	calculate 17 remainder 5 as r		calculate ^A1 remainder ^A2 as ^A3
+1	log the r		log the ^A1
+1	calculate 12 and bits 10 as x1		calculate ^A1 and bits ^A2 as ^A3
+1	log the x1		log the ^A1
+1	calculate 12 or bits 10 as x2		calculate ^A1 or bits ^A2 as ^A3
+1	log the x2		log the ^A1
+1	calculate 12 xor bits 10 as x3		calculate ^A1 xor bits ^A2 as ^A3
+1	log the x3		log the ^A1
+1	calculate 1 shifted left by 40 as s1		calculate ^A1 shifted left by ^A2 as ^A3
+1	log the s1		log the ^A1
+1	calculate the s1 shifted right by 38 as s2		calculate the ^A1 shifted right by ^A2 as ^A3
+1	log the s2		log the ^A1
+1	calculate 0 minus 1 as neg		calculate ^A1 minus ^A2 as ^A3
+1	calculate the neg and bits 4294967295 as w		calculate the ^A1 and bits ^A2 as ^A3
+1	log the w		log the ^A1
+1	calculate the neg shifted right by 60 as w2		calculate the ^A1 shifted right by ^A2 as ^A3
+1	log the w2		log the ^A1
+1	calculate 9007199254740993 plus 1 as big		calculate ^A1 plus ^A2 as ^A3
+1	log the big		log the ^A1
+1	calculate 3037000499 times 3037000499 as sq		calculate ^A1 times ^A2 as ^A3
+1	log the sq		log the ^A1
+1	calculate 10 divided by 0 as z		calculate ^A1 divided by ^A2 as ^A3
+1	if the z is missing, log "none"		if the ^A1 is missing, log "^A2"
+1	calculate 1 shifted left by 64 as bad		calculate ^A1 shifted left by ^A2 as ^A3
+1	if the bad is missing, log "none2"		if the ^A1 is missing, log "^A2"
+1	for each i from 1 to 3		for each ^A1 from ^A2 to ^A3
+2	log the i		log the ^A1
+1	for each j from 3 to 1		for each ^A1 from ^A2 to ^A3
+2	log "never"		log "^A1"
+1	for each k from 5 to 6		for each ^A1 from ^A2 to ^A3
+2	calculate the n plus the k as n		calculate the ^A1 plus the ^A2 as ^A3
+1	log the n		log the ^A1
+1	log the argument 1		log the argument ^A1
+1	if the argument 2 is missing, stop with the error "need two" and 3		if the argument ^A1 is missing, stop with the error "^A2" and ^A3
+1	log "not reached"		log "^A1"
+1	make a buffer of 2 bytes as d		make a buffer of ^A1 bytes as ^A2
+1	put the byte 5 at 2 of d		put the byte ^A1 at ^A2 of ^A3
+1	read the bytes of the file "../x" as d		read the bytes of the file "^A1" as ^A2
+1	make a buffer of 4 bytes as data		make a buffer of ^A1 bytes as ^A2
+1	put the byte 65 at 0 of data		put the byte ^A1 at ^A2 of ^A3
+1	put the byte 66 at 1 of data		put the byte ^A1 at ^A2 of ^A3
+1	put the byte 255 at 3 of data		put the byte ^A1 at ^A2 of ^A3
+1	log the byte at 0 of data		log the byte at ^A1 of ^A2
+1	log the byte at 2 of data		log the byte at ^A1 of ^A2
+1	log the byte at 3 of data		log the byte at ^A1 of ^A2
+1	log the byte at 4 of data		log the byte at ^A1 of ^A2
+1	log the length of the data		log the length of the ^A1
+1	log the length of "hello"		log the length of "^A1"
+1	write the data to the file "out.bin"		write the ^A1 to the file "^A2"
+1	write the first 2 bytes of the data to the file "two.bin"		write the first ^A1 bytes of the ^A2 to the file "^A3"
+1	read the bytes of the file "out.bin" as back		read the bytes of the file "^A1" as ^A2
+1	log the length of the back		log the length of the ^A1
+1	log the byte at 3 of back		log the byte at ^A1 of ^A2
+1	read the bytes of the file "missing.bin" as nope		read the bytes of the file "^A1" as ^A2
+1	if the nope is missing, log "no file"		if the ^A1 is missing, log "^A2"
+1	write "text" to the file "t.txt"		write "^A1" to the file "^A2"
+0	serve on port 8102		serve on port ^A1
+0	remember "hello" as greeting	at the top of the file	remember "^A1" as ^A2
+0	make a buffer of 3 bytes as shared	at the top of the file	make a buffer of ^A1 bytes as ^A2
+1	put the byte 7 at 1 of shared		put the byte ^A1 at ^A2 of ^A3
+0	when someone GETs /g		when someone GETs ^A1
+1	reply with the greeting		reply with the ^A1
+0	when someone GETs /b		when someone GETs ^A1
+1	reply with the byte at 1 of shared		reply with the byte at ^A1 of ^A2
+0	there is a table items with name and size as a number		there is a table ^A1 with ^A2 and ^A3 as a number
+1	add a row to items with name as "bolt" and size as 0xff		add a row to ^A1 with ^A2 as "^A3" and ^A4 as ^A5
+1	remember "nut" as nm		remember "^A1" as ^A2
+1	add a row to items with name as the nm and size as 7		add a row to ^A1 with ^A2 as the ^A3 and ^A4 as ^A5
+1	find all the rows in items		find all the ^A1 in ^A2
+1	log the rows		log the ^A1
+0	define "add two" taking p and q		define "^A1" taking ^A2 and ^A3
+1	calculate the p plus the q as sum		calculate the ^A1 plus the ^A2 as ^A3
+1	give back the sum		give back the ^A1
+0	define "label" said as "label ITEM" taking item		define "^A1" said as "^A2" taking ^A3
+1	join "<" and the item as t		join "^A1" and the ^A2 as ^A3
+1	join the t and ">" as t		join the ^A1 and "^A2" as ^A3
+1	give back the t		give back the ^A1
+0	define "early" taking x		define "^A1" taking ^A2
+1	if the x is 0, give back "zero"		if the ^A1 is ^A2, give back "^A3"
+1	give back "other"		give back "^A1"
+0	define "noreturn" taking x		define "^A1" taking ^A2
+1	log the x		log the ^A1
+1	log "first"		log "^A1"
+1	remember 100 as va		remember ^A1 as ^A2
+1	do "add two" with 3 and 4 as r		do "^A1" with ^A2 and ^A3 as ^A4
+1	do "label" with "x" as l		do "^A1" with "^A2" as ^A3
+1	log the l		log the ^A1
+1	do "early" with 0 as e1		do "^A1" with ^A2 as ^A3
+1	do "early" with 5 as e2		do "^A1" with ^A2 as ^A3
+1	log the e1		log the ^A1
+1	log the e2		log the ^A1
+1	do "noreturn" with "hello"		do "^A1" with "^A2"
+1	do "noreturn" with "again" as nr		do "^A1" with "^A2" as ^A3
+1	if the nr is missing, log "no value"		if the ^A1 is missing, log "^A2"
+1	if the t is missing, log "t is local"		if the ^A1 is missing, log "^A2"
+0	define "loop" taking x		define "^A1" taking ^A2
+1	do "loop" with the x		do "^A1" with the ^A2
+1	do "loop" with 1		do "^A1" with ^A2
+0	serve on port 8103		serve on port ^A1
+0	define "double" taking x		define "^A1" taking ^A2
+1	calculate the x times 2 as d		calculate the ^A1 times ^A2 as ^A3
+1	give back the d		give back the ^A1
+0	when someone POSTs /d		when someone POSTs ^A1
+1	do "double" with the n in the body as r		do "^A1" with the ^A2 in the body as ^A3
+1	reply with the r		reply with the ^A1
+0	use the twice plugin		use the ^A1 plugin
+1	do "twice" with 21 as r		do "^A1" with ^A2 as ^A3
+0	serve on port 8080		serve on port ^A1
+0	before every request		before every request
+1	log "request received"		log "^A1"
+0	before requests to /secret		before requests to ^A1
+1	if the header "Authorization" is not "Bearer letmein", reply 401 with "please log in"		if the header "^A1" is not "^A2", reply ^A3 with "^A4"
+0	when someone GETs /		when someone GETs ^A1
+1	reply with "public page"		reply with "^A1"
+0	when someone GETs /secret		when someone GETs ^A1
+1	reply with "the secret is 42"		reply with "^A1"
+0	when something goes wrong		when something goes wrong
+1	reply 500 with "something broke"		reply ^A1 with "^A2"
+0	serve the files in "public"		serve the files in "^A1"
+0	allow requests from "*"		allow requests from "^A1"
+0	there is a table users with username as unique, email as unique, bio, image		there is a table ^A1 with ^A2 as unique, ^A3 as unique, ^A4, ^A5
+0	there is a table credentials with email as unique, password		there is a table ^A1 with ^A2 as unique, ^A3
+0	there is a table articles with slug as unique, title, description, text, tag, author as a number, favorites as a number defaulting to 0, created as a time		there is a table ^A1 with ^A2 as unique, ^A3, ^A4, ^A5, ^A6, ^A7 as a number, ^A8 as a number defaulting to ^A9, ^A10 as a time
+0	there is a table comments with article as a number, author as a number, text, created as a time		there is a table ^A1 with ^A2 as a number, ^A3 as a number, ^A4, ^A5 as a time
+0	there is a table favorites with user as a number, article as a number		there is a table ^A1 with ^A2 as a number, ^A3 as a number
+0	there is a table follows with follower as a number, target as a number		there is a table ^A1 with ^A2 as a number, ^A3 as a number
+0	when someone POSTs /api/users		when someone POSTs ^A1
+1	the body must have a username and an email		the body must have a ^A1 and an ^A2
+1	add it to users		add it to ^A1
+1	reply 201 with the new user as JSON in "user"		reply ^A1 with the new ^A2 as JSON in "^A3"
+0	when someone POSTs /api/credentials		when someone POSTs ^A1
+1	the body must have an email and a password		the body must have an ^A1 and a ^A2
+1	hash the password in the body as secret		hash the ^A1 in the body as ^A2
+1	add it to credentials		add it to ^A1
+1	set password of the new credential to the secret		set ^A1 of the new ^A2 to the ^A3
+1	reply 201 with "ok"		reply ^A1 with "^A2"
+0	when someone POSTs /api/users/login		when someone POSTs ^A1
+1	find the credential in credentials whose email is the email in the body		find the ^A1 in ^A2 whose ^A3 is the ^A4 in the body
+1	if the password in the body matches the password of the credential		if the ^A1 in the body matches the ^A2 of the ^A3
+2	find the user in users whose email is the email in the body		find the ^A1 in ^A2 whose ^A3 is the ^A4 in the body
+2	sign a token for the id of the user as session		sign a token for the ^A1 of the ^A2 as ^A3
+2	reply with the session		reply with the ^A1
+1	otherwise reply 422 with the error "is invalid" for "email or password"		otherwise reply ^A1 with the error "^A2" for "^A3"
+0	when someone GETs /api/user		when someone GETs ^A1
+1	read the token in the bearer token as person		read the token in the bearer token as ^A1
+1	if there is none, reply 401 with "login first"		if there is none, reply ^A1 with "^A2"
+1	find the user in users whose id is the person		find the ^A1 in ^A2 whose ^A3 is the ^A4
+1	reply with the user as JSON in "user"		reply with the ^A1 as JSON in "^A2"
+0	when someone GETs /api/profiles/:username		when someone GETs ^A1
+1	find the user in users whose username is the username in the path		find the ^A1 in ^A2 whose ^A3 is the ^A4 in the path
+1	if there is none, reply 404 with "no such profile"		if there is none, reply ^A1 with "^A2"
+1	reply with the user as JSON in "profile"		reply with the ^A1 as JSON in "^A2"
+0	when someone POSTs /api/profiles/:username/follow		when someone POSTs ^A1
+1	find the follow in follows whose follower is the person and target is the id of the user		find the ^A1 in ^A2 whose ^A3 is the ^A4 and ^A5 is the ^A6 of the ^A7
+1	if there is none		if there is none
+2	add it to follows		add it to ^A1
+2	set follower of the new follow to the person		set ^A1 of the new ^A2 to the ^A3
+2	set target of the new follow to the id of the user		set ^A1 of the new ^A2 to the ^A3 of the ^A4
+0	when someone GETs /api/articles		when someone GETs ^A1
+1	if the tag in the query is missing		if the ^A1 in the query is missing
+2	find all the articles in articles		find all the ^A1 in ^A2
+1	otherwise		otherwise
+2	find all the articles in articles whose tag is the tag in the query		find all the ^A1 in ^A2 whose ^A3 is the ^A4 in the query
+1	sort the articles by id descending		sort the ^A1 by ^A2 descending
+1	show page the page in the query of articles with 10 per page		show page the ^A1 in the query of ^A2 with ^A3 per page
+1	reply with the articles as JSON in "articles"		reply with the ^A1 as JSON in "^A2"
+0	when someone GETs /api/articles/feed		when someone GETs ^A1
+1	find all the follows in follows whose follower is the person		find all the ^A1 in ^A2 whose ^A3 is the ^A4
+1	find all the articles in articles whose author is among the target of the follows		find all the ^A1 in ^A2 whose ^A3 is among the ^A4 of the ^A5
+0	when someone GETs /api/articles/:slug		when someone GETs ^A1
+1	find the article in articles whose slug is the slug in the path		find the ^A1 in ^A2 whose ^A3 is the ^A4 in the path
+1	if there is none, reply 404 with "no such article"		if there is none, reply ^A1 with "^A2"
+1	reply with the article as JSON in "article"		reply with the ^A1 as JSON in "^A2"
+0	when someone POSTs /api/articles		when someone POSTs ^A1
+1	the body must have a title, a description and a text		the body must have a ^A1, a ^A2 and a ^A3
+1	make a slug from the title in the body as slug		make a slug from the ^A1 in the body as ^A2
+1	add it to articles		add it to ^A1
+1	set slug of the new article to the slug		set ^A1 of the new ^A2 to the ^A3
+1	set author of the new article to the person		set ^A1 of the new ^A2 to the ^A3
+1	reply 201 with the new article as JSON in "article"		reply ^A1 with the new ^A2 as JSON in "^A3"
+0	when someone PUTs /api/articles/:slug		when someone PUTs ^A1
+1	if the author of the article is not the person		if the ^A1 of the ^A2 is not the ^A3
+2	reply 403 with "not your article"		reply ^A1 with "^A2"
+1	update the article with it		update the ^A1 with it
+0	when someone DELETEs /api/articles/:slug		when someone DELETEs ^A1
+1	remove the article		remove the ^A1
+1	reply 204		reply ^A1
+0	when someone POSTs /api/articles/:slug/favorite		when someone POSTs ^A1
+1	find the favorite in favorites whose user is the person and article is the id of the article		find the ^A1 in ^A2 whose ^A3 is the ^A4 and ^A5 is the ^A6 of the ^A7
+2	add it to favorites		add it to ^A1
+2	set user of the new favorite to the person		set ^A1 of the new ^A2 to the ^A3
+2	set article of the new favorite to the id of the article		set ^A1 of the new ^A2 to the ^A3 of the ^A4
+2	increase favorites of the article by 1		increase ^A1 of the ^A2 by ^A3
+0	when someone POSTs /api/articles/:slug/comments		when someone POSTs ^A1
+1	the body must have a text		the body must have a ^A1
+1	add it to comments		add it to ^A1
+1	set article of the new comment to the id of the article		set ^A1 of the new ^A2 to the ^A3 of the ^A4
+1	set author of the new comment to the person		set ^A1 of the new ^A2 to the ^A3
+1	reply 201 with the new comment as JSON in "comment"		reply ^A1 with the new ^A2 as JSON in "^A3"
+0	when someone GETs /api/articles/:slug/comments		when someone GETs ^A1
+1	find all the comments in comments whose article is the id of the article		find all the ^A1 in ^A2 whose ^A3 is the ^A4 of the ^A5
+1	reply with the comments as JSON in "comments"		reply with the ^A1 as JSON in "^A2"
+0	there is a table users with name and email		there is a table ^A1 with ^A2 and ^A3
+0	when someone GETs /users		when someone GETs ^A1
+1	find all the users in users		find all the ^A1 in ^A2
+1	reply with the users as JSON		reply with the ^A1 as JSON
+0	when someone GETs /users/:id		when someone GETs ^A1
+1	find the user in users whose id is the id in the path		find the ^A1 in ^A2 whose ^A3 is the ^A4 in the path
+1	if there is none, reply 404 with "not found"		if there is none, reply ^A1 with "^A2"
+1	reply with the user as JSON		reply with the ^A1 as JSON
+0	when someone POSTs /users		when someone POSTs ^A1
+1	the body must have a name and an email		the body must have a ^A1 and an ^A2
+1	reply 201 with the new user as JSON		reply ^A1 with the new ^A2 as JSON
+0	when someone PUTs /users/:id		when someone PUTs ^A1
+1	update the user with it		update the ^A1 with it
+0	when someone DELETEs /users/:id		when someone DELETEs ^A1
+1	remove the user		remove the ^A1
+1	reply with "Hello, world"		reply with "^A1"
+0	there is a table users with email as unique, password		there is a table ^A1 with ^A2 as unique, ^A3
+0	there is a table notes with owner as a number, title, text		there is a table ^A1 with ^A2 as a number, ^A3, ^A4
+0	when someone POSTs /api/signup		when someone POSTs ^A1
+1	set password of the new user to the secret		set ^A1 of the new ^A2 to the ^A3
+0	when someone POSTs /api/login		when someone POSTs ^A1
+1	find the user in users whose email is the email in the body		find the ^A1 in ^A2 whose ^A3 is the ^A4 in the body
+1	if the password in the body matches the password of the user		if the ^A1 in the body matches the ^A2 of the ^A3
+1	otherwise reply 401 with "wrong email or password"		otherwise reply ^A1 with "^A2"
+0	when someone GETs /api/notes		when someone GETs ^A1
+1	if there is none, reply 401 with "log in first"		if there is none, reply ^A1 with "^A2"
+1	find all the notes in notes whose owner is the person		find all the ^A1 in ^A2 whose ^A3 is the ^A4
+1	sort the notes by id descending		sort the ^A1 by ^A2 descending
+1	reply with the notes as JSON		reply with the ^A1 as JSON
+0	when someone POSTs /api/notes		when someone POSTs ^A1
+1	the body must have a title		the body must have a ^A1
+1	add it to notes		add it to ^A1
+1	set owner of the new note to the person		set ^A1 of the new ^A2 to the ^A3
+1	reply 201 with the new note as JSON		reply ^A1 with the new ^A2 as JSON
+0	when someone DELETEs /api/notes/:id		when someone DELETEs ^A1
+1	find the note in notes whose id is the id in the path and owner is the person		find the ^A1 in ^A2 whose ^A3 is the ^A4 in the path and ^A5 is the ^A6
+1	if there is none, reply 404 with "no such note"		if there is none, reply ^A1 with "^A2"
+1	remove the note		remove the ^A1
+0	there is a table pets with name, category, status, price as a number defaulting to 0		there is a table ^A1 with ^A2, ^A3, ^A4, ^A5 as a number defaulting to ^A6
+0	there is a table orders with pet as a number, quantity as a number defaulting to 1, complete as true or false defaulting to false		there is a table ^A1 with ^A2 as a number, ^A3 as a number defaulting to ^A4, ^A5 as true or false defaulting to false
+0	when someone GETs /api/pets		when someone GETs ^A1
+1	if the status in the query is missing		if the ^A1 in the query is missing
+2	find all the pets in pets		find all the ^A1 in ^A2
+2	find all the pets in pets whose status is the status in the query		find all the ^A1 in ^A2 whose ^A3 is the ^A4 in the query
+1	reply with the pets as JSON		reply with the ^A1 as JSON
+0	when someone POSTs /api/pets		when someone POSTs ^A1
+1	the body must have a name and a status		the body must have a ^A1 and a ^A2
+1	if the status in the body is not "available" and the status in the body is not "pending" and the status in the body is not "sold"		if the ^A1 in the body is not "^A2" and the ^A3 in the body is not "^A4" and the ^A5 in the body is not "^A6"
+2	reply 422 with the error "must be available, pending or sold" for "status"		reply ^A1 with the error "^A2" for "^A3"
+1	add it to pets		add it to ^A1
+1	reply 201 with the new pet as JSON		reply ^A1 with the new ^A2 as JSON
+0	when someone GETs /api/pets/:id		when someone GETs ^A1
+1	find the pet in pets whose id is the id in the path		find the ^A1 in ^A2 whose ^A3 is the ^A4 in the path
+1	if there is none, reply 404 with "no such pet"		if there is none, reply ^A1 with "^A2"
+1	reply with the pet as JSON		reply with the ^A1 as JSON
+0	when someone PUTs /api/pets/:id		when someone PUTs ^A1
+1	the body must have a status		the body must have a ^A1
+1	update the pet with it		update the ^A1 with it
+0	when someone DELETEs /api/pets/:id		when someone DELETEs ^A1
+1	remove the pet		remove the ^A1
+0	when someone POSTs /api/orders		when someone POSTs ^A1
+1	the body must have a pet and a quantity		the body must have a ^A1 and a ^A2
+1	find the pet in pets whose id is the pet in the body		find the ^A1 in ^A2 whose ^A3 is the ^A4 in the body
+1	add it to orders		add it to ^A1
+1	reply 201 with the new order as JSON		reply ^A1 with the new ^A2 as JSON
+0	when someone GETs /api/orders/:id		when someone GETs ^A1
+1	find the order in orders whose id is the id in the path		find the ^A1 in ^A2 whose ^A3 is the ^A4 in the path
+1	if there is none, reply 404 with "no such order"		if there is none, reply ^A1 with "^A2"
+1	reply with the order as JSON		reply with the ^A1 as JSON
+0	there is a table links with code as unique, url, hits as a number defaulting to 0, created as a time		there is a table ^A1 with ^A2 as unique, ^A3, ^A4 as a number defaulting to ^A5, ^A6 as a time
+0	when someone GETs /api/links		when someone GETs ^A1
+1	find all the links in links		find all the ^A1 in ^A2
+1	sort the links by id descending		sort the ^A1 by ^A2 descending
+1	reply with the links as JSON		reply with the ^A1 as JSON
+0	when someone POSTs /api/links		when someone POSTs ^A1
+1	the body must have a url		the body must have a ^A1
+1	if the url in the body starts with "http"		if the ^A1 in the body starts with "^A2"
+2	add it to links		add it to ^A1
+2	make a random code of 6 characters as code		make a random code of ^A1 characters as ^A2
+2	set code of the new link to the code		set ^A1 of the new ^A2 to the ^A3
+2	reply 201 with the new link as JSON		reply ^A1 with the new ^A2 as JSON
+1	otherwise reply 422 with the error "must start with http" for "url"		otherwise reply ^A1 with the error "^A2" for "^A3"
+0	when someone GETs /api/links/:code		when someone GETs ^A1
+1	find the link in links whose code is the code in the path		find the ^A1 in ^A2 whose ^A3 is the ^A4 in the path
+1	if there is none, reply 404 with "no such link"		if there is none, reply ^A1 with "^A2"
+1	reply with the link as JSON		reply with the ^A1 as JSON
+0	when someone GETs /go/:code		when someone GETs ^A1
+1	increase hits of the link by 1		increase ^A1 of the ^A2 by ^A3
+1	redirect to the url of the link		redirect to the ^A1 of the ^A2
+1	reply with "Welcome"		reply with "^A1"
+0	when someone GETs /about		when someone GETs ^A1
+1	reply with "About us"		reply with "^A1"
+0	when someone POSTs /ping		when someone POSTs ^A1
+1	set the header "X-Reply" to "pong"		set the header "^A1" to "^A2"
+1	reply 201 with "pong"		reply ^A1 with "^A2"
+0	when someone DELETEs /session		when someone DELETEs ^A1
+0	when someone GETs /gone		when someone GETs ^A1
+1	reply 410		reply ^A1
+1	reply with "Welcome, Ada"		reply with "^A1"
+0	there is a table todos with title, done as true or false defaulting to false, created as a time		there is a table ^A1 with ^A2, ^A3 as true or false defaulting to false, ^A4 as a time
+0	when someone GETs /api/todos		when someone GETs ^A1
+1	find all the todos in todos		find all the ^A1 in ^A2
+1	reply with the todos as JSON		reply with the ^A1 as JSON
+0	when someone POSTs /api/todos		when someone POSTs ^A1
+1	add it to todos		add it to ^A1
+1	reply 201 with the new todo as JSON		reply ^A1 with the new ^A2 as JSON
+0	when someone PUTs /api/todos/:id		when someone PUTs ^A1
+1	find the todo in todos whose id is the id in the path		find the ^A1 in ^A2 whose ^A3 is the ^A4 in the path
+1	update the todo with it		update the ^A1 with it
+1	reply with the todo as JSON		reply with the ^A1 as JSON
+0	when someone DELETEs /api/todos/:id		when someone DELETEs ^A1
+1	remove the todo		remove the ^A1
+1	read the bytes of the file "input.bin" as data		read the bytes of the file "^A1" as ^A2
+1	for each b in the data		for each ^A1 in the ^A2
+2	calculate the total plus the b as total		calculate the ^A1 plus the ^A2 as ^A3
+1	write the total to the file "sum.txt"		write the ^A1 to the file "^A2"
+0	remember "HGIJ~~~~~~~~~~~~K~~DMNO~~~~~~FL" as regmap	at the top of the file	remember "^A1" as ^A2
+0	remember "EFDCIJABHGNMPO~~" as condmap	at the top of the file	remember "^A1" as ^A2
+0	remember 0 as outpos	at the top of the file	remember ^A1 as ^A2
+0	make a buffer of 1000000 bytes as out	at the top of the file	make a buffer of ^A1 bytes as ^A2
+0	make a buffer of 1000000 bytes as begins	at the top of the file	make a buffer of ^A1 bytes as ^A2
+0	make a buffer of 1000000 bytes as firsts	at the top of the file	make a buffer of ^A1 bytes as ^A2
+0	make a buffer of 1000000 bytes as entries	at the top of the file	make a buffer of ^A1 bytes as ^A2
+0	there is a table fixups with place as a number, target as a number and kind as a number		there is a table ^A1 with ^A2 as a number, ^A3 as a number and ^A4 as a number
+0	define "emit" taking b		define "^A1" taking ^A2
+1	put the byte the b at the outpos of out		put the byte the ^A1 at the ^A2 of ^A3
+1	calculate the outpos plus 1 as outpos		calculate the ^A1 plus ^A2 as ^A3
+0	define "emit32" taking v		define "^A1" taking ^A2
+1	calculate the v and bits 255 as part		calculate the ^A1 and bits ^A2 as ^A3
+1	do "emit" with the part		do "^A1" with the ^A2
+1	calculate the v shifted right by 8 as sh		calculate the ^A1 shifted right by ^A2 as ^A3
+1	calculate the sh and bits 255 as part		calculate the ^A1 and bits ^A2 as ^A3
+1	calculate the v shifted right by 16 as sh		calculate the ^A1 shifted right by ^A2 as ^A3
+1	calculate the v shifted right by 24 as sh		calculate the ^A1 shifted right by ^A2 as ^A3
+0	define "word" taking buf and i		define "^A1" taking ^A2 and ^A3
+1	calculate the i times 4 as pos		calculate the ^A1 times ^A2 as ^A3
+1	remember the byte at the pos of buf as b0		remember the byte at the ^A1 of ^A2 as ^A3
+1	calculate the pos plus 1 as nx		calculate the ^A1 plus ^A2 as ^A3
+1	remember the byte at the nx of buf as b1		remember the byte at the ^A1 of ^A2 as ^A3
+1	calculate the pos plus 2 as nx		calculate the ^A1 plus ^A2 as ^A3
+1	remember the byte at the nx of buf as b2		remember the byte at the ^A1 of ^A2 as ^A3
+1	calculate the pos plus 3 as nx		calculate the ^A1 plus ^A2 as ^A3
+1	remember the byte at the nx of buf as b3		remember the byte at the ^A1 of ^A2 as ^A3
+1	calculate the b1 times 256 as part		calculate the ^A1 times ^A2 as ^A3
+1	calculate the b0 plus the part as num		calculate the ^A1 plus the ^A2 as ^A3
+1	calculate the b2 times 65536 as part		calculate the ^A1 times ^A2 as ^A3
+1	calculate the num plus the part as num		calculate the ^A1 plus the ^A2 as ^A3
+1	calculate the b3 times 16777216 as part		calculate the ^A1 times ^A2 as ^A3
+1	give back the num		give back the ^A1
+0	define "bits" taking num, high and low		define "^A1" taking ^A2, ^A3 and ^A4
+1	calculate the high minus the low as span		calculate the ^A1 minus the ^A2 as ^A3
+1	calculate the span plus 1 as width		calculate the ^A1 plus ^A2 as ^A3
+1	calculate 1 shifted left by the width as one		calculate ^A1 shifted left by the ^A2 as ^A3
+1	calculate the one minus 1 as mask		calculate the ^A1 minus ^A2 as ^A3
+1	calculate the num shifted right by the low as sh		calculate the ^A1 shifted right by the ^A2 as ^A3
+1	calculate the sh and bits the mask as fld		calculate the ^A1 and bits the ^A2 as ^A3
+1	give back the fld		give back the ^A1
+0	define "signed" taking num and width		define "^A1" taking ^A2 and ^A3
+1	calculate the width minus 1 as top		calculate the ^A1 minus ^A2 as ^A3
+1	calculate the num shifted right by the top as sign		calculate the ^A1 shifted right by the ^A2 as ^A3
+1	if the sign is 1		if the ^A1 is ^A2
+2	calculate 1 shifted left by the width as range		calculate ^A1 shifted left by the ^A2 as ^A3
+2	calculate the num minus the range as num		calculate the ^A1 minus the ^A2 as ^A3
+0	define "register" taking n		define "^A1" taking ^A2
+1	remember the byte at the n of regmap as letter		remember the byte at the ^A1 of ^A2 as ^A3
+1	if the letter is 126, give back 99		if the ^A1 is ^A2, give back ^A3
+1	calculate the letter minus 65 as num		calculate the ^A1 minus ^A2 as ^A3
+0	define "rex" taking w, reg, index and base		define "^A1" taking ^A2, ^A3, ^A4 and ^A5
+1	calculate the reg shifted right by 3 as r		calculate the ^A1 shifted right by ^A2 as ^A3
+1	calculate the index shifted right by 3 as x		calculate the ^A1 shifted right by ^A2 as ^A3
+1	calculate the base shifted right by 3 as b		calculate the ^A1 shifted right by ^A2 as ^A3
+1	calculate the w times 8 as part		calculate the ^A1 times ^A2 as ^A3
+1	calculate 64 plus the part as pre		calculate ^A1 plus the ^A2 as ^A3
+1	calculate the r times 4 as part		calculate the ^A1 times ^A2 as ^A3
+1	calculate the pre plus the part as pre		calculate the ^A1 plus the ^A2 as ^A3
+1	calculate the x times 2 as part		calculate the ^A1 times ^A2 as ^A3
+1	calculate the pre plus the b as pre		calculate the ^A1 plus the ^A2 as ^A3
+1	give back the pre		give back the ^A1
+0	define "rr" taking opcode, w, reg and rm		define "^A1" taking ^A2, ^A3, ^A4 and ^A5
+1	do "rex" with the w, the reg, 0 and the rm as prefix		do "^A1" with the ^A2, the ^A3, ^A4 and the ^A5 as ^A6
+1	do "emit" with the prefix		do "^A1" with the ^A2
+1	do "emit" with the opcode		do "^A1" with the ^A2
+1	calculate the reg and bits 7 as lowreg		calculate the ^A1 and bits ^A2 as ^A3
+1	calculate the lowreg times 8 as part		calculate the ^A1 times ^A2 as ^A3
+1	calculate the rm and bits 7 as lowrm		calculate the ^A1 and bits ^A2 as ^A3
+1	calculate 192 plus the part as modrm		calculate ^A1 plus the ^A2 as ^A3
+1	calculate the modrm plus the lowrm as modrm		calculate the ^A1 plus the ^A2 as ^A3
+1	do "emit" with the modrm		do "^A1" with the ^A2
+0	define "rm" taking opcode, w, reg, base and disp		define "^A1" taking ^A2, ^A3, ^A4, ^A5 and ^A6
+1	do "rex" with the w, the reg, 0 and the base as prefix		do "^A1" with the ^A2, the ^A3, ^A4 and the ^A5 as ^A6
+1	calculate the base and bits 7 as lowbase		calculate the ^A1 and bits ^A2 as ^A3
+1	calculate 0 minus 128 as lowest		calculate ^A1 minus ^A2 as ^A3
+1	remember 2 as mod		remember ^A1 as ^A2
+1	if the disp is at least the lowest and the disp is at most 127, remember 1 as mod		if the ^A1 is at least the ^A2 and the ^A3 is at most ^A4, remember ^A5 as ^A6
+1	if the disp is 0 and the lowbase is not 5, remember 0 as mod		if the ^A1 is ^A2 and the ^A3 is not ^A4, remember ^A5 as ^A6
+1	calculate the mod times 64 as modbits		calculate the ^A1 times ^A2 as ^A3
+1	calculate the modbits plus the part as modrm		calculate the ^A1 plus the ^A2 as ^A3
+1	if the lowbase is 4		if the ^A1 is ^A2
+2	calculate the modrm plus 4 as modrm		calculate the ^A1 plus ^A2 as ^A3
+2	do "emit" with the modrm		do "^A1" with the ^A2
+2	calculate 32 plus the lowbase as sib		calculate ^A1 plus the ^A2 as ^A3
+2	do "emit" with the sib		do "^A1" with the ^A2
+2	calculate the modrm plus the lowbase as modrm		calculate the ^A1 plus the ^A2 as ^A3
+1	if the mod is 1		if the ^A1 is ^A2
+2	calculate the disp and bits 255 as low8		calculate the ^A1 and bits ^A2 as ^A3
+2	do "emit" with the low8		do "^A1" with the ^A2
+1	if the mod is 2		if the ^A1 is ^A2
+2	do "emit32" with the disp		do "^A1" with the ^A2
+0	define "one" taking code, i and w		define "^A1" taking ^A2, ^A3 and ^A4
+1	remember 0 as done		remember ^A1 as ^A2
+1	if the w is 0xD65F03C0, do "ret" with 0		if the ^A1 is ^A2, do "^A3" with ^A4
+1	if the w is 0xD65F03C0, remember 1 as done		if the ^A1 is ^A2, remember ^A3 as ^A4
+1	do "bits" with the w, 31 and 10 as top22		do "^A1" with the ^A2, ^A3 and ^A4 as ^A5
+1	if the top22 is 0x358FC0		if the ^A1 is ^A2
+2	do "bits" with the w, 9 and 5 as n		do "^A1" with the ^A2, ^A3 and ^A4 as ^A5
+2	do "register" with the n as rn		do "^A1" with the ^A2 as ^A3
+2	do "branch register" with the rn and 2		do "^A1" with the ^A2 and ^A3
+2	remember 1 as done		remember ^A1 as ^A2
+1	do "bits" with the w, 31 and 22 as top10		do "^A1" with the ^A2, ^A3 and ^A4 as ^A5
+1	if the top10 is 0x3E5 and the done is 0		if the ^A1 is ^A2 and the ^A3 is ^A4
+2	do "bits" with the w, 21 and 10 as imm12		do "^A1" with the ^A2, ^A3 and ^A4 as ^A5
+2	calculate the imm12 times 8 as disp		calculate the ^A1 times ^A2 as ^A3
+2	do "bits" with the w, 9 and 5 as rn		do "^A1" with the ^A2, ^A3 and ^A4 as ^A5
+2	do "bits" with the w, 4 and 0 as rt		do "^A1" with the ^A2, ^A3 and ^A4 as ^A5
+2	do "load store" with 139, the rt, the rn and the disp		do "^A1" with ^A2, the ^A3, the ^A4 and the ^A5
+1	if the top10 is 0x3E4 and the done is 0		if the ^A1 is ^A2 and the ^A3 is ^A4
+2	do "load store" with 137, the rt, the rn and the disp		do "^A1" with ^A2, the ^A3, the ^A4 and the ^A5
+1	do "bits" with the w, 31 and 25 as top7		do "^A1" with the ^A2, ^A3 and ^A4 as ^A5
+1	if the top7 is 0x54 and the done is 0		if the ^A1 is ^A2 and the ^A3 is ^A4
+2	do "pair" with the w		do "^A1" with the ^A2
+1	do "bits" with the w, 31 and 21 as top11		do "^A1" with the ^A2, ^A3 and ^A4 as ^A5
+1	if the top11 is 0x550 and the done is 0		if the ^A1 is ^A2 and the ^A3 is ^A4
+2	do "bits" with the w, 20 and 16 as m		do "^A1" with the ^A2, ^A3 and ^A4 as ^A5
+2	do "bits" with the w, 4 and 0 as d		do "^A1" with the ^A2, ^A3 and ^A4 as ^A5
+2	if the n is 31		if the ^A1 is ^A2
+3	do "move registers" with the d and the m		do "^A1" with the ^A2 and the ^A3
+3	remember 1 as done		remember ^A1 as ^A2
+1	if the top10 is 0x244 and the done is 0		if the ^A1 is ^A2 and the ^A3 is ^A4
+2	if the imm12 is 0		if the ^A1 is ^A2
+3	do "move registers" with the d and the n		do "^A1" with the ^A2 and the ^A3
+1	do "bits" with the w, 31 and 26 as top6		do "^A1" with the ^A2, ^A3 and ^A4 as ^A5
+1	if the top6 is 5 and the done is 0		if the ^A1 is ^A2 and the ^A3 is ^A4
+2	do "bits" with the w, 25 and 0 as low26		do "^A1" with the ^A2, ^A3 and ^A4 as ^A5
+2	do "signed" with the low26 and 26 as raw		do "^A1" with the ^A2 and ^A3 as ^A4
+2	do "jump" with 233, the i, the raw and 0		do "^A1" with ^A2, the ^A3, the ^A4 and ^A5
+1	if the top6 is 37 and the done is 0		if the ^A1 is ^A2 and the ^A3 is ^A4
+2	do "jump" with 232, the i, the raw and 1		do "^A1" with ^A2, the ^A3, the ^A4 and ^A5
+1	do "bits" with the w, 31 and 24 as top8		do "^A1" with the ^A2, ^A3 and ^A4 as ^A5
+1	if the top8 is 0x54 and the done is 0		if the ^A1 is ^A2 and the ^A3 is ^A4
+2	do "bits" with the w, 3 and 0 as cond		do "^A1" with the ^A2, ^A3 and ^A4 as ^A5
+2	remember the byte at the cond of condmap as letter		remember the byte at the ^A1 of ^A2 as ^A3
+2	if the letter is 126, do "refuse" with the w		if the ^A1 is ^A2, do "^A3" with the ^A4
+2	calculate the letter minus 65 as cc		calculate the ^A1 minus ^A2 as ^A3
+2	do "bits" with the w, 23 and 5 as imm19		do "^A1" with the ^A2, ^A3 and ^A4 as ^A5
+2	do "signed" with the imm19 and 19 as raw		do "^A1" with the ^A2 and ^A3 as ^A4
+2	do "emit" with 15		do "^A1" with ^A2
+2	calculate 128 plus the cc as second		calculate ^A1 plus the ^A2 as ^A3
+2	do "emit" with the second		do "^A1" with the ^A2
+2	do "open distance" with the i, the raw and 0		do "^A1" with the ^A2, the ^A3 and ^A4
+1	if the done is 0, do "refuse" with the w		if the ^A1 is ^A2, do "^A3" with the ^A4
+0	define "load store" taking opcode, rt, rn and disp		define "^A1" taking ^A2, ^A3, ^A4 and ^A5
+1	do "register" with the rt as xt		do "^A1" with the ^A2 as ^A3
+1	do "register" with the rn as xn		do "^A1" with the ^A2 as ^A3
+1	if the rt is 31, do "refuse" with the opcode		if the ^A1 is ^A2, do "^A3" with the ^A4
+1	if the xt is 99, do "refuse" with the opcode		if the ^A1 is ^A2, do "^A3" with the ^A4
+1	if the rn is 31		if the ^A1 is ^A2
+2	do "rm" with the opcode, 1, the xt, 4 and the disp		do "^A1" with the ^A2, ^A3, the ^A4, ^A5 and the ^A6
+2	if the xn is 99, do "refuse" with the opcode		if the ^A1 is ^A2, do "^A3" with the ^A4
+2	do "rm" with the opcode, 1, the xt, the xn and the disp		do "^A1" with the ^A2, ^A3, the ^A4, the ^A5 and the ^A6
+0	define "pair" taking w		define "^A1" taking ^A2
+1	do "bits" with the w, 24 and 23 as mode		do "^A1" with the ^A2, ^A3 and ^A4 as ^A5
+1	do "bits" with the w, 22 and 22 as loading		do "^A1" with the ^A2, ^A3 and ^A4 as ^A5
+1	do "bits" with the w, 21 and 15 as raw		do "^A1" with the ^A2, ^A3 and ^A4 as ^A5
+1	do "signed" with the raw and 7 as imm7		do "^A1" with the ^A2 and ^A3 as ^A4
+1	calculate the imm7 times 8 as step		calculate the ^A1 times ^A2 as ^A3
+1	remember the step as disp		remember the ^A1 as ^A2
+1	do "bits" with the w, 9 and 5 as rn		do "^A1" with the ^A2, ^A3 and ^A4 as ^A5
+1	do "bits" with the w, 4 and 0 as rt		do "^A1" with the ^A2, ^A3 and ^A4 as ^A5
+1	do "bits" with the w, 14 and 10 as rt2		do "^A1" with the ^A2, ^A3 and ^A4 as ^A5
+1	do "register" with the rt as x1		do "^A1" with the ^A2 as ^A3
+1	do "register" with the rt2 as x2		do "^A1" with the ^A2 as ^A3
+1	if the x1 is 99, do "refuse" with the w		if the ^A1 is ^A2, do "^A3" with the ^A4
+1	if the x2 is 99, do "refuse" with the w		if the ^A1 is ^A2, do "^A3" with the ^A4
+1	if the rn is not 31, do "refuse" with the w		if the ^A1 is not ^A2, do "^A3" with the ^A4
+1	if the mode is 3		if the ^A1 is ^A2
+2	do "rm" with 141, 1, 4, 4 and the disp		do "^A1" with ^A2, ^A3, ^A4, ^A5 and the ^A6
+2	remember 0 as disp		remember ^A1 as ^A2
+1	remember 139 as opcode		remember ^A1 as ^A2
+1	if the loading is 0, remember 137 as opcode		if the ^A1 is ^A2, remember ^A3 as ^A4
+1	if the mode is 1, remember 0 as disp		if the ^A1 is ^A2, remember ^A3 as ^A4
+1	do "rm" with the opcode, 1, the x1, 4 and the disp		do "^A1" with the ^A2, ^A3, the ^A4, ^A5 and the ^A6
+1	calculate the disp plus 8 as second		calculate the ^A1 plus ^A2 as ^A3
+1	do "rm" with the opcode, 1, the x2, 4 and the second		do "^A1" with the ^A2, ^A3, the ^A4, ^A5 and the ^A6
+1	if the mode is 1		if the ^A1 is ^A2
+2	do "rm" with 141, 1, 4, 4 and the step		do "^A1" with ^A2, ^A3, ^A4, ^A5 and the ^A6
+0	define "move registers" taking d and m		define "^A1" taking ^A2 and ^A3
+1	do "register" with the d as xd		do "^A1" with the ^A2 as ^A3
+1	do "register" with the m as xm		do "^A1" with the ^A2 as ^A3
+1	if the m is 31, remember 4 as xm		if the ^A1 is ^A2, remember ^A3 as ^A4
+1	if the d is 31, remember 4 as xd		if the ^A1 is ^A2, remember ^A3 as ^A4
+1	if the xd is 99, do "refuse" with the d		if the ^A1 is ^A2, do "^A3" with the ^A4
+1	if the xm is 99, do "refuse" with the m		if the ^A1 is ^A2, do "^A3" with the ^A4
+1	do "rr" with 137, 1, the xm and the xd		do "^A1" with ^A2, ^A3, the ^A4 and the ^A5
+0	define "branch register" taking reg and ext		define "^A1" taking ^A2 and ^A3
+1	calculate the reg shifted right by 3 as high		calculate the ^A1 shifted right by ^A2 as ^A3
+1	if the high is 1, do "emit" with 65		if the ^A1 is ^A2, do "^A3" with ^A4
+1	do "emit" with 255		do "^A1" with ^A2
+1	calculate the reg and bits 7 as low		calculate the ^A1 and bits ^A2 as ^A3
+1	calculate the ext times 8 as part		calculate the ^A1 times ^A2 as ^A3
+1	calculate the modrm plus the low as modrm		calculate the ^A1 plus the ^A2 as ^A3
+0	define "ret" taking unused		define "^A1" taking ^A2
+1	do "emit" with 65		do "^A1" with ^A2
+1	do "emit" with 227		do "^A1" with ^A2
+0	define "jump" taking opcode, i, raw and is_call		define "^A1" taking ^A2, ^A3, ^A4 and ^A5
+1	do "open distance" with the i, the raw and the is_call		do "^A1" with the ^A2, the ^A3 and the ^A4
+0	define "open distance" taking i, raw and is_call		define "^A1" taking ^A2, ^A3 and ^A4
+1	calculate the i plus the raw as target		calculate the ^A1 plus the ^A2 as ^A3
+1	add a row to fixups with place as the outpos, target as the target and kind as the is_call		add a row to ^A1 with ^A2 as the ^A3, ^A4 as the ^A5 and ^A6 as the ^A7
+1	do "emit32" with 0		do "^A1" with ^A2
+0	define "refuse" taking w		define "^A1" taking ^A2
+1	join "cannot translate the arm64 word " and the w as message		join "^A1" and the ^A2 as ^A3
+1	stop with the error the message and 2		stop with the error the ^A1 and ^A2
+0	define "put word" taking buf, pos and v		define "^A1" taking ^A2, ^A3 and ^A4
+1	put the byte the part at the pos of buf		put the byte the ^A1 at the ^A2 of ^A3
+1	calculate the pos plus 1 as p		calculate the ^A1 plus ^A2 as ^A3
+1	put the byte the part at the p of buf		put the byte the ^A1 at the ^A2 of ^A3
+1	calculate the pos plus 2 as p		calculate the ^A1 plus ^A2 as ^A3
+1	calculate the pos plus 3 as p		calculate the ^A1 plus ^A2 as ^A3
+1	read the bytes of the file the argument 1 as code		read the bytes of the file the argument ^A1 as ^A2
+1	calculate the length of the code divided by 4 as count		calculate the length of the ^A1 divided by ^A2 as ^A3
+1	calculate the count minus 1 as last		calculate the ^A1 minus ^A2 as ^A3
+1	put the byte 1 at 0 of entries		put the byte ^A1 at ^A2 of ^A3
+1	for each i from 0 to the last		for each ^A1 from ^A2 to the ^A3
+2	do "word" with the code and the i as w		do "^A1" with the ^A2 and the ^A3 as ^A4
+2	do "bits" with the w, 31 and 26 as top6		do "^A1" with the ^A2, ^A3 and ^A4 as ^A5
+2	if the top6 is 37		if the ^A1 is ^A2
+3	do "bits" with the w, 25 and 0 as low26		do "^A1" with the ^A2, ^A3 and ^A4 as ^A5
+3	do "signed" with the low26 and 26 as step		do "^A1" with the ^A2 and ^A3 as ^A4
+3	calculate the i plus the step as target		calculate the ^A1 plus the ^A2 as ^A3
+3	put the byte 1 at the target of entries		put the byte ^A1 at the ^A2 of ^A3
+2	remember the byte at the i of entries as entry		remember the byte at the ^A1 of ^A2 as ^A3
+2	calculate the i times 4 as slot		calculate the ^A1 times ^A2 as ^A3
+2	do "put word" with the firsts, the slot and the outpos		do "^A1" with the ^A2, the ^A3 and the ^A4
+2	if the entry is 1		if the ^A1 is ^A2
+3	do "emit" with 65		do "^A1" with ^A2
+3	do "emit" with 91		do "^A1" with ^A2
+2	do "put word" with the begins, the slot and the outpos		do "^A1" with the ^A2, the ^A3 and the ^A4
+2	do "one" with the code, the i and the w		do "^A1" with the ^A2, the ^A3 and the ^A4
+1	find all the fixrows in fixups		find all the ^A1 in ^A2
+1	for each fix in fixrows		for each ^A1 in ^A2
+2	if the kind of the fix is 1		if the ^A1 of the ^A2 is ^A3
+3	do "word" with the firsts and the target of the fix as dest		do "^A1" with the ^A2 and the ^A3 of the ^A4 as ^A5
+2	otherwise		otherwise
+3	do "word" with the begins and the target of the fix as dest		do "^A1" with the ^A2 and the ^A3 of the ^A4 as ^A5
+2	calculate the place of the fix plus 4 as after		calculate the ^A1 of the ^A2 plus ^A3 as ^A4
+2	calculate the dest minus the after as distance		calculate the ^A1 minus the ^A2 as ^A3
+2	do "put word" with the out, the place of the fix and the distance		do "^A1" with the ^A2, the ^A3 of the ^A4 and the ^A5
+1	write the first the outpos bytes of the out to the file the argument 2		write the first the ^A1 bytes of the ^A2 to the file the argument ^A3
+0	serve on port 3000		serve on port ^A1
+0	when someone GETs /hello		when someone GETs ^A1
+1	if the name in the query is missing, reply 400 with "who are you?"		if the ^A1 in the query is missing, reply ^A2 with "^A3"
+1	reply with the name in the query		reply with the ^A1 in the query
+0	when someone POSTs /signup		when someone POSTs ^A1
+1	if the name in the body is empty, reply 400 with "name is empty"		if the ^A1 in the body is empty, reply ^A2 with "^A3"
+1	if the age in the body is less than 18, reply 400 with "too young"		if the ^A1 in the body is less than ^A2, reply ^A3 with "^A4"
+1	reply 201 with "welcome"		reply ^A1 with "^A2"
+0	remember "text" as greeting	at the top of the file	remember "^A1" as ^A2
+0	remember 5 as n	at the top of the file	remember ^A1 as ^A2
+0	remember 0xFF as mask	at the top of the file	remember ^A1 as ^A2
+0	make a buffer of 16 bytes as data	at the top of the file	make a buffer of ^A1 bytes as ^A2
+0	make a buffer of the n bytes as scratch	at the top of the file	make a buffer of the ^A1 bytes as ^A2
+1	remember "hi" as greeting		remember "^A1" as ^A2
+1	remember the argument 1 as path		remember the argument ^A1 as ^A2
+1	if the n is 1, remember 2 as m		if the ^A1 is ^A2, remember ^A3 as ^A4
+1	make a random code of 6 characters as pin		make a random code of ^A1 characters as ^A2
+0	define "f" taking x		define "^A1" taking ^A2
+1	remember the x as y		remember the ^A1 as ^A2
+0	there is a table pets with name		there is a table ^A1 with ^A2
+0	serve on port 80		serve on port ^A1
+1	remember the name in the body as who		remember the ^A1 in the body as ^A2

@@ -1,0 +1,14 @@
+# app
+# a plugin: double a number
+define "twice" taking x
+  calculate the x times 2 as y
+  give back the y
+
+when the program starts
+  remember 1 as loaded
+define "label" said as "label ITEM" taking item
+  join "<" and the item as t
+  give back the t
+when the program starts
+  do "twice" with 21 as r
+  log the r

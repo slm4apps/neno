@@ -1,0 +1,6 @@
+when the program starts
+  read the bytes of the file "input.bin" as data
+  remember 0 as total
+  for each b in the data
+    calculate the total plus the b as total
+  write the total to the file "sum.txt"

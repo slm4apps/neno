@@ -23,6 +23,29 @@ pub fn name_literals(line: &str) -> (Vec<u8>, Vec<Vec<u8>>) {
     name_literals_v(line, 1)
 }
 
+/// The context line of a top-level `remember V as N` / `make a buffer of V bytes as N` (format v2.7, NENOW7 models); same text as lines.py TOP_CTX.
+pub const TOP_CTX: &[u8] = b"at the top of the file";
+
+/// The context bytes the model reads before a line: empty for every line except (naming level 7 = NENOW7 models) a depth-0 remember or
+/// make a buffer. The same words inside a body are another unit, so the model is told which one. Same rule as lines.py `line_ctx`.
+pub fn line_ctx(depth: usize, named: &[u8], naming: u8) -> &'static [u8] {
+    if naming >= 7 && depth == 0 && (named.starts_with(b"remember ") || named.starts_with(b"make a buffer of ")) {
+        TOP_CTX
+    } else {
+        b""
+    }
+}
+
+/// The key a line reading is cached and locked under: the named text, and the context line first when there is one (an empty context
+/// keeps the old key, so the caches and lock files of older models stay valid).
+pub fn line_key(ctx: &[u8], named: &[u8]) -> Vec<u8> {
+    if ctx.is_empty() {
+        named.to_vec()
+    } else {
+        [ctx, b"\n", named].concat()
+    }
+}
+
 /// Bare tokens (start, end), quoted text skipped; the same walk `name_literals_v` does.
 fn bare_tokens(b: &[u8]) -> Vec<(usize, usize)> {
     let (mut out, mut i) = (Vec::new(), 0);
@@ -57,6 +80,15 @@ fn core_of(tok: &[u8]) -> &[u8] {
         end -= 1;
     }
     &rest[..end]
+}
+
+/// Format v2.5 (level 4, 0.1.1): a hex number `0x` plus hex digits that fits 64 bits; the shell places its decimal text.
+fn hex_value(core: &[u8]) -> Option<u64> {
+    if core.len() > 2 && core[0] == b'0' && core[1] == b'x' && core[2..].iter().all(|c| c.is_ascii_hexdigit()) {
+        u64::from_str_radix(std::str::from_utf8(&core[2..]).ok()?, 16).ok()
+    } else {
+        None
+    }
 }
 
 /// Format v2.2 (v2.3 with level 2): the start offsets of the user's own identifiers, the W of `the W in the body|query|path` and every
@@ -132,6 +164,7 @@ fn identifier_starts(b: &[u8], level: u8) -> std::collections::HashSet<usize> {
                     }
                 } else if !matches!(cores[k + 1], b"body" | b"header" | b"query" | b"path" | b"current")
                     && !(level >= 3 && matches!(cores[k + 1], b"number" | b"bearer" | b"setting" | b"error" | b"files" | b"token"))
+                    && !(level >= 4 && matches!(cores[k + 1], b"program" | b"argument" | b"byte" | b"bytes" | b"length" | b"first" | b"file"))
                 {
                     ids.insert(toks[k + 1].0);
                 }
@@ -156,7 +189,7 @@ fn identifier_starts(b: &[u8], level: u8) -> std::collections::HashSet<usize> {
         }
         if cores[0] == b"for" && n > 4 && cores[1] == b"each" {
             ids.insert(toks[2].0);
-            if cores[3] == b"in" {
+            if cores[3] == b"in" && !(level >= 4 && cores[4] == b"the") {
                 ids.insert(toks[4].0);
             }
         }
@@ -179,6 +212,63 @@ fn identifier_starts(b: &[u8], level: u8) -> std::collections::HashSet<usize> {
             for k in 1..n.saturating_sub(1) {
                 if cores[k] == b"of" {
                     ids.insert(toks[k + 1].0);
+                }
+            }
+        }
+    }
+    if level >= 4 && !cores.is_empty() {
+        // v2.5: the names in the 0.1.1 sentences
+        let n = toks.len();
+        if matches!(cores[0], b"remember" | b"do") && n > 2 && cores[n - 2] == b"as" {
+            ids.insert(toks[n - 1].0);
+        }
+        if cores[0] == b"put" && n > 3 {
+            ids.insert(toks[n - 1].0);
+        }
+        for k in 0..n.saturating_sub(2) {
+            if cores[k] == b"byte" && cores[k + 1] == b"at" {
+                if let Some(o) = (k + 2..n).find(|&m| cores[m] == b"of") {
+                    if o + 1 < n {
+                        ids.insert(toks[o + 1].0);
+                    }
+                }
+            }
+        }
+        if cores[0] == b"define" {
+            if let Some(t) = (0..n).find(|&m| cores[m] == b"taking") {
+                for m in t + 1..n {
+                    if cores[m] != b"and" && cores[m] != b"," {
+                        ids.insert(toks[m].0);
+                    }
+                }
+            }
+        }
+        if cores[0] == b"add" {
+            if let Some(w) = (0..n).find(|&m| cores[m] == b"with") {
+                for m in w + 1..n.saturating_sub(1) {
+                    if cores[m + 1] == b"as" {
+                        ids.insert(toks[m].0);
+                    }
+                }
+            }
+        }
+        // v2.6: the action after `if COND,` or `otherwise` is named like the same action on its own line
+        if matches!(cores[0], b"if" | b"otherwise") {
+            if let Ok(line) = std::str::from_utf8(b) {
+                let lead = line.len() - line.trim_start().len();
+                let o = if cores[0] == b"otherwise" {
+                    Some(lead + "otherwise".len())
+                } else {
+                    let first = split_outside_quotes(&line[lead..], ",")[0];
+                    (first.len() < line.len() - lead).then(|| lead + first.len() + 1)
+                };
+                if let Some(o) = o {
+                    let act = &line[o..];
+                    if let Some(w) = act.split_whitespace().next() {
+                        if w != "if" && w != "otherwise" {
+                            ids.extend(identifier_starts(act.as_bytes(), level).into_iter().map(|x| o + x));
+                        }
+                    }
                 }
             }
         }
@@ -227,8 +317,9 @@ pub fn name_literals_v(line: &str, ident: u8) -> (Vec<u8>, Vec<Vec<u8>>) {
                 end -= 1;
             }
             let core = &rest[..end];
-            if !core.is_empty() && (is_number(core) || core[0] == b'/' || ids.contains(&i)) {
-                lits.push(core.to_vec());
+            let hex = if ident >= 4 { hex_value(core) } else { None };
+            if !core.is_empty() && (is_number(core) || hex.is_some() || core[0] == b'/' || ids.contains(&i)) {
+                lits.push(match hex { Some(h) => h.to_string().into_bytes(), None => core.to_vec() });
                 out.extend(&tok[..lead]);
                 push_name(&mut out, lits.len());
                 out.extend(&rest[end..]);
@@ -612,6 +703,64 @@ mod tests {
     #[test]
     fn naming_v24_matches_the_python_golden_file() {
         check_golden(include_str!("../tests/fixtures/name_golden_v24.tsv"), 3);
+    }
+
+    #[test]
+    fn naming_v25_matches_the_python_golden_file() {
+        check_golden(include_str!("../tests/fixtures/name_golden_v25.tsv"), 4);
+    }
+
+    #[test]
+    fn naming_v26_inline_if_and_otherwise_actions_match_python() {
+        // lines.py v2.6: the action after `if COND,` and `otherwise` is named like the same action on its own line.
+        // The golden rows are made by `lines.name_line(line, ident=4)`; this test is not size-checked like the others.
+        for row in include_str!("../tests/fixtures/name_golden_v26_inline.tsv").lines() {
+            let (line, want) = row.split_once('\t').unwrap();
+            let (named, _) = name_literals_v(line, 4);
+            assert_eq!(String::from_utf8_lossy(&named).replace('\u{1}', "^A"), want, "line {line:?}");
+        }
+        let (named, _) = name_literals_v("if the op is 3, remember 8 as mod", 4);
+        assert_eq!(String::from_utf8_lossy(&named), "if the \u{1}1 is \u{1}2, remember \u{1}3 as \u{1}4");
+        // below level 4 the action's `as NAME` is not named (`mod` stays)
+        let (named, _) = name_literals_v("if the op is 3, remember 8 as mod", 3);
+        assert_eq!(String::from_utf8_lossy(&named), "if the \u{1}1 is \u{1}2, remember \u{1}3 as mod"); // Python level 3 gives the same
+    }
+
+    #[test]
+    fn line_ctx_v27_matches_python() {
+        // tools/format/make_golden_ctx.py: depth, source line, context, named line, for every line of tools/tests/lang011 (b_global.neno), examples and a hand list.
+        let (mut n, mut with_ctx) = (0, 0);
+        for row in include_str!("../tests/fixtures/line_ctx_v27.tsv").lines() {
+            let f: Vec<&str> = row.split('\t').collect();
+            assert_eq!(f.len(), 4, "{row:?}");
+            let depth: usize = f[0].parse().unwrap();
+            let (named, _) = name_literals_v(f[1], 5);
+            assert_eq!(String::from_utf8_lossy(&named).replace('\u{1}', "^A"), f[3], "line {:?}", f[1]);
+            let ctx = line_ctx(depth, &named, 7);
+            assert_eq!(String::from_utf8_lossy(ctx), f[2], "context of {:?} at depth {depth}", f[1]);
+            // the model input is the context bytes between the CTX and SRC markers: identical to what the Python pair format prints
+            let input = crate::format::input_tokens(ctx, &named);
+            assert_eq!(input.len(), 2 + ctx.len() + named.len());
+            // a model below NENOW7 never sees a context line
+            assert!(line_ctx(depth, &named, 6).is_empty());
+            n += 1;
+            with_ctx += !ctx.is_empty() as usize;
+        }
+        assert!(n >= 500 && with_ctx >= 10, "golden file too small: {n} rows, {with_ctx} with a context line");
+        // in a body the same words have no context line; the cache key keeps the two apart
+        let (named, _) = name_literals_v("remember \"hi\" as greeting", 5);
+        assert!(line_ctx(1, &named, 7).is_empty() && line_ctx(0, &named, 7) == TOP_CTX);
+        assert_ne!(line_key(TOP_CTX, &named), line_key(b"", &named));
+        assert_eq!(line_key(b"", &named), named);
+    }
+
+    #[test]
+    fn chain_pieces_name_the_action_like_the_whole_line() {
+        // `if A and B, ACT` is cut into `if A, ACT` and `if B, ACT`; the names inside ACT must be the same in each piece
+        // (as many names before ACT as in the piece) as the Python tools give.
+        let (_, pieces) = split_chain_line("if the code is at least 2 and the code is at most 5, remember 1 as mod").unwrap();
+        let names: Vec<String> = pieces.iter().map(|p| String::from_utf8_lossy(&name_literals_v(p, 4).0).replace('\u{1}', "^A")).collect();
+        assert_eq!(names, ["if the ^A1 is at least ^A2, remember ^A3 as ^A4", "if the ^A1 is at most ^A2, remember ^A3 as ^A4"]);
     }
 
     #[test]

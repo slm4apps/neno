@@ -105,7 +105,7 @@ people who work on models. Both exit 0 on success, 1 when a selftest case differ
 
 ### `neno --version`
 
-Prints `neno 0.1.0` (also `-V` and `version`).
+Prints `neno 0.1.1` (also `-V` and `version`).
 
 ## Exit codes
 
@@ -134,7 +134,7 @@ one. The place the model is published is `https://huggingface.co/slm4apps/Neno`.
 
 A `.nmw` file is plain little endian binary, not a pickle or any format that can run code. It holds:
 
-- a marker: `NENOW1` to `NENOW5`, then a newline. The later markers say which naming scheme the
+- a marker: `NENOW1` to `NENOW7`, then a newline. The later markers say which naming scheme the
   model was trained on; the shell reads the line by line scheme from `NENOW2` onward;
 - five 32 bit numbers: width, layers, heads, vocabulary size and context length;
 - the weights as 32 bit floats in a fixed order.
@@ -144,6 +144,18 @@ follow, and only then reads the weights. A damaged, cut short or foreign file gi
 message and exit 2, never a crash. The engine is plain Rust with no dependencies. The model
 reads your lines one at a time. A line that does not fit in the context length stored in the
 model file gets the message "this line is too long for the model"; split the line.
+
+## Words that cannot be names
+
+The words of the language cannot be used as the name of a table, a field, a held value or a parameter. A line that does
+is not read and no program is built. The words are:
+
+`the a an in with and is to of if or not there none all new body header path query each for otherwise it as from whose than
+more less must have missing empty contains number time true false unique defaulting starts at least most matches bearer
+token setting error among descending everything followed files length bits byte bytes buffer argument first file program
+current`
+
+The same list is the `reserved` line of `lang/grammar`.
 
 ## Sizes to know
 
@@ -189,14 +201,16 @@ one line on standard error saying why:
 
 | Code | Meaning |
 |---|---|
-| 64 | A command line option it does not know. The only option is `--log`. |
+| 64 | A command line option it does not know. The only option is `--log`. What follows `--` is not an option: it is the program's own arguments (`the argument 1`, `the argument 2`, and so on). |
 | 70 | The runtime and the compiled lines are from different versions (ABI mismatch), or a line asks for something this runtime does not have. |
 | 71 | It could not listen on the address and port (for example the port is in use). |
-| 72 | The source has no `serve on port` sentence. |
+| 72 | The source has neither a `serve on port` sentence nor a `when the program starts` block. Also: more than 256 phrases, or a `make a buffer` at program level whose size is not from 0 to `NENO_MAX_BUFFER`. |
 | 73 | The port is not between 1 and 65535. |
 | 75 | Out of memory at start, or the system's random source cannot be read. It never falls back to guessable values. |
 | 76 | More `before` rules than `NENO_MAX_BEFORES` allows. It does not start without all of them. |
 | 77 | `NENO_SECRET` is set but shorter than `NENO_MIN_SECRET` (default 16 bytes). |
+
+A program with a `when the program starts` block runs the block, then exits 0 when it has no `serve on port` sentence (with one, it serves afterwards). A step of the block that fails ends it with exit 1, and `stop with the error V and N` ends it with exit N (1 to 255; anything else gives 1) after printing V on standard error.
 
 ## Environment variables
 
@@ -217,6 +231,9 @@ It is not repeated here.
 | Variable | Meaning |
 |---|---|
 | `NENO_DB` | The database file. If it is not set the file is `neno.db` in the folder the program starts in. `:memory:` gives a throw away database. If the file cannot be written, the program says so on standard error and keeps the data in memory only. |
+| `NENO_FILES` | The folder the file sentences work in (`read the bytes of the file`, `write ... to the file`). Default: the folder the program starts in. A path that starts with `/` or has a `..` part is refused. |
+| `NENO_MAX_BUFFER` | Bytes in one buffer. Default 67108864 (64 MiB), largest 2147483648. A larger `make a buffer` fails the step. |
+| `NENO_MAX_LOOP` | Passes of one `for each`. Default 16777216, largest 1099511627776. A loop that would run past it fails the step with a message. |
 | `NENO_SECRET` | The key that signs tokens. Unset: a random key is made for each run, one line on standard error says so, and everyone is logged out when the program restarts. Set: it must be at least `NENO_MIN_SECRET` bytes or the program stops with exit 77. Only the first `NENO_MAX_SECRET` bytes are used (64 by default) and a longer one prints a note. Use a long random value. |
 
 ### Settings of the `neno` tool

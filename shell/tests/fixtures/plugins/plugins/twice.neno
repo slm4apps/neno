@@ -1,0 +1,7 @@
+# a plugin: double a number
+define "twice" taking x
+  calculate the x times 2 as y
+  give back the y
+
+when the program starts
+  remember 1 as loaded

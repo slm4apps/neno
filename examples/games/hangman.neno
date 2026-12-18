@@ -1,0 +1,105 @@
+# Hangman over HTTP: guess the word one letter at a time, six wrong guesses lose.
+#   POST /rounds                 start a round; the word is hidden as dashes
+#   POST /rounds/:id/guess       {"letter": "e"}
+#   GET  /rounds/:id             what is shown while playing; the whole round once it is over
+# The secret word is never sent until the round is over.
+serve on port 8142
+there is a table rounds with secret, shown, wrong, misses as a number and status
+
+# five words, eight characters each, padded with dots
+remember "planet..keyboardbridge..compiler.lantern." as words
+make a buffer of 9 bytes as secret
+make a buffer of 9 bytes as shown
+make a buffer of 8 bytes as wrong
+
+define "pick word" taking turn
+  # copy the word for this turn into secret and dashes into shown; gives the word's length
+  calculate the turn remainder 5 as slot
+  calculate the slot times 8 as base
+  remember 0 as size
+  for each i from 0 to 7
+    calculate the base plus the i as spot
+    remember the byte at the spot of words as c
+    if the c is not 46
+      put the byte the c at the size of secret
+      put the byte 45 at the size of shown
+      calculate the size plus 1 as size
+  put the byte 0 at the size of secret
+  put the byte 0 at the size of shown
+  give back the size
+
+define "copy in" taking text, target and room
+  # copy a text into a buffer of room bytes, zero ended
+  remember the length of the text as size
+  calculate the room minus 1 as limit
+  if the size is more than the limit, remember the limit as size
+  if the size is more than 0
+    calculate the size minus 1 as last
+    for each i from 0 to the last
+      put the byte the byte at the i of text at the i of target
+  put the byte 0 at the size of target
+  give back the size
+
+define "reveal" taking letter and size
+  # show every place the letter stands; gives how many places
+  remember 0 as hits
+  calculate the size minus 1 as last
+  for each i from 0 to the last
+    if the byte at the i of secret is the letter
+      put the byte the letter at the i of shown
+      calculate the hits plus 1 as hits
+  give back the hits
+
+define "left hidden" taking size
+  remember 0 as hidden
+  calculate the size minus 1 as last
+  for each i from 0 to the last
+    if the byte at the i of shown is 45
+      calculate the hidden plus 1 as hidden
+  give back the hidden
+
+when someone POSTs /rounds
+  add a row to rounds with secret as "", shown as "", wrong as "", misses as 0 and status as "playing"
+  remember the new round as fresh
+  do "pick word" with the id of the fresh as size
+  set secret of the new round to the secret
+  set shown of the new round to the shown
+  reply 201 with the shown
+
+when someone GETs /rounds/:id
+  find the round in rounds whose id is the id in the path
+  if there is none, reply 404 with "no such round"
+  if the status of the round is "playing", reply with the shown of the round
+  reply with the round as JSON
+
+when someone POSTs /rounds/:id/guess
+  the body must have a letter
+  find the round in rounds whose id is the id in the path
+  if there is none, reply 404 with "no such round"
+  if the status of the round is not "playing", reply 409 with "this round is over"
+  remember the letter in the body as text
+  if the length of the text is not 1, reply 400 with "send one letter"
+  remember the byte at 0 of text as letter
+  if the letter is less than 97, reply 400 with "send a small letter"
+  if the letter is more than 122, reply 400 with "send a small letter"
+  do "copy in" with the secret of the round, the secret and 9 as size
+  do "copy in" with the shown of the round, the shown and 9 as seen
+  do "copy in" with the wrong of the round, the wrong and 8 as missed
+  do "reveal" with the letter and the size as hits
+  if the hits is 0
+    if the missed is less than 7
+      put the byte the letter at the missed of wrong
+      calculate the missed plus 1 as after
+      put the byte 0 at the after of wrong
+    increase misses of the round by 1
+    set wrong of the round to the wrong
+    if the misses of the round is more than 5
+      set status of the round to "lost"
+      reply with the secret
+  otherwise
+    set shown of the round to the shown
+    do "left hidden" with the size as hidden
+    if the hidden is 0
+      set status of the round to "won"
+      reply with the shown
+  reply with the shown

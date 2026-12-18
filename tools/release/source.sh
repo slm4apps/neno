@@ -6,7 +6,7 @@
 # usage: tools/release/source.sh [VERSION]
 set -eu
 here="$(cd "$(dirname "$0")/.." && cd .. && pwd)"
-ver="${1:-0.1.0}"
+ver="${1:-0.1.1}"
 out="$here/dist"
 name="neno-$ver-source.tar.gz"
 work="$(mktemp -d)"

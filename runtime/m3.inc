@@ -189,7 +189,7 @@ static int is_jv(ctx *c, const char *v) { for (int i = 0; i < c->njv; i++) if (c
 static void set_held(ctx *c, const char *name, const char *json, const char *table, long long id, int found) {
     int k = -1;
     for (int i = 0; i < c->nheld; i++) if (!strcmp(c->held[i].name, name)) k = i;
-    if (k < 0) { if (c->nheld >= set_max_held) { c->failed = 1; return; } k = c->nheld++; snprintf(c->held[k].name, sizeof c->held[k].name, "%s", name); }
+    if (k < 0) { if (c->nheld >= (c->maxheld ? c->maxheld : set_max_held)) { c->failed = 1; return; } k = c->nheld++; snprintf(c->held[k].name, sizeof c->held[k].name, "%s", name); }
     c->held[k].json = json; c->held[k].found = found; c->held[k].id = id;
     snprintf(c->held[k].table, sizeof c->held[k].table, "%s", table);
 }
@@ -273,7 +273,7 @@ static void op_find_all(ctx *c) {
     if (!t || !db) { c->failed = 1; return; }
     long long id; int n;
     const char *rows = select_rows(c, t, NULL, NULL, 0, &id, &n);
-    c->none = 0;
+    c->none = n == 0;   /* 0.1.1: "if there is none" is true after find all on an empty result */
     set_held(c, name, rows, t->name, 0, rows != NULL);
 }
 static void op_find_all_begin(ctx *c) { op_find_one_begin(c); }
@@ -285,7 +285,7 @@ static void op_find_all_end(ctx *c) {
     long long id; int n = 0;
     const char *rows = v ? select_rows(c, t, c->ffield, v, 0, &id, &n) : NULL;
     if (!rows) { sb b = {0}; sb_str(&b, "[]"); rows = jval(c, &b); }
-    c->none = 0;
+    c->none = n == 0;
     set_held(c, c->fheld, rows, t->name, 0, 1);
 }
 

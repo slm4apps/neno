@@ -28,13 +28,13 @@ function Say($m) { Write-Host "neno: $m" }
 function Fail($m) { Write-Host "neno: $m" -ForegroundColor Red; throw "neno install stopped" }
 
 function Install-Neno {
-  $Version = '0.1.0'
-  $BundleSha256 = '6dbe4389c2e0d5fd81f930740d96639ccc72da72ac64d6661c3a589e27ae1067'
-  $ModelSha256 = 'a03bac05624033b03c0d940ca37684090dbdc7531312dcc93ed1af9848a21c17'
+  $Version = '0.1.1'
+  $BundleSha256 = 'f9037595ed8f8e6ce04269d892bd8034bad7865a10d9a6760325acb2fd2af493'
+  $ModelSha256 = '6373141ad1c33c55adfdec3c099d0aaef66050935ed596189e7fa8d6782225cc'
   $ZigVersion = '0.15.2'
   $ZigSha256 = '3a0ed1e8799a2f8ce2a6e6290a9ff22e6906f8227865911fb7ddedc3cc14cb0c'
   $ReleaseBase = if ($env:NENO_RELEASE_BASE) { $env:NENO_RELEASE_BASE } else { "https://github.com/slm4apps/neno/releases/download/v$Version" }
-  $ModelUrl = if ($env:NENO_MODEL_URL) { $env:NENO_MODEL_URL } else { 'https://huggingface.co/slm4apps/Neno/resolve/v0.1.0/neno.nmw' }
+  $ModelUrl = if ($env:NENO_MODEL_URL) { $env:NENO_MODEL_URL } else { 'https://huggingface.co/slm4apps/Neno/resolve/v0.1.1/neno.nmw' }
   $ZigUrl = if ($env:NENO_ZIG_URL) { $env:NENO_ZIG_URL } else { "https://ziglang.org/download/$ZigVersion/zig-x86_64-windows-$ZigVersion.zip" }
   $BundleName = "neno-$Version-windows-x86_64.zip"
   $NenoHome = if ($env:NENO_HOME) { $env:NENO_HOME } else { Join-Path $env:USERPROFILE '.neno' }

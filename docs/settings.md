@@ -39,6 +39,9 @@ Example: `NENO_MAX_BODY=10000000 NENO_TIMEOUT_SECS=30 NENO_BIND=127.0.0.1 ./app`
 | `NENO_MAX_PASSWORD` | 1024 | 1048576 | bytes of a password that `hash` or `matches` takes | 422 "the password is too long" when hashing, no match when checking |
 | `NENO_MIN_SECRET` | 16 | 1048576 | least bytes of `NENO_SECRET` | the program does not start (exit 77) and says why |
 | `NENO_STATIC_MAX_AGE` | not set | 31536000 | seconds browsers may keep a served file; not set means `Cache-Control: no-cache` (every file also has `X-Content-Type-Options: nosniff`) | |
+| `NENO_FILES` | `.` (the folder the program starts in) | | the folder the file sentences (`read the bytes of the file`, `write ... to the file`) work in; a path with a leading `/` or a `..` part is refused | the step fails with a message on stderr |
+| `NENO_MAX_BUFFER` | 67108864 (64 MiB) | 2147483648 | bytes in one buffer (`make a buffer of N bytes`) | the step fails with a message on stderr |
+| `NENO_MAX_LOOP` | 16777216 | 1099511627776 | passes of one `for each` | the step fails with a message on stderr |
 
 Also settings: `NENO_DB` (database file), `NENO_SECRET` (token key) and `--log`.
 

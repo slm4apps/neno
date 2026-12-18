@@ -21,6 +21,7 @@ mod format;
 mod link;
 mod sha256;
 mod lines;
+mod plugins;
 mod source;
 mod validate;
 
@@ -244,6 +245,7 @@ fn collect_files(src_file: &str, text: &str) -> link::Files {
 
 fn build(o: &Opts, out: &PathBuf) -> Result<i32, String> {
     let text = fs::read_to_string(&o.file).map_err(|e| format!("{}: {e}", o.file))?;
+    let text = plugins::expand(&text, std::path::Path::new(&o.file), neno_home().as_deref())?;      // `use the NAME plugin` (0.1.1)
     let src = source::read(&text)?;
     if src.lines.is_empty() {
         return Err(format!("{}: there is nothing to build: the file has no sentences (only blank lines and # comments, or nothing at all). A server needs at least `serve on port 8080`; see examples/hello.neno", o.file));
@@ -406,11 +408,13 @@ fn build_lines(o: &Opts, out: &PathBuf, src: &source::Source, model: &Model) -> 
         let mut todo: Vec<(Vec<u8>, Vec<usize>)> = Vec::new();
         for l in &src_lines {
             let (named, _) = lines::name_literals_v(&l.text, model.naming.saturating_sub(2));
-            let input = format::input_tokens(&[], &named);
-            if input.len() >= model.ctx_len || lcache.get(&named).is_some() || !seen.insert(named.clone()) {
+            let ctx = lines::line_ctx(l.depth, &named, model.naming);
+            let input = format::input_tokens(ctx, &named);
+            let key = lines::line_key(ctx, &named);
+            if input.len() >= model.ctx_len || lcache.get(&key).is_some() || !seen.insert(key.clone()) {
                 continue;
             }
-            todo.push((named, input));
+            todo.push((key, input));
         }
         let (jobs, cores) = pick_jobs(o.jobs, todo.len());
         if jobs > 1 {
@@ -449,14 +453,17 @@ fn build_lines(o: &Opts, out: &PathBuf, src: &source::Source, model: &Model) -> 
     let lock_before = lock.len();
     for (li, l) in src_lines.iter().enumerate() {
         let (named, lits) = lines::name_literals_v(&l.text, model.naming.saturating_sub(2));
-        // the line model is trained with an empty context line: the table and field words are named in the line itself (format v2.3)
-        let input = format::input_tokens(&[], &named);
+        // the line model is trained with an empty context line: the table and field words are named in the line itself (format v2.3);
+        // only a top-level remember / make a buffer has one (format v2.7, NENOW7 models: lines::line_ctx)
+        let ctx = lines::line_ctx(l.depth, &named, model.naming);
+        let key = lines::line_key(ctx, &named);
+        let input = format::input_tokens(ctx, &named);
         if input.len() >= model.ctx_len {
             println!("line {}: this line is too long for the model; did you mean to split it?", l.lineno);
             return Ok(1);
         }
         // a damaged cache entry list can never lack a line that phase 1 read, but if it does, read the line now
-        let reading = match lcache.get(&named) {
+        let reading = match lcache.get(&key) {
             Some(r) => r.clone(),
             None => {
                 let (toks, conf) = model.greedy_scored(&input, model.ctx_len - input.len(), format::END);
@@ -464,11 +471,11 @@ fn build_lines(o: &Opts, out: &PathBuf, src: &source::Source, model: &Model) -> 
             }
         };
         let (toks, conf) = (reading.toks, reading.conf);
-        let ms = fresh_ms.get(&named).copied();
+        let ms = fresh_ms.get(&key).copied();
         if o.explain {
             explain_line(l.lineno, &l.text, &conf);
         }
-        let lock_key = (model.id, cache::fnv64(&[named.as_slice()]));
+        let lock_key = (model.id, cache::fnv64(&[key.as_slice()]));
         let accepted = lock.contains(&lock_key);
         let mut needed_ok = false;                   // this reading needed your OK (and got it): remember it
         let mut fixed_line: Option<String> = None;   // the line the model rewrote, if it did: the name checks below read it too
@@ -590,12 +597,18 @@ fn build_lines(o: &Opts, out: &PathBuf, src: &source::Source, model: &Model) -> 
     }
     link::link_with(&units, out, &collect_files(&o.file, &fs::read_to_string(&o.file).unwrap_or_default()))?;
     if lock.len() != lock_before {
-        let body: String = lock.iter().map(|(m, h)| format!("{m:x} {h:x}\n")).collect();
-        cache::write_atomic(std::path::Path::new(&lock_path), body.as_bytes());
+        write_lock(&lock_path, &lock);
         println!("neno: {} accepted line(s) remembered in {lock_path}", lock.len() - lock_before);
     }
     println!("built {}", out.display());
     Ok(0)
+}
+
+/// Writes FILE.lock: the accepted-line keys, then the `plugin NAME SHA256HEX` lines that were already in the file (0.1.1: a rewrite keeps them).
+fn write_lock(lock_path: &str, lock: &std::collections::BTreeSet<(u64, u64)>) {
+    let keep: String = plugins::plugin_lines(&fs::read_to_string(lock_path).unwrap_or_default()).iter().map(|l| format!("{l}\n")).collect();
+    let body: String = lock.iter().map(|(m, h)| format!("{m:x} {h:x}\n")).collect::<String>() + &keep;
+    cache::write_atomic(std::path::Path::new(lock_path), body.as_bytes());
 }
 
 /// Plain-English disassembly of what the model emitted: the chunk names in order, then the strings and children.
@@ -629,7 +642,7 @@ fn neno_home() -> Option<PathBuf> {
 }
 
 /// Where to get the model file: the file is named by what it is, the version is only in the tag.
-const MODEL_URL: &str = "https://huggingface.co/slm4apps/Neno/resolve/v0.1.0/neno.nmw";
+const MODEL_URL: &str = "https://huggingface.co/slm4apps/Neno/resolve/v0.1.1/neno.nmw";
 
 fn model_help() -> String {
     let home = neno_home().map(|h| h.join("models/default.nmw").display().to_string()).unwrap_or_else(|| "~/.neno/models/default.nmw".into());
@@ -1033,6 +1046,21 @@ mod tests {
     }
 
     #[test]
+    fn rewriting_the_lock_file_keeps_the_plugin_lines() {
+        let f = env::temp_dir().join(format!("neno-lock-{}.neno.lock", process::id()));
+        let p = f.to_str().unwrap();
+        fs::write(&f, "1f 2a\nplugin twice abc123\nplugin bytes def456\n").unwrap();
+        let mut keys = std::collections::BTreeSet::new();
+        keys.insert((0x1f, 0x2a));
+        keys.insert((0x3, 0x4));
+        write_lock(p, &keys);
+        assert_eq!(fs::read_to_string(&f).unwrap(), "1f 2a\n3 4\nplugin twice abc123\nplugin bytes def456\n".replace("1f 2a\n3 4", "3 4\n1f 2a"));
+        write_lock(p, &keys);
+        assert_eq!(fs::read_to_string(&f).unwrap().matches("plugin ").count(), 2, "a second rewrite does not duplicate them");
+        let _ = fs::remove_file(&f);
+    }
+
+    #[test]
     fn version_prints_six_lines_with_real_values() {
         let v = version_text();
         let lines: Vec<&str> = v.lines().collect();
@@ -1041,7 +1069,7 @@ mod tests {
         assert_eq!(lines[1], "edition model + runtime");
         assert_eq!(lines[2], format!("language {LANGUAGE_VERSION}"));
         assert_eq!(lines[3], format!("abi {}", abi_table::ABI_VERSION));
-        assert_eq!(lines[4], "model format NENOW5");
+        assert_eq!(lines[4], "model format NENOW7");
         let hash = lines[5].strip_prefix("compiler ").expect("compiler line");
         assert_eq!(hash.len(), 64);
         assert!(hash.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)));

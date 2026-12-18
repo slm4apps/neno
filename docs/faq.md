@@ -18,7 +18,7 @@ Start with `docs/language-guide.md`.
 
 <img src="img/how-it-works.svg" alt="Five steps from English to a program: (1) your English lines, (2) the shell splits the source and names your texts, (3) the model writes call chunks, (4) the shell checks, places and links them with the C runtime, (5) one native program." width="800">
 
-This is **Neno 0.1, the model + runtime edition**. Edition 0.2 (model only) has the aim that the
+This is **Neno 0.1.1, the model + runtime edition**. Edition 0.2 (model only) has the aim that the
 model writes the whole program with no runtime (`docs/compatibility.md`).
 
 ## You have a reference compiler. Why a model?
@@ -72,6 +72,14 @@ Neno also welcomes agents: a coding agent can write Neno as easily as English, a
 - The measured gate numbers are published in `docs/safety.md`.
 - Test the lines that guard data with real requests; `docs/safety.md` says how.
 - Deploy the way `docs/production.md` describes.
+
+## Can I write tools, not only servers?
+
+Yes, since 0.1.1. A program with a `when the program starts` block runs once and exits, so it needs no
+`serve on port`. It can keep values, calculate, loop with `for each`, hold bytes in a buffer, read and write files, take
+command line arguments (`the argument 1`) and stop with an error code. You can also name your own phrases with `define` and
+share them as plugins written in Neno. `examples/tools/sum-bytes.neno` is the shortest tool, and `docs/language-guide.md`
+shows each sentence. There is no open-ended loop and no recursion yet.
 
 ## What platforms does it work on?
 

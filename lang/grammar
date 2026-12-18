@@ -10,7 +10,7 @@
 # drops comment lines before the model sees a block, so the model never reads or emits them.
 
 # Words that can never be a NAME (a table, field or held value).
-reserved the a an in with and is to of if or not there none all new body header path query each for otherwise it as from whose than more less must have missing empty contains number time true false unique defaulting starts at least most matches bearer token setting error among descending everything followed files
+reserved the a an in with and is to of if or not there none all new body header path query each for otherwise it as from whose than more less must have missing empty contains number time true false unique defaulting starts at least most matches bearer token setting error among descending everything followed files length bits byte bytes buffer argument first file program current
 
 # ---- top level blocks
 top.serve          M0 := "serve" "on" "port" INT
@@ -20,6 +20,13 @@ top.files          M6 := "serve" "the" "files" "in" STRING
 top.before_every   M4 := "before" "every" "request" BODY
 top.before_path    M4 := "before" "requests" "to" PATH BODY
 top.on_error       M4 := "when" "something" "goes" "wrong" BODY
+top.start          M7 := "when" "the" "program" "starts" BODY
+top.define         M7 := "define" STRING "taking" params BODY
+top.define_said    M7 := "define" STRING "said" "as" STRING "taking" params BODY
+top.use            M7 := "use" "the" NAME "plugin"
+top.remember_text  M7 := "remember" STRING "as" NAME
+top.remember_num   M7 := "remember" INT "as" NAME
+top.make_buffer    M7 := "make" "a" "buffer" "of" INT "bytes" "as" NAME
 top.cors           M6 := "allow" "requests" "from" STRING
 
 method.get         M0 := "GETs"
@@ -35,6 +42,9 @@ stmt.if_block      M2 := "if" conds BODY
 stmt.otherwise_inline M2 := "otherwise" act
 stmt.otherwise_block  M2 := "otherwise" BODY
 stmt.for_each      M5 := "for" "each" NAME "in" NAME BODY
+stmt.for_each_body M7 := "for" "each" NAME "in" "the" NAME "in" "the" "body" BODY
+stmt.for_each_list M7 := "for" "each" NAME "in" "the" NAME BODY
+stmt.for_range     M7 := "for" "each" NAME "from" value "to" value BODY
 
 # ---- actions (one line, no body)
 act.reply_with         M0 := "reply" "with" value
@@ -66,6 +76,25 @@ act.lowercase          M5 := "lowercase" value "as" NAME
 act.plus               M5 := "calculate" value "plus" value "as" NAME
 act.minus              M5 := "calculate" value "minus" value "as" NAME
 act.times              M5 := "calculate" value "times" value "as" NAME
+act.remember           M7 := "remember" value "as" NAME
+act.divided_by         M7 := "calculate" value "divided" "by" value "as" NAME
+act.remainder          M7 := "calculate" value "remainder" value "as" NAME
+act.and_bits           M7 := "calculate" value "and" "bits" value "as" NAME
+act.or_bits            M7 := "calculate" value "or" "bits" value "as" NAME
+act.xor_bits           M7 := "calculate" value "xor" "bits" value "as" NAME
+act.shift_left         M7 := "calculate" value "shifted" "left" "by" value "as" NAME
+act.shift_right        M7 := "calculate" value "shifted" "right" "by" value "as" NAME
+act.make_buffer        M7 := "make" "a" "buffer" "of" value "bytes" "as" NAME
+act.put_byte           M7 := "put" "the" "byte" value "at" value "of" NAME
+act.read_file          M7 := "read" "the" "bytes" "of" "the" "file" value "as" NAME
+act.write_file         M7 := "write" value "to" "the" "file" value
+act.write_part         M7 := "write" "the" "first" value "bytes" "of" value "to" "the" "file" value
+act.stop               M7 := "stop" "with" "the" "error" value
+act.stop_status        M7 := "stop" "with" "the" "error" value "and" value
+act.add_row            M7 := "add" "a" "row" "to" NAME "with" cells
+act.give_back          M7 := "give" "back" value
+act.do                 M7 := "do" STRING "with" args
+act.do_as              M7 := "do" STRING "with" args "as" NAME
 act.sort               M5 := "sort" "the" NAME "by" NAME
 act.sort_desc          M5 := "sort" "the" NAME "by" NAME "descending"
 act.random             M6 := "make" "a" "random" "code" "of" INT "characters" "as" NAME
@@ -94,6 +123,10 @@ value.field        M5 := "the" NAME "of" "the" NAME
 value.count        M5 := "the" "number" "of" NAME
 value.bearer       M6 := "the" "bearer" "token"
 value.env          M6 := "the" "setting" STRING
+value.byte_at      M7 := "the" "byte" "at" value "of" NAME
+value.length       M7 := "the" "length" "of" value
+value.argument     M7 := "the" "argument" value
+value.hex          M7 := HEX
 
 # ---- conditions
 cond.none          M3 := "there" "is" "none"
@@ -136,3 +169,12 @@ items.two          M2 := item "and" item
 items.more         M2 := item "," items
 item.a             M2 := "a" NAME
 item.an            M2 := "an" NAME
+params.one         M7 := NAME
+params.two         M7 := NAME "and" NAME
+params.more        M7 := NAME "," params
+args.one           M7 := value
+args.two           M7 := value "and" value
+args.more          M7 := value "," args
+cells.one          M7 := NAME "as" value
+cells.two          M7 := NAME "as" value "and" NAME "as" value
+cells.more         M7 := NAME "as" value "," cells

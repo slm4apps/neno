@@ -24,9 +24,13 @@ const MAGIC_V22: &[u8] = b"NENOW3\n";
 const MAGIC_V23: &[u8] = b"NENOW4\n";
 /// Same layout; trained on line format v2.4 naming (v2.3 plus the names in the language v3 sentences).
 const MAGIC_V24: &[u8] = b"NENOW5\n";
+/// Same layout; trained on line format v2.5 naming (0.1.1: v2.4 plus the names in the 0.1.1 sentences, hex numbers named).
+const MAGIC_V25: &[u8] = b"NENOW6\n";
+/// Same layout; trained on line format v2.7 (v2.5 naming plus the context line `at the top of the file` on a top-level remember / make a buffer).
+const MAGIC_V27: &[u8] = b"NENOW7\n";
 
-/// The newest model file marker this shell reads (it also reads NENOW1 to NENOW4). `neno --version` prints it.
-pub const NEWEST_MAGIC: &str = "NENOW5";
+/// The newest model file marker this shell reads (it also reads NENOW1 to NENOW6). `neno --version` prints it.
+pub const NEWEST_MAGIC: &str = "NENOW7";
 
 struct Layer {
     n1: Vec<f32>,
@@ -41,7 +45,7 @@ struct Layer {
 pub struct Model {
     /// Hash of the weights file: the line cache of this model is keyed by it.
     pub id: u64,
-    /// 5 = v2.4 naming (magic NENOW5), 4 = v2.3 naming (magic NENOW4), 3 = v2.2 naming (magic NENOW3), 2 = v2.1 naming (magic NENOW2), 0 otherwise (block format or v2 naming)
+    /// 7 = v2.7 (v2.5 naming plus the top-level context line, magic NENOW7), 6 = v2.5 naming (magic NENOW6), 5 = v2.4 naming (magic NENOW5), 4 = v2.3 naming (magic NENOW4), 3 = v2.2 naming (magic NENOW3), 2 = v2.1 naming (magic NENOW2), 0 otherwise (block format or v2 naming)
     pub naming: u8,
     pub d: usize,
     pub layers: usize,
@@ -72,10 +76,15 @@ fn take(buf: &[u8], at: &mut usize, n: usize) -> Result<Vec<f32>, String> {
     Ok(v)
 }
 
+/// The line-naming level a model file's marker names: NENOW2 = 2 ... NENOW7 = 7 (the shell names literals as `ident = naming - 2`); 0 for NENOW1 or no marker.
+fn naming_of(buf: &[u8]) -> u8 {
+    [(MAGIC_V27, 7), (MAGIC_V25, 6), (MAGIC_V24, 5), (MAGIC_V23, 4), (MAGIC_V22, 3), (MAGIC_V21, 2)].iter().find(|(m, _)| buf.starts_with(m)).map_or(0, |&(_, n)| n)
+}
+
 impl Model {
     pub fn load(path: &str) -> Result<Model, String> {
         let buf = fs::read(path).map_err(|e| format!("the model file {path} could not be read: {e}"))?;
-        let naming = if buf.starts_with(MAGIC_V24) { 5 } else if buf.starts_with(MAGIC_V23) { 4 } else if buf.starts_with(MAGIC_V22) { 3 } else if buf.starts_with(MAGIC_V21) { 2 } else { 0 };
+        let naming = naming_of(&buf);
         if naming == 0 && !buf.starts_with(MAGIC) {
             return Err(format!("{path}: not a Neno model file (it does not start with the Neno model marker)"));
         }
@@ -294,6 +303,17 @@ fn softmax(s: &mut [f32]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_new_magic_maps_to_naming_level_4_and_the_old_ones_are_unchanged() {
+        for (magic, want) in [("NENOW1\n", 0u8), ("NENOW2\n", 2), ("NENOW3\n", 3), ("NENOW4\n", 4), ("NENOW5\n", 5), ("NENOW6\n", 6), ("NENOW7\n", 7)] {
+            assert_eq!(naming_of(magic.as_bytes()), want, "{magic}");
+        }
+        assert_eq!(naming_of(b"NENOW8\n"), 0);
+        assert_eq!(6u8.saturating_sub(2), 4, "NENOW6 names literals at level 4");
+        assert_eq!(7u8.saturating_sub(2), 5, "NENOW7 names literals at level 5 (the level 4 naming plus the top-level context line)");
+        assert_eq!(NEWEST_MAGIC, "NENOW7");
+    }
 
     #[test]
     fn probability_of_a_clear_winner_is_near_one() {

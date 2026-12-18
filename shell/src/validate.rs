@@ -22,7 +22,7 @@ pub fn validate(u: &Unit, top: bool, path: &str) -> Vec<String> {
     if u.strings.iter().any(|s| s.contains(&0)) {
         f.push(format!("{path}: a string contains a zero byte"));
     }
-    let (mut depth, mut seen_if, mut table_open) = (0usize, false, false);
+    let (mut depth, mut seen_if, mut table_open, mut define_open) = (0usize, false, false, false);
     for (i, &k) in ops.iter().enumerate() {
         let o = op(k);
         let name = o.name;
@@ -53,6 +53,12 @@ pub fn validate(u: &Unit, top: bool, path: &str) -> Vec<String> {
         }
         if matches!(name, "d_field" | "d_field_num" | "d_field_flag" | "d_field_time" | "d_unique" | "d_default") && !table_open {
             f.push(format!("{path}: chunk {i} `{name}` has no `d_table` before it"));
+        }
+        if name == "d_define" {
+            define_open = true;
+        }
+        if matches!(name, "d_said" | "d_param") && !define_open {
+            f.push(format!("{path}: chunk {i} `{name}` has no `d_define` before it"));
         }
         if name == "d_route" && u.strings.len() < 2 {
             f.push(format!("{path}: chunk {i} `d_route` needs a method and a path"));
@@ -144,6 +150,17 @@ mod tests {
         let h = unit(&["v_str", "reply_text"], &["Hello"], vec![]);
         let r = unit(&["d_route"], &["GETs", "/"], vec![h]);
         assert!(validate(&r, true, "u").is_empty());
+    }
+
+    #[test]
+    fn top_level_remember_and_buffer_are_the_d_chunks_only() {
+        // the reference compiler (refc.top) emits d_remember (value, name) and d_buffer (size, name) for the three top-level sentences
+        assert!(validate(&unit(&["d_remember"], &["hello", "greeting"], vec![]), true, "u").is_empty());
+        assert!(validate(&unit(&["d_remember"], &["5", "limit"], vec![]), true, "u").is_empty());
+        assert!(validate(&unit(&["d_buffer"], &["3", "shared"], vec![]), true, "u").is_empty());
+        // the in-block form is not a top-level answer
+        let bad = unit(&["v_str", "remember_as"], &["hello", "greeting"], vec![]);
+        assert!(validate(&bad, true, "u").iter().any(|x| x.contains("not allowed in a top-level")));
     }
 
     #[test]

@@ -1,6 +1,6 @@
 # Neno
 
-> Neno is an English-like programming language for backend servers. This is Neno 0.1, the model +
+> Neno is an English-like programming language for backend servers. This is Neno 0.1.1, the model +
 > runtime edition. A small language model (about half a million parameters) is the compiler: it reads
 > one source line at a time and writes the short piece of machine code that calls Neno's runtime in
 > the right order. The runtime (HTTP, JSON, database, passwords, settings) is C and is the same
@@ -67,6 +67,27 @@ The sentences, each taken from `examples/`:
 - A one line `if` has a comma after the condition, as in the two `if` examples above. An `if` with its
   lines indented below has no comma, and may be followed by `otherwise`.
 
+Added in 0.1.1, for programs that run once and for tools (`examples/games/` and `examples/tools/`):
+
+- `when the program starts`, then lines indented under it. A program with such a block needs no `serve on port`
+  and exits when the block ends: 0, or 1 when a step fails.
+- `remember 0 as total`, `remember the argument 1 as rounds`, `remember 0xFF as mask`
+- `calculate the total plus the b as total`; also `minus`, `times`, `divided by` (gives a fraction), `remainder`,
+  `and bits`, `or bits`, `xor bits`, `shifted left by`, `shifted right by`
+- `for each b in the data`, `for each x from 0 to 15` (both ends included; at most `NENO_MAX_LOOP` passes)
+- `make a buffer of 192 bytes as board`, `put the byte 1 at 18 of board`, `the byte at the spot of board`,
+  `remember the length of the text as size`
+- `read the bytes of the file "input.bin" as data`, `write the total to the file "sum.txt"`,
+  `write the first 2 bytes of the data to the file "two.bin"` (paths stay inside `NENO_FILES`: no leading `/`, no `..`)
+- `if the argument 2 is missing, stop with the error "need two" and 3`
+- `define "cell" taking x and y`, `give back the n`, `do "cell" with the cx and the cy as alive`
+  (at most 256 phrases; a phrase cannot call itself; calls nest at most 64 deep)
+- `use the NAME plugin` reads `plugins/NAME.neno` next to the program, then `~/.neno/plugins/`; the lock file pins its sha256
+- `add a row to games with cells as "---------", status as "playing" and moves as 0`
+- A buffer or a `remember` made outside every block is shared by all handlers and phrases. Names a phrase sets are its own.
+- Reserved words cannot be names (a table, a field, a held value, a parameter): the list is on the `reserved` line of
+  `lang/grammar`. Ten are new in 0.1.1: `length bits byte bytes buffer argument first file program current`.
+
 ## What the tool says back, and what to do
 
 - `I am not sure I read this line right ... | LINE` (exit 1): rewrite LINE closer to an example, or
@@ -80,8 +101,9 @@ The sentences, each taken from `examples/`:
 
 ## Not in the language yet
 
-Loops and variables you can change, databases other than SQLite, calling your own code, templating,
-TLS (use a proxy), Linux or Windows programs, a `--json` output. Do not write them.
+Open-ended loops (`repeat while`) and recursion, databases other than SQLite, templating, TLS (use a proxy),
+a `--json` output. Do not write them. Loops over a counted range or a list, variables, your own phrases and
+plugins are in the language since 0.1.1.
 
 ## Docs
 

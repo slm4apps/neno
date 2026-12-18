@@ -7,6 +7,7 @@
 - **Reads like English.** You describe routes, tables and replies in sentences.
 - **A model compiles it.** About half a million parameters. It reads each line and writes the machine code.
 - **One file out.** A native executable that serves HTTP directly, with the page and the API inside it.
+- **Tools too.** Programs that run once can read and write files, loop, count bytes and call your own phrases.
 
 ```
 serve on port 8080
@@ -34,8 +35,6 @@ You do not need to clone this repository. One command installs Neno:
 ```
 curl -fsSL https://raw.githubusercontent.com/slm4apps/neno/main/install.sh | sh
 ```
-
-New to Neno? The [tutorials](docs/tutorials/README.md) show every step, from install to a running server.
 
 On Windows, in PowerShell:
 
@@ -82,7 +81,7 @@ cd neno
 ```
 
 `./install.sh --model PATH/TO/MODEL.nmw` installs a model file you give it. Otherwise the installer
-downloads `neno.nmw` from [huggingface.co/slm4apps/Neno](https://huggingface.co/slm4apps/Neno) (tag v0.1.0)
+downloads `neno.nmw` from [huggingface.co/slm4apps/Neno](https://huggingface.co/slm4apps/Neno) (tag v0.1.1)
 and checks its sha256.
 
 Other settings:
@@ -94,7 +93,7 @@ Other settings:
 | `NENO_MODEL` | model file for one command |
 | `--model PATH` | model file for one command (`neno build`, `neno run`) |
 
-[`tools/release/bundle.sh`](tools/release/bundle.sh) builds the bundle the one-line command downloads (`bundle.sh 0.1.0 linux-arm64` for another machine).
+[`tools/release/bundle.sh`](tools/release/bundle.sh) builds the bundle the one-line command downloads (`bundle.sh 0.1.1 linux-arm64` for another machine).
 
 To remove Neno (on Windows set `$env:NENO_UNINSTALL=1` and run the install command again):
 
@@ -127,24 +126,27 @@ This is a build of [`examples/hello.neno`](examples/hello.neno), line by line:
   or for Android with `--target android-arm64`.
 - `neno run app.neno` builds and runs the program in a sandbox.
 - The same source, lock file, model and shell version give the same code for each statement.
-- Five example apps with web pages live in [`examples/`](examples/): todo, notes, shortener, pet store and blog.
+- Programs that run once and exit (`when the program starts`): tools that read and write files, take command line arguments and stop with an error code.
+- Values and arithmetic (`remember`, `calculate`), loops (`for each`, at most `NENO_MAX_LOOP` passes) and buffers of bytes.
+- Your own phrases (`define`, `do`, `give back`) and plugins written in Neno (`use the NAME plugin`, pinned by hash in the lock file).
+- Five example apps with web pages live in [`examples/`](examples/): todo, notes, shortener, pet store and blog. Three games and two tools are there too.
 
 ## Results
 
-The release gate builds freshly generated held-out blocks and compares each one with a reference:
-5,600 of 5,600 were exact. The method and the tables are in [`docs/safety.md`](docs/safety.md).
+The release gate builds freshly generated held-out blocks and compares each one with a reference. With the model:
+5,600 of 5,600 blocks exact, 0 caught, 0 same, 0 silent. The method and the tables are in [`docs/safety.md`](docs/safety.md).
 
-<img src="docs/img/gate-result.svg" alt="Release gate result: seven held-out sets of 800 blocks, 5,600 blocks in all, 5,600 exact." width="800">
+On eight held-out sets of lines (400 lines each, never seen in training), the model wrote 3,187 of 3,200 (99.6%).
+
+<img src="docs/img/gate-result.svg" alt="Release gate result: 5,600 blocks, 5,600 exact, 0 caught, 0 same, 0 silent." width="800">
 
 ## Small and fast
 
-A built program serves about 1,750 requests a second, idles at about 4.2 MB and answers 71 to 115 ms after it starts, measured on a phone.
+A built program is a 1.22 MB file with SQLite inside. It serves about 1,000 requests a second, idles at about 4.2 MB and answers about 120 ms after it starts, measured on one phone (Samsung Galaxy A54, 18 December 2026, with the load tool running on the same phone).
 
-<img src="docs/img/speed.svg" alt="Four figures for a built Neno program on one phone: binary 1.27 to 1.31 MB with SQLite compiled in, idle memory about 4.2 MB, about 1,750 read requests a second, start to first answer 71 to 115 ms." width="800">
+<img src="docs/img/speed.svg" alt="Four figures for a built Neno program on one phone: binary 1.22 MB with SQLite compiled in, idle memory about 4.2 MB, about 1,000 read requests a second, start to first answer about 120 ms." width="800">
 
-Next to servers written in other languages on the same phone, Neno serves about as many requests a second as Rust and Go, about three times Express and eight times Flask.
-
-<img src="docs/img/compare.svg" alt="Requests a second on the same phone. Look-ups that miss, 16 clients: Neno 1,705, Rust 1,602, Go 1,385, Express 527, Flask 209. Look-ups that hit, 64 clients: Rust 2,006, Go 1,954, Neno 1,613, Express 485, Flask 197." width="800">
+On the same phone, in the same session, a Neno link shortener answered look-ups about six times as fast as the same shortener written with Flask (about 1,000 to 1,100 requests a second against about 160).
 
 All the numbers: [`docs/benchmarks.md`](docs/benchmarks.md).
 
@@ -178,13 +180,16 @@ A built program reads these environment variables once at startup. Every setting
 | `NENO_MAX_HELD` | 24 | names held per request |
 | `NENO_MAX_JSON_VALUES` | 256 | JSON values remembered per request |
 | `NENO_MAX_BEFORES` | 256 | `before` rules in one program |
+| `NENO_FILES` | `.` | folder the file sentences work in |
+| `NENO_MAX_BUFFER` | 67108864 | bytes in one buffer |
+| `NENO_MAX_LOOP` | 16777216 | passes of one `for each` |
 
 `NENO_DB` sets the database file and `NENO_SECRET` the token key.
 
 ## Roadmap
 
-Next is Linux and Windows, then 0.2, where the model writes the whole program and the language gets loops,
-variables and plugins.
+Neno has variables, loops, bytes and files, programs that run once, your own phrases and plugins, for tools as well as servers.
+Next, the model writes the whole program and the language gets open-ended loops (`repeat while`).
 
 ![Neno roadmap](docs/img/roadmap.svg)
 
@@ -196,7 +201,6 @@ Details in [ROADMAP.md](ROADMAP.md), history in [CHANGELOG.md](CHANGELOG.md).
 
 ## Documentation
 
-- [`docs/tutorials/`](docs/tutorials/README.md): recorded walk-throughs, from install to a first server, and a to-do list API.
 - [`docs/language-guide.md`](docs/language-guide.md): a tour of the language, with examples that build.
 - [`docs/reference.md`](docs/reference.md): every command, flag, exit code and `NENO_*` setting.
 - [`docs/errors.md`](docs/errors.md): the three kinds of answer the compiler gives, with real examples.

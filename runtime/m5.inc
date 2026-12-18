@@ -190,9 +190,16 @@ static void op_lowercase_as(ctx *c) {
     char *o = strdup(a); for (char *q = o; *q; q++) *q = (char)tolower((unsigned char)*q);
     hold_text(c, name, own(c, o));
 }
+static int whole_signed(const char *s, long long *out);       /* m6.inc (0.1.1) */
+static const char *fmt_i64(ctx *c, long long v);
 static void calc(ctx *c, int op) {
-    const char *name = take_str(c), *b = pop(c), *a = pop(c); double x, y;
+    const char *name = take_str(c), *b = pop(c), *a = pop(c); double x, y; long long i, j, r;
     if (c->replied) return;
+    /* 0.1.1: whole numbers are exact up to 64 bits (0.1 printed them rounded past 10^15); same text below that */
+    if (whole_signed(a, &i) && whole_signed(b, &j) &&
+        !(op == 0 ? __builtin_add_overflow(i, j, &r) : op == 1 ? __builtin_sub_overflow(i, j, &r) : __builtin_mul_overflow(i, j, &r))) {
+        hold_text(c, name, fmt_i64(c, r)); return;
+    }
     if (!numeric(a, &x) || !numeric(b, &y)) { hold_text(c, name, NULL); return; }
     hold_text(c, name, fmt_num(c, op == 0 ? x + y : op == 1 ? x - y : x * y));
 }

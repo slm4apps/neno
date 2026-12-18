@@ -14,6 +14,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <time.h>
 #include <sys/socket.h>
 #include <sys/time.h>
@@ -94,6 +95,10 @@ typedef struct ctx {
     char f2field[48]; const char *f2val; int has2; int fst[8], nfs;
     const char *bfn[16], *bfv[16]; int nbf;       /* body fields already read (json_field) */
     const char *hash_src, *hash_out;              /* the last value hashed and its hash */
+    /* 0.1.1: buffers (pointer, length), own phrase calls, the row being built, held names allowed (0 = the setting) */
+    struct { const char *p; size_t n; } *bufs; int nbufs, bcap;
+    const char *cargs[16], *ret; int ncargs, indef, returning, depth; char callname[48];
+    void *rowb; int rown; int maxheld;
 } ctx;
 static void track(ctx *c, char *p) {
     if (c->nallocs == c->acap) {
@@ -117,7 +122,7 @@ static ctx *ctx_new(void) {
 }
 static void ctx_free(ctx *c) {
     for (int i = 0; i < c->nallocs; i++) free(c->allocs[i]);
-    free(c->allocs); free(c->body); free(c->vs); free(c->held); free(c->jv); free(c->reply_hdrs); free(c->target); free(c->params); free(c->hdrs); free(c);
+    free(c->allocs); free(c->bufs); free(c->rowb); free(c->body); free(c->vs); free(c->held); free(c->jv); free(c->reply_hdrs); free(c->target); free(c->params); free(c->hdrs); free(c);
 }
 
 typedef void (*op_fn)(ctx *);
@@ -190,14 +195,22 @@ static void finish_n(ctx *c, const char *body, size_t bl, const char *ctype) {
     int nobody = c->status == 204 || c->status == 304;
     if (nobody || !body) bl = 0;
     cors_headers(c);
+    /* 0.1.1: a Content-Type the unit set replaces the default one (never two) */
+    int own_ct = 0;
+    for (size_t at = 0; at < c->rhn && !own_ct; ) {
+        char *eol = memchr(c->reply_hdrs + at, '\n', c->rhn - at);
+        size_t ln = eol ? (size_t)(eol - (c->reply_hdrs + at)) + 1 : c->rhn - at;
+        if (ln > 13 && strncasecmp(c->reply_hdrs + at, "Content-Type:", 13) == 0) own_ct = 1;
+        at += ln;
+    }
     /* reply headers set by the unit go before the blank line */
     const char *fmt = "HTTP/1.1 %d %s\r\n%s%s%s%sContent-Length: %zu\r\nConnection: close\r\n\r\n";
-    int n = snprintf(NULL, 0, fmt, c->status, reason(c->status), nobody ? "" : "Content-Type: ", nobody ? "" : ctype,
-                     nobody ? "" : "\r\n", c->reply_hdrs, bl);
+    int n = snprintf(NULL, 0, fmt, c->status, reason(c->status), (nobody || own_ct) ? "" : "Content-Type: ", (nobody || own_ct) ? "" : ctype,
+                     (nobody || own_ct) ? "" : "\r\n", c->reply_hdrs, bl);
     char *head = malloc((size_t)n + 1);
     if (head) {
-        snprintf(head, (size_t)n + 1, fmt, c->status, reason(c->status), nobody ? "" : "Content-Type: ", nobody ? "" : ctype,
-                 nobody ? "" : "\r\n", c->reply_hdrs, bl);
+        snprintf(head, (size_t)n + 1, fmt, c->status, reason(c->status), (nobody || own_ct) ? "" : "Content-Type: ", (nobody || own_ct) ? "" : ctype,
+                 (nobody || own_ct) ? "" : "\r\n", c->reply_hdrs, bl);
         send_all(c->fd, head, (size_t)n);
         free(head);
     }
@@ -252,6 +265,16 @@ static void op_header_set(ctx *c) {
     if (!name || !val) { free(name); free(val); return; }
     for (char *q = name; *q; q++) if (*q == '\r' || *q == '\n') *q = ' ';
     for (char *q = val; *q; q++) if (*q == '\r' || *q == '\n') *q = ' ';
+    /* 0.1.1: setting a header again replaces the earlier line of the same name (case-insensitive) */
+    size_t nl = strlen(name);
+    for (size_t at = 0; at < c->rhn; ) {
+        char *eol = memchr(c->reply_hdrs + at, '\n', c->rhn - at);
+        size_t ln = eol ? (size_t)(eol - (c->reply_hdrs + at)) + 1 : c->rhn - at;
+        if (ln > nl && c->reply_hdrs[at + nl] == ':' && strncasecmp(c->reply_hdrs + at, name, nl) == 0) {
+            memmove(c->reply_hdrs + at, c->reply_hdrs + at + ln, c->rhn - at - ln);
+            c->rhn -= ln; c->reply_hdrs[c->rhn] = 0;
+        } else at += ln;
+    }
     int w = snprintf(c->reply_hdrs + c->rhn, (size_t)set_max_reply_headers - c->rhn, "%s: %s\r\n", name, val);
     if (w > 0 && c->rhn + (size_t)w < (size_t)set_max_reply_headers) c->rhn += (size_t)w;
     free(name); free(val);
@@ -566,6 +589,7 @@ static void serve_one(int fd) {
     const char *matched = NULL;
     read_deadline = mono_now() + (double)set_request_secs;
     int rr = read_request(fd, c);
+    copy_globals(c);
     if (rr != 0) reject(c, rr);
     if (rr == 0) {
         for (int i = 0; i < nbefores && !c->replied; i++)
@@ -594,9 +618,11 @@ static void serve_one(int fd) {
 int main(int argc, char **argv) {
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--log")) logging = 1;
+        else if (!strcmp(argv[i], "--")) { prog_argc = argc - i - 1; prog_argv = argv + i + 1; break; }      /* 0.1.1: what follows is for `the argument N` */
         else { fprintf(stderr, "usage: %s [--log]\n  --log  print one line per request: method path -> status, the matching route, microseconds\n", argv[0]); return 64; }
     }
     load_settings();
+    load_settings_011();
     check_secret();
     signal(SIGPIPE, SIG_IGN);
 #define X(name) optable[OP_##name] = unimpl_##name;
@@ -621,7 +647,15 @@ int main(int argc, char **argv) {
     optable[OP_update_begin] = op_update_begin; optable[OP_update_end] = op_update_end; optable[OP_remove_held] = op_remove_held;
     if (neno_abi_version != NENO_ABI_VERSION) { fprintf(stderr, "neno runtime: ABI version mismatch\n"); return 70; }
     ctx *boot = ctx_new();
+    boot->held = realloc(boot->held, sizeof *boot->held * 4096); boot->maxheld = 4096; boot->fd = -1; boot_ctx = boot;     /* program level names live here (0.1.1) */
     for (long i = 0; i < neno_unit_count; i++) run_unit(boot, neno_units[i]);
+    for (int i = 0; i < nstarts; i++) {         /* `when the program starts`: once, in order, after every declaration */
+        boot->nv = 0; boot->replied = 0;
+        run_unit(boot, starts[i]);
+        if (boot->failed) { fflush(stdout); fprintf(stderr, "neno: a step of the program failed (see above)\n"); return 1; }
+    }
+    boot->nv = 0;
+    if (!port && nstarts) { fflush(stdout); return 0; }
     if (!port) { fprintf(stderr, "neno: no 'serve on port' sentence\n"); return 72; }
     if (port < 1 || port > 65535) { fprintf(stderr, "neno: port %d is not between 1 and 65535\n", port); return 73; }
     int s = socket(AF_INET, SOCK_STREAM, 0), one = 1;

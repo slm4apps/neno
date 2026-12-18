@@ -1,19 +1,37 @@
 # Benchmarks
 
-All numbers here were taken on one phone, on the jobs listed below.
-The comparisons under "More detail" use one small link shortener (make a link, follow it, look it up, miss), built five ways.
+The numbers under "Neno alone" and "Same day" were taken on 18 December 2026 on one phone, in one session, with the load tool running on the same phone, on the jobs listed below. Each figure is the median of three runs, alternating the versions. The older comparisons at the end of this page were taken on 15 December and are marked as such.
 
 ## Neno alone
 
 From the three-app phone run (todo, link shortener, pet store; a list of 10 rows; `wrk` 10 seconds per step).
 
-About 1,750 read requests a second from 4 to 64 connections, 1.5 ms median at 4 connections, 35 ms median at 64.
-Writes are bound by the disk sync: 23 to 86 a second on the safe default. Idle memory about 4.2 MB, start to first
-answer 71 to 115 ms, binary 1.27 to 1.31 MB with SQLite compiled in.
+About 1,000 read requests a second from 4 to 64 connections (960 to 1,150 across the three apps), 2.8 to 3.1 ms median at 4 connections, 60 to 65 ms median at 64.
+Writes are bound by the disk sync: 30 to 93 a second on the safe default (and 600 to 960 with `NENO_DB_JOURNAL=wal NENO_DB_SYNC=normal`; one run each). Idle memory about 4.2 MB, start to
+first answer about 120 ms (82 to 222 ms in 15 runs), binary 1.22 MB with SQLite compiled in.
 
-<img src="img/speed.svg" alt="Four figures for a built Neno program on one phone: binary 1.27 to 1.31 MB with SQLite compiled in, idle memory about 4.2 MB, about 1,750 read requests a second, start to first answer 71 to 115 ms." width="800">
+<img src="img/speed.svg" alt="Four figures for a built Neno program on one phone: binary 1.22 MB with SQLite compiled in, idle memory about 4.2 MB, about 1,000 read requests a second, start to first answer about 120 ms." width="800">
+
+## Same day
+
+Same phone, same session, same method, every request closing its connection (as Neno does after each reply): the link shortener with a 1,000 row table, 5 seconds per step, requests a second, median of three alternating runs.
+
+| test | clients | Neno (this release) | Neno (the previous release) | Flask |
+|---|---|---|---|---|
+| look up a link | 16 | 1,090 | 1,033 | 155 |
+| look up a link | 64 | 963 | 1,116 | 165 |
+| unknown code (404) | 16 | 1,344 | 1,356 | 162 |
+| unknown code (404) | 64 | 1,019 | 1,474 | 173 |
+
+The list reads of the three example apps (a list of 10 rows) were within the noise of the previous release on the same day: about 960 to 1,150 a second for this release against about 910 to 1,080 for the previous one, from 4 to 64 connections. At 64 connections the unknown-code reply of the shortener was slower in this release in this run (three runs each); the list reads were not. This page does not say why.
+Express, Rust and Go were not run on 18 December (Express is not installed on the phone any more, and Rust and Go need toolchains that are not set up), so there is no same-day comparison with them.
+The phone itself ran slower on 18 December than on 15 December: the same shortener look-up on Flask gave about 160 a second, against about 200 on 15 December, and Neno's look-ups about 1,000 to 1,100 against about 1,400 to 1,600. The phone was charging over USB with battery saver on and its load average was 15 to 20; with battery saver off, one pair of runs gave the same figures.
 
 ## More detail
+
+### The 15 December comparison (older phone conditions)
+
+The tables below were taken on 15 December 2026, when the phone ran faster than on 18 December. Compare rows only within one table, and use the same-day table above for any comparison with this release. They use one small link shortener (make a link, follow it, look it up, miss), built five ways.
 
 ### How the comparison was taken
 

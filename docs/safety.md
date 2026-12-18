@@ -101,19 +101,21 @@ writes for each statement. It does not measure the C runtime those chunks call; 
 runtime is the same in every program and is covered in section 2 above. The final numbers for this
 release are below.
 
-Final release gate: Seven held-out sets of 800 blocks, 5,600 blocks in all, built fresh with the shell as shipped (with the shell's chain and table splitting on and the confidence question at 0.9): 5,600 exact, 0 caught, 0 same, 0 silent.
+Release gate: seven held-out sets of 800 blocks, 5,600 blocks in all, built fresh with the shell as shipped (with the shell's chain and table splitting on and the confidence question at 0.9): 5,600 exact, 0 caught, 0 same, 0 silent.
 
-Without the split, the model alone gave 3 silent in 2,800 (400 blocks per set, 15 December 2026). That is the baseline for 0.2, not a 0.1 number.
+The same seven sets built without the shell's splitting of chains and tables, with the model alone: 5,600 of 5,600 blocks exact (800 in each set), 0 caught, 0 same, 0 silent.
 
-<img src="img/gate-result.svg" alt="Release gate result: seven held-out sets of 800 blocks, 5,600 blocks in all, 5,600 exact, 0 caught, 0 same, 0 silent." width="800">
+On eight held-out sets of lines (400 lines each, never seen in training), the model wrote 3,187 of 3,200 (99.6%).
+
+<img src="img/gate-result.svg" alt="Release gate result: 5,600 blocks, 5,600 exact, 0 caught, 0 same, 0 silent." width="800">
 
 How to read the numbers:
 
 - A count of silent miscompiles is a count of that run. Read one run as one measurement.
 - The blocks come from the same generator that made the training data, in held-out variations.
 - A confidence check also asks you about lines the model is unsure of, and the gate counts those as
-  caught. When we built the example apps for these pages it asked about one line, in
-  `examples/notes-ui/notes.neno` (see `docs/errors.md`).
+  caught. Building the example apps for these pages asked no question (see `docs/errors.md` for what a
+  question looks like).
 - Every silent case is looked at by class, then dealt with in the checks or in the model, and added
   to the gate.
 

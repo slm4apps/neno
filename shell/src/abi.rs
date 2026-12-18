@@ -91,7 +91,7 @@ mod tests {
 
     #[test]
     fn table_is_the_python_one() {
-        assert_eq!(OPS.len(), 85);
+        assert_eq!(OPS.len(), 119);
         assert_eq!(OPS[0].name, "d_port");
     }
 }

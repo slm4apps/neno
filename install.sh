@@ -36,22 +36,22 @@
 set -eu
 
 main() {
-  VERSION="0.1.0"
+  VERSION="0.1.1"
   # sha256 of neno-VERSION-PLATFORM.tar.gz, written by tools/release/bundle.sh
-  BUNDLE_SHA256_macos_arm64="334ada9de498d6c4195cedde616c07e557801227fb3fefbe2957db2d052de409"
-  BUNDLE_SHA256_linux_x86_64="9bdedc8a04bfebe6af8944028922792b40663f9f0126a6c463be59446dc46c01"
-  BUNDLE_SHA256_linux_arm64="1d44793e9ad7f1851186288347314d8eccb27a6aceb9d2989114e2e4c6a97125"
+  BUNDLE_SHA256_macos_arm64="ea95608c21f5a26d132d300dfab64edefc64c9ad7ea5f4ac7ced9d5e628c0840"
+  BUNDLE_SHA256_linux_x86_64="260a508ea92a89c3a4a85886414763f11d1b1dd764afec94e28ab18eeb355237"
+  BUNDLE_SHA256_linux_arm64="44ba503fd8587fb4334f66b7bd16845c8990fe6fed9be5ee89f87e84ba68e8fc"
   # sha256 of neno-VERSION-source.tar.gz (SOURCE_URL below), written by tools/release/source.sh; used only when
   # the bundle cannot be downloaded. Nothing is unpacked or built from a download that was not checked.
-  SOURCE_SHA256="2469146bb7cb6ea0e35aafc25218e050fb4fc84f43061c6a2505e82327dee7d7"
+  SOURCE_SHA256="b80476a05d5ae35c21a4472619cb19f5cdbcc9bd11fc28ca88cc70f92f4d62da"
   # Zig 0.15.2 from ziglang.org, the C compiler and linker for the programs neno build makes on Linux
   ZIG_VERSION="0.15.2"
   ZIG_SHA256_x86_64="02aa270f183da276e5b5920b1dac44a63f1a49e55050ebde3aecc9eb82f93239"
   ZIG_SHA256_aarch64="958ed7d1e00d0ea76590d27666efbf7a932281b3d7ba0c6b01b0ff26498f667f"
   SQLITE_SHA256="c3408626159420e3096ff78825648787eb92e3e1250ecbae1ea096cfeb1fd782"
-  # The model file is named by what it is; the version is only in the tag (resolve/v0.1.0).
-  MODEL_URL="${NENO_MODEL_URL:-https://huggingface.co/slm4apps/Neno/resolve/v0.1.0/neno.nmw}"
-  MODEL_SHA256="a03bac05624033b03c0d940ca37684090dbdc7531312dcc93ed1af9848a21c17"
+  # The model file is named by what it is; the version is only in the tag (resolve/v0.1.1).
+  MODEL_URL="${NENO_MODEL_URL:-https://huggingface.co/slm4apps/Neno/resolve/v0.1.1/neno.nmw}"
+  MODEL_SHA256="6373141ad1c33c55adfdec3c099d0aaef66050935ed596189e7fa8d6782225cc"
   RELEASE_BASE="${NENO_RELEASE_BASE:-https://github.com/slm4apps/neno/releases/download/v$VERSION}"
   SOURCE_URL="${NENO_SOURCE_URL:-$RELEASE_BASE/neno-$VERSION-source.tar.gz}"
   detect_platform

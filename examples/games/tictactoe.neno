@@ -1,0 +1,99 @@
+# Tic-tac-toe against the computer, played over HTTP.
+#   POST /games                 start a game: you are X, the computer is O
+#   POST /games/:id/move        {"cell": 0 to 8}, cells count left to right, top to bottom
+#   GET  /games/:id             the board as nine characters (- X O) and the status
+# The computer takes a winning cell, else blocks yours, else the centre, else the first free cell.
+serve on port 8141
+there is a table games with cells, status and moves as a number
+
+# the eight winning lines, three cells each
+remember "012345678036147258048246" as wins
+make a buffer of 10 bytes as board
+
+define "load" taking cells
+  for each i from 0 to 8
+    put the byte the byte at the i of cells at the i of board
+  put the byte 0 at 9 of board
+  give back 9
+
+define "count in line" taking n and mark
+  # how many cells of winning line n hold the mark
+  remember 0 as held
+  calculate the n times 3 as base
+  for each k from 0 to 2
+    calculate the base plus the k as spot
+    calculate the byte at the spot of wins minus 48 as cell
+    if the byte at the cell of board is the mark
+      calculate the held plus 1 as held
+  give back the held
+
+define "free in line" taking n
+  # the empty cell of winning line n, or 99
+  calculate the n times 3 as base
+  for each k from 0 to 2
+    calculate the base plus the k as spot
+    calculate the byte at the spot of wins minus 48 as cell
+    if the byte at the cell of board is 45, give back the cell
+  give back 99
+
+define "has won" taking mark
+  for each n from 0 to 7
+    do "count in line" with the n and the mark as held
+    if the held is 3, give back 1
+  give back 0
+
+define "finishing cell" taking mark
+  # a cell that completes a line of two for the mark, or 99
+  for each n from 0 to 7
+    do "count in line" with the n and the mark as held
+    if the held is 2
+      do "free in line" with the n as cell
+      if the cell is not 99, give back the cell
+  give back 99
+
+define "computer cell" taking turn
+  do "finishing cell" with 79 as cell
+  if the cell is not 99, give back the cell
+  do "finishing cell" with 88 as cell
+  if the cell is not 99, give back the cell
+  if the byte at 4 of board is 45, give back 4
+  for each i from 0 to 8
+    if the byte at the i of board is 45, give back the i
+  give back 99
+
+when someone POSTs /games
+  add a row to games with cells as "---------", status as "playing" and moves as 0
+  reply 201 with the new game as JSON
+
+when someone GETs /games/:id
+  find the game in games whose id is the id in the path
+  if there is none, reply 404 with "no such game"
+  reply with the game as JSON
+
+when someone POSTs /games/:id/move
+  the body must have a cell
+  find the game in games whose id is the id in the path
+  if there is none, reply 404 with "no such game"
+  if the status of the game is not "playing", reply 409 with "this game is over"
+  remember the cell in the body as cell
+  if the cell is more than 8, reply 400 with "the cell is 0 to 8"
+  if the cell is less than 0, reply 400 with "the cell is 0 to 8"
+  do "load" with the cells of the game as size
+  if the byte at the cell of board is not 45, reply 409 with "that cell is taken"
+  put the byte 88 at the cell of board
+  increase moves of the game by 1
+  do "has won" with 88 as won
+  if the won is 1
+    set status of the game to "you win"
+  otherwise
+    do "computer cell" with the moves of the game as reply
+    if the reply is 99
+      set status of the game to "draw"
+    otherwise
+      put the byte 79 at the reply of board
+      increase moves of the game by 1
+      do "has won" with 79 as lost
+      if the lost is 1, set status of the game to "computer wins"
+      if the lost is 0 and the moves of the game is 9, set status of the game to "draw"
+  set cells of the game to the board
+  reply with the game as JSON

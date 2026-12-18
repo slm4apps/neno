@@ -1,0 +1,6 @@
+# app
+use the twice plugin
+use the label plugin   
+when the program starts
+  do "twice" with 21 as r
+  log the r
