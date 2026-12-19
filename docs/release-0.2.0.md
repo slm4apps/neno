@@ -57,7 +57,7 @@ The checksums of the archives are also in `SHA256SUMS` in the release.
 
 A built program serves about 1,750 requests a second, idles at about 4.2 MB and answers 71 to 115 ms after it starts, measured on a phone. All the numbers: [`benchmarks.md`](benchmarks.md).
 
-<img src="img/speed.svg" alt="Four figures for a built Neno program on one phone: binary 885 KB, idle memory about 4.2 MB, about 1,750 read requests a second, start to first answer 71 to 115 ms." width="800">
+<img src="img/speed.svg" alt="Four figures for a built Neno program on one phone: binary 918 KB, idle memory about 4.2 MB, about 1,750 read requests a second, start to first answer 71 to 115 ms." width="800">
 
 ## Moving from 0.1
 

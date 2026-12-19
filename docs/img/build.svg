@@ -77,6 +77,6 @@
 <path d="M 440 760.0 L 432 760.0" stroke="#ff8a3d" stroke-width="2" fill="none"/><polygon points="432,754.0 444,760.0 432,766.0" fill="#ff8a3d"/>
 <rect x="450" y="682" width="322" height="156" rx="10" fill="#14161b" stroke="#323744" stroke-width="1"/>
 <text x="466" y="754.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#5eb4ea">built hello</text>
-<text x="466" y="776.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#a3a9b4">one file, 885,008 bytes</text>
+<text x="466" y="776.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#a3a9b4">one file, 917,776 bytes</text>
 <text x="28" y="878" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" fill="#a3a9b4">Every code byte in the program is a group the model chose, apart from one fixed start stub.</text>
 </svg>

@@ -1,13 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 364" width="800" height="364" role="img" aria-labelledby="t d">
 <title id="t">Neno on one phone</title>
-<desc id="d">Four figures for a built Neno program: binary 885 KB (a hello and a todo build, 885,008 bytes each), idle memory about 4.2 MB, about 1,750 read requests a second, start to first answer 71 to 115 ms.</desc>
+<desc id="d">Four figures for a built Neno program: binary 918 KB (a hello and a todo build, 917,776 bytes each), idle memory about 4.2 MB, about 1,750 read requests a second, start to first answer 71 to 115 ms.</desc>
 <rect x="0" y="0" width="800" height="364" rx="16" fill="#14161b"/>
 <text x="28" y="40" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="19" fill="#ece9e4" font-weight="bold">A Neno program on one phone</text>
 <rect x="28" y="64" width="358" height="104" rx="12" fill="#1e2128" stroke="#323744"/>
 <rect x="28" y="80" width="5" height="72" rx="2.5" fill="#ff8a3d"/>
 <text x="52" y="92" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="14" fill="#a3a9b4" font-weight="bold">Program size</text>
-<text x="52" y="132" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="32" fill="#ff8a3d" font-weight="bold">885 KB</text>
-<text x="52" y="156" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#ece9e4">hello and todo builds, 885,008 bytes each</text>
+<text x="52" y="132" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="32" fill="#ff8a3d" font-weight="bold">918 KB</text>
+<text x="52" y="156" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#ece9e4">hello and todo builds, 917,776 bytes each</text>
 <rect x="414" y="64" width="358" height="104" rx="12" fill="#1e2128" stroke="#323744"/>
 <rect x="414" y="80" width="5" height="72" rx="2.5" fill="#ff8a3d"/>
 <text x="438" y="92" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="14" fill="#a3a9b4" font-weight="bold">Idle memory</text>

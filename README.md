@@ -139,7 +139,7 @@ The release gate builds freshly generated held-out blocks and compares each one 
 
 A built program serves about 1,750 requests a second, idles at about 4.2 MB and answers 71 to 115 ms after it starts, measured on a phone.
 
-<img src="docs/img/speed.svg" alt="Four figures for a built Neno program on one phone: binary 885 KB, idle memory about 4.2 MB, about 1,750 read requests a second, start to first answer 71 to 115 ms." width="800">
+<img src="docs/img/speed.svg" alt="Four figures for a built Neno program on one phone: binary 918 KB, idle memory about 4.2 MB, about 1,750 read requests a second, start to first answer 71 to 115 ms." width="800">
 
 Next to servers written in other languages on the same phone, Neno serves about as many requests a second as Rust and Go, about three times Express and eight times Flask.
 
