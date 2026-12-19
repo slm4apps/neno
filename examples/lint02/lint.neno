@@ -1,0 +1,5 @@
+# reads a Neno program on its input and writes it corrected; what it saw goes to the error output
+use the lint plugin
+
+when the program starts
+  do "lint.run" with 0 as z

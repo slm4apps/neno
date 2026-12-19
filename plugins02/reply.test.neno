@@ -1,0 +1,966 @@
+# Test of the reply plugin. The expected values were captured from the real C runtime (reply bytes read from a socket, see the capture script described in the report);
+# %HH in a text below is one byte (a text cannot hold a quote, a backslash, a new line or a byte above 127). Every result is compared and an ok or bad line is printed;
+# the stand in program (no plugin, see CHECKS in run.py) prints ok for every case, so the plugin must print exactly the same ok lines and nothing else.
+use the reply plugin
+
+define "same" taking name, got and want
+  if the got is the want
+    join "ok " and the name as line
+    log the line
+  otherwise
+    join "bad " and the name as line
+    log the line
+    log the got
+  give back 1
+
+define "hexval" taking c
+  if the c is more than 96
+    calculate the c minus 87 as v
+    give back the v
+  if the c is more than 64
+    calculate the c minus 55 as v
+    give back the v
+  calculate the c minus 48 as v
+  give back the v
+
+# mk: the bytes of a text where %HH stands for one byte
+define "mk" taking src
+  remember the length of the src as len
+  remember 0 as pct
+  if the len is more than 0
+    calculate the len minus 1 as last
+    for each i from 0 to the last
+      if the byte at the i of src is 37, calculate the pct plus 1 as pct
+  calculate the pct times 2 as drop
+  calculate the len minus the drop as size
+  make a buffer of the size bytes as out
+  remember 0 as i
+  remember 0 as o
+  repeat while the i is less than the len
+    remember the byte at the i of src as c
+    if the c is 37
+      calculate the i plus 1 as i1
+      calculate the i plus 2 as i2
+      do "hexval" with the byte at the i1 of src as hi
+      do "hexval" with the byte at the i2 of src as lo
+      calculate the hi times 16 as c
+      calculate the c plus the lo as c
+      calculate the i plus 2 as i
+    put the byte the c at the o of out
+    calculate the o plus 1 as o
+    calculate the i plus 1 as i
+  give back the out
+
+# a text from mk
+define "txt" taking src
+  do "mk" with the src as m
+  join "" and the m as t
+  give back the t
+
+when the program starts
+  do "txt" with "" as i
+  do "txt" with "null" as w
+  remember the unset as i
+  do "reply.json" with the i as g
+  do "same" with "json 0", the g and the w as r
+  do "txt" with "hello" as i
+  do "txt" with "%22hello%22" as w
+  do "reply.json" with the i as g
+  do "same" with "json 1", the g and the w as r
+  do "txt" with "hello world" as i
+  do "txt" with "%22hello world%22" as w
+  do "reply.json" with the i as g
+  do "same" with "json 2", the g and the w as r
+  do "txt" with "say %22hi%22" as i
+  do "txt" with "%22say %5C%22hi%5C%22%22" as w
+  do "reply.json" with the i as g
+  do "same" with "json 3", the g and the w as r
+  do "txt" with "back%5Cslash" as i
+  do "txt" with "%22back%5C%5Cslash%22" as w
+  do "reply.json" with the i as g
+  do "same" with "json 4", the g and the w as r
+  do "txt" with "line1%0Aline2" as i
+  do "txt" with "%22line1%5Cnline2%22" as w
+  do "reply.json" with the i as g
+  do "same" with "json 5", the g and the w as r
+  do "txt" with "cr%0Dtab%09end" as i
+  do "txt" with "%22cr%5Crtab%5Ctend%22" as w
+  do "reply.json" with the i as g
+  do "same" with "json 6", the g and the w as r
+  do "txt" with "%01%02%08%0B%0C%0E%1F" as i
+  do "txt" with "%22%5Cu0001%5Cu0002%5Cu0008%5Cu000b%5Cu000c%5Cu000e%5Cu001f%22" as w
+  do "reply.json" with the i as g
+  do "same" with "json 7", the g and the w as r
+  do "txt" with "del%7Fdel" as i
+  do "txt" with "%22del%7Fdel%22" as w
+  do "reply.json" with the i as g
+  do "same" with "json 8", the g and the w as r
+  do "txt" with "caf%C3%A9" as i
+  do "txt" with "%22caf%C3%A9%22" as w
+  do "reply.json" with the i as g
+  do "same" with "json 9", the g and the w as r
+  do "txt" with "%E2%82%AC%F0%9F%98%80" as i
+  do "txt" with "%22%E2%82%AC%F0%9F%98%80%22" as w
+  do "reply.json" with the i as g
+  do "same" with "json 10", the g and the w as r
+  do "txt" with "bad%FF%FE%80%C0" as i
+  do "txt" with "%22bad%FF%FE%80%C0%22" as w
+  do "reply.json" with the i as g
+  do "same" with "json 11", the g and the w as r
+  do "txt" with "18" as i
+  do "txt" with "18" as w
+  do "reply.json" with the i as g
+  do "same" with "json 12", the g and the w as r
+  do "txt" with "-3" as i
+  do "txt" with "-3" as w
+  do "reply.json" with the i as g
+  do "same" with "json 13", the g and the w as r
+  do "txt" with "2.5" as i
+  do "txt" with "2.5" as w
+  do "reply.json" with the i as g
+  do "same" with "json 14", the g and the w as r
+  do "txt" with "007" as i
+  do "txt" with "007" as w
+  do "reply.json" with the i as g
+  do "same" with "json 15", the g and the w as r
+  do "txt" with "1e5" as i
+  do "txt" with "1e5" as w
+  do "reply.json" with the i as g
+  do "same" with "json 16", the g and the w as r
+  do "txt" with "+5" as i
+  do "txt" with "+5" as w
+  do "reply.json" with the i as g
+  do "same" with "json 17", the g and the w as r
+  do "txt" with ".5" as i
+  do "txt" with ".5" as w
+  do "reply.json" with the i as g
+  do "same" with "json 18", the g and the w as r
+  do "txt" with "5." as i
+  do "txt" with "5." as w
+  do "reply.json" with the i as g
+  do "same" with "json 19", the g and the w as r
+  do "txt" with "0x1F" as i
+  do "txt" with "0x1F" as w
+  do "reply.json" with the i as g
+  do "same" with "json 20", the g and the w as r
+  do "txt" with "0x" as i
+  do "txt" with "%220x%22" as w
+  do "reply.json" with the i as g
+  do "same" with "json 21", the g and the w as r
+  do "txt" with "0x.8" as i
+  do "txt" with "0x.8" as w
+  do "reply.json" with the i as g
+  do "same" with "json 22", the g and the w as r
+  do "txt" with "0x1p3" as i
+  do "txt" with "0x1p3" as w
+  do "reply.json" with the i as g
+  do "same" with "json 23", the g and the w as r
+  do "txt" with "0x1.8P-2" as i
+  do "txt" with "0x1.8P-2" as w
+  do "reply.json" with the i as g
+  do "same" with "json 24", the g and the w as r
+  do "txt" with "0X1f" as i
+  do "txt" with "0X1f" as w
+  do "reply.json" with the i as g
+  do "same" with "json 25", the g and the w as r
+  do "txt" with "0xg" as i
+  do "txt" with "%220xg%22" as w
+  do "reply.json" with the i as g
+  do "same" with "json 26", the g and the w as r
+  do "txt" with "inf" as i
+  do "txt" with "inf" as w
+  do "reply.json" with the i as g
+  do "same" with "json 27", the g and the w as r
+  do "txt" with "-inf" as i
+  do "txt" with "-inf" as w
+  do "reply.json" with the i as g
+  do "same" with "json 28", the g and the w as r
+  do "txt" with "+Inf" as i
+  do "txt" with "+Inf" as w
+  do "reply.json" with the i as g
+  do "same" with "json 29", the g and the w as r
+  do "txt" with "Infinity" as i
+  do "txt" with "Infinity" as w
+  do "reply.json" with the i as g
+  do "same" with "json 30", the g and the w as r
+  do "txt" with "infinity " as i
+  do "txt" with "%22infinity %22" as w
+  do "reply.json" with the i as g
+  do "same" with "json 31", the g and the w as r
+  do "txt" with "INF" as i
+  do "txt" with "INF" as w
+  do "reply.json" with the i as g
+  do "same" with "json 32", the g and the w as r
+  do "txt" with "infx" as i
+  do "txt" with "%22infx%22" as w
+  do "reply.json" with the i as g
+  do "same" with "json 33", the g and the w as r
+  do "txt" with "nan" as i
+  do "txt" with "nan" as w
+  do "reply.json" with the i as g
+  do "same" with "json 34", the g and the w as r
+  do "txt" with "NaN" as i
+  do "txt" with "NaN" as w
+  do "reply.json" with the i as g
+  do "same" with "json 35", the g and the w as r
+  do "txt" with "-nan" as i
+  do "txt" with "-nan" as w
+  do "reply.json" with the i as g
+  do "same" with "json 36", the g and the w as r
+  do "txt" with "nan(abc)" as i
+  do "txt" with "nan(abc)" as w
+  do "reply.json" with the i as g
+  do "same" with "json 37", the g and the w as r
+  do "txt" with "nan(abc" as i
+  do "txt" with "%22nan(abc%22" as w
+  do "reply.json" with the i as g
+  do "same" with "json 38", the g and the w as r
+  do "txt" with "nan()" as i
+  do "txt" with "nan()" as w
+  do "reply.json" with the i as g
+  do "same" with "json 39", the g and the w as r
+  do "txt" with "nanx" as i
+  do "txt" with "%22nanx%22" as w
+  do "reply.json" with the i as g
+  do "same" with "json 40", the g and the w as r
+  do "txt" with "  42" as i
+  do "txt" with "  42" as w
+  do "reply.json" with the i as g
+  do "same" with "json 41", the g and the w as r
+  do "txt" with " 42" as i
+  do "txt" with " 42" as w
+  do "reply.json" with the i as g
+  do "same" with "json 42", the g and the w as r
+  do "txt" with "42 " as i
+  do "txt" with "%2242 %22" as w
+  do "reply.json" with the i as g
+  do "same" with "json 43", the g and the w as r
+  do "txt" with "%097" as i
+  do "txt" with "%097" as w
+  do "reply.json" with the i as g
+  do "same" with "json 44", the g and the w as r
+  do "txt" with "%0A7" as i
+  do "txt" with "%0A7" as w
+  do "reply.json" with the i as g
+  do "same" with "json 45", the g and the w as r
+  do "txt" with "42%0A" as i
+  do "txt" with "%2242%5Cn%22" as w
+  do "reply.json" with the i as g
+  do "same" with "json 46", the g and the w as r
+  do "txt" with "1e" as i
+  do "txt" with "%221e%22" as w
+  do "reply.json" with the i as g
+  do "same" with "json 47", the g and the w as r
+  do "txt" with "1e+" as i
+  do "txt" with "%221e+%22" as w
+  do "reply.json" with the i as g
+  do "same" with "json 48", the g and the w as r
+  do "txt" with "1e+5" as i
+  do "txt" with "1e+5" as w
+  do "reply.json" with the i as g
+  do "same" with "json 49", the g and the w as r
+  do "txt" with "1.5e3" as i
+  do "txt" with "1.5e3" as w
+  do "reply.json" with the i as g
+  do "same" with "json 50", the g and the w as r
+  do "txt" with "1E-3" as i
+  do "txt" with "1E-3" as w
+  do "reply.json" with the i as g
+  do "same" with "json 51", the g and the w as r
+  do "txt" with "--1" as i
+  do "txt" with "%22--1%22" as w
+  do "reply.json" with the i as g
+  do "same" with "json 52", the g and the w as r
+  do "txt" with "-" as i
+  do "txt" with "%22-%22" as w
+  do "reply.json" with the i as g
+  do "same" with "json 53", the g and the w as r
+  do "txt" with "+" as i
+  do "txt" with "%22+%22" as w
+  do "reply.json" with the i as g
+  do "same" with "json 54", the g and the w as r
+  do "txt" with "." as i
+  do "txt" with "%22.%22" as w
+  do "reply.json" with the i as g
+  do "same" with "json 55", the g and the w as r
+  do "txt" with "- 1" as i
+  do "txt" with "%22- 1%22" as w
+  do "reply.json" with the i as g
+  do "same" with "json 56", the g and the w as r
+  do "txt" with "1,5" as i
+  do "txt" with "%221,5%22" as w
+  do "reply.json" with the i as g
+  do "same" with "json 57", the g and the w as r
+  do "txt" with "true" as i
+  do "txt" with "%22true%22" as w
+  do "reply.json" with the i as g
+  do "same" with "json 58", the g and the w as r
+  do "txt" with "false" as i
+  do "txt" with "%22false%22" as w
+  do "reply.json" with the i as g
+  do "same" with "json 59", the g and the w as r
+  do "txt" with "null" as i
+  do "txt" with "%22null%22" as w
+  do "reply.json" with the i as g
+  do "same" with "json 60", the g and the w as r
+  do "txt" with "TRUE" as i
+  do "txt" with "%22TRUE%22" as w
+  do "reply.json" with the i as g
+  do "same" with "json 61", the g and the w as r
+  do "txt" with "12abc" as i
+  do "txt" with "%2212abc%22" as w
+  do "reply.json" with the i as g
+  do "same" with "json 62", the g and the w as r
+  do "txt" with "0.1e-2" as i
+  do "txt" with "0.1e-2" as w
+  do "reply.json" with the i as g
+  do "same" with "json 63", the g and the w as r
+  do "txt" with "1_000" as i
+  do "txt" with "%221_000%22" as w
+  do "reply.json" with the i as g
+  do "same" with "json 64", the g and the w as r
+  do "txt" with "%D9%A1" as i
+  do "txt" with "%22%D9%A1%22" as w
+  do "reply.json" with the i as g
+  do "same" with "json 65", the g and the w as r
+  do "txt" with ".e5" as i
+  do "txt" with "%22.e5%22" as w
+  do "reply.json" with the i as g
+  do "same" with "json 66", the g and the w as r
+  do "txt" with "-.5" as i
+  do "txt" with "-.5" as w
+  do "reply.json" with the i as g
+  do "same" with "json 67", the g and the w as r
+  do "txt" with "1..2" as i
+  do "txt" with "%221..2%22" as w
+  do "reply.json" with the i as g
+  do "same" with "json 68", the g and the w as r
+  do "txt" with "1.2.3" as i
+  do "txt" with "%221.2.3%22" as w
+  do "reply.json" with the i as g
+  do "same" with "json 69", the g and the w as r
+  do "txt" with "0" as i
+  do "txt" with "0" as w
+  do "reply.json" with the i as g
+  do "same" with "json 70", the g and the w as r
+  do "txt" with "-0" as i
+  do "txt" with "-0" as w
+  do "reply.json" with the i as g
+  do "same" with "json 71", the g and the w as r
+  do "txt" with "00.00" as i
+  do "txt" with "00.00" as w
+  do "reply.json" with the i as g
+  do "same" with "json 72", the g and the w as r
+  do "txt" with "   " as i
+  do "txt" with "%22   %22" as w
+  do "reply.json" with the i as g
+  do "same" with "json 73", the g and the w as r
+  do "txt" with "1e5e5" as i
+  do "txt" with "%221e5e5%22" as w
+  do "reply.json" with the i as g
+  do "same" with "json 74", the g and the w as r
+  do "txt" with "123456789012345678901234567890" as i
+  do "txt" with "123456789012345678901234567890" as w
+  do "reply.json" with the i as g
+  do "same" with "json 75", the g and the w as r
+  do "txt" with "a%22b%5Cc%0A%0D%09%01%1F%7F%C3%A9%FF a%22b%5Cc%0A%0D%09%01%1F%7F%C3%A9%FF a%22b%5Cc%0A%0D%09%01%1F%7F%C3%A9%FF a%22b%5Cc%0A%0D%09%01%1F%7F%C3%A9%FF a%22b%5Cc%0A%0D%09%01%1F%7F%C3%A9%FF a%22b%5Cc%0A%0D%09%01%1F%7F%C3%A9%FF a%22b%5Cc%0A%0D%09%01%1F%7F%C3%A9%FF a%22b%5Cc%0A%0D%09%01%1F%7F%C3%A9%FF a%22b%5Cc%0A%0D%09%01%1F%7F%C3%A9%FF a%22b%5Cc%0A%0D%09%01%1F%7F%C3%A9%FF a%22b%5Cc%0A%0D%09%01%1F%7F%C3%A9%FF a%22b%5Cc%0A%0D%09%01%1F%7F%C3%A9%FF " as i
+  do "txt" with "%22a%5C%22b%5C%5Cc%5Cn%5Cr%5Ct%5Cu0001%5Cu001f%7F%C3%A9%FF a%5C%22b%5C%5Cc%5Cn%5Cr%5Ct%5Cu0001%5Cu001f%7F%C3%A9%FF a%5C%22b%5C%5Cc%5Cn%5Cr%5Ct%5Cu0001%5Cu001f%7F%C3%A9%FF a%5C%22b%5C%5Cc%5Cn%5Cr%5Ct%5Cu0001%5Cu001f%7F%C3%A9%FF a%5C%22b%5C%5Cc%5Cn%5Cr%5Ct%5Cu0001%5Cu001f%7F%C3%A9%FF a%5C%22b%5C%5Cc%5Cn%5Cr%5Ct%5Cu0001%5Cu001f%7F%C3%A9%FF a%5C%22b%5C%5Cc%5Cn%5Cr%5Ct%5Cu0001%5Cu001f%7F%C3%A9%FF a%5C%22b%5C%5Cc%5Cn%5Cr%5Ct%5Cu0001%5Cu001f%7F%C3%A9%FF a%5C%22b%5C%5Cc%5Cn%5Cr%5Ct%5Cu0001%5Cu001f%7F%C3%A9%FF a%5C%22b%5C%5Cc%5Cn%5Cr%5Ct%5Cu0001%5Cu001f%7F%C3%A9%FF a%5C%22b%5C%5Cc%5Cn%5Cr%5Ct%5Cu0001%5Cu001f%7F%C3%A9%FF a%5C%22b%5C%5Cc%5Cn%5Cr%5Ct%5Cu0001%5Cu001f%7F%C3%A9%FF %22" as w
+  do "reply.json" with the i as g
+  do "same" with "json 76", the g and the w as r
+  do "txt" with "" as i
+  do "txt" with "{%22k%22:null}" as w
+  remember the unset as i
+  do "reply.member" with "", "k" and the i as g
+  do "reply.object" with the g as g
+  do "same" with "json in 0", the g and the w as r
+  do "txt" with "hello" as i
+  do "txt" with "{%22k%22:%22hello%22}" as w
+  do "reply.member" with "", "k" and the i as g
+  do "reply.object" with the g as g
+  do "same" with "json in 1", the g and the w as r
+  do "txt" with "18" as i
+  do "txt" with "{%22k%22:18}" as w
+  do "reply.member" with "", "k" and the i as g
+  do "reply.object" with the g as g
+  do "same" with "json in 2", the g and the w as r
+  do "txt" with "-3" as i
+  do "txt" with "{%22k%22:-3}" as w
+  do "reply.member" with "", "k" and the i as g
+  do "reply.object" with the g as g
+  do "same" with "json in 3", the g and the w as r
+  do "txt" with "2.5" as i
+  do "txt" with "{%22k%22:2.5}" as w
+  do "reply.member" with "", "k" and the i as g
+  do "reply.object" with the g as g
+  do "same" with "json in 4", the g and the w as r
+  do "txt" with "007" as i
+  do "txt" with "{%22k%22:007}" as w
+  do "reply.member" with "", "k" and the i as g
+  do "reply.object" with the g as g
+  do "same" with "json in 5", the g and the w as r
+  do "txt" with "1e5" as i
+  do "txt" with "{%22k%22:%221e5%22}" as w
+  do "reply.member" with "", "k" and the i as g
+  do "reply.object" with the g as g
+  do "same" with "json in 6", the g and the w as r
+  do "txt" with "+5" as i
+  do "txt" with "{%22k%22:%22+5%22}" as w
+  do "reply.member" with "", "k" and the i as g
+  do "reply.object" with the g as g
+  do "same" with "json in 7", the g and the w as r
+  do "txt" with ".5" as i
+  do "txt" with "{%22k%22:%22.5%22}" as w
+  do "reply.member" with "", "k" and the i as g
+  do "reply.object" with the g as g
+  do "same" with "json in 8", the g and the w as r
+  do "txt" with "5." as i
+  do "txt" with "{%22k%22:%225.%22}" as w
+  do "reply.member" with "", "k" and the i as g
+  do "reply.object" with the g as g
+  do "same" with "json in 9", the g and the w as r
+  do "txt" with "-.5" as i
+  do "txt" with "{%22k%22:%22-.5%22}" as w
+  do "reply.member" with "", "k" and the i as g
+  do "reply.object" with the g as g
+  do "same" with "json in 10", the g and the w as r
+  do "txt" with "true" as i
+  do "txt" with "{%22k%22:true}" as w
+  do "reply.member" with "", "k" and the i as g
+  do "reply.object" with the g as g
+  do "same" with "json in 11", the g and the w as r
+  do "txt" with "false" as i
+  do "txt" with "{%22k%22:false}" as w
+  do "reply.member" with "", "k" and the i as g
+  do "reply.object" with the g as g
+  do "same" with "json in 12", the g and the w as r
+  do "txt" with "null" as i
+  do "txt" with "{%22k%22:%22null%22}" as w
+  do "reply.member" with "", "k" and the i as g
+  do "reply.object" with the g as g
+  do "same" with "json in 13", the g and the w as r
+  do "txt" with "True" as i
+  do "txt" with "{%22k%22:%22True%22}" as w
+  do "reply.member" with "", "k" and the i as g
+  do "reply.object" with the g as g
+  do "same" with "json in 14", the g and the w as r
+  do "txt" with "0x1F" as i
+  do "txt" with "{%22k%22:%220x1F%22}" as w
+  do "reply.member" with "", "k" and the i as g
+  do "reply.object" with the g as g
+  do "same" with "json in 15", the g and the w as r
+  do "txt" with "inf" as i
+  do "txt" with "{%22k%22:%22inf%22}" as w
+  do "reply.member" with "", "k" and the i as g
+  do "reply.object" with the g as g
+  do "same" with "json in 16", the g and the w as r
+  do "txt" with "nan" as i
+  do "txt" with "{%22k%22:%22nan%22}" as w
+  do "reply.member" with "", "k" and the i as g
+  do "reply.object" with the g as g
+  do "same" with "json in 17", the g and the w as r
+  do "txt" with "-0" as i
+  do "txt" with "{%22k%22:-0}" as w
+  do "reply.member" with "", "k" and the i as g
+  do "reply.object" with the g as g
+  do "same" with "json in 18", the g and the w as r
+  do "txt" with "1.2.3" as i
+  do "txt" with "{%22k%22:%221.2.3%22}" as w
+  do "reply.member" with "", "k" and the i as g
+  do "reply.object" with the g as g
+  do "same" with "json in 19", the g and the w as r
+  do "txt" with "  4" as i
+  do "txt" with "{%22k%22:%22  4%22}" as w
+  do "reply.member" with "", "k" and the i as g
+  do "reply.object" with the g as g
+  do "same" with "json in 20", the g and the w as r
+  do "txt" with "q%22q" as i
+  do "txt" with "{%22k%22:%22q%5C%22q%22}" as w
+  do "reply.member" with "", "k" and the i as g
+  do "reply.object" with the g as g
+  do "same" with "json in 21", the g and the w as r
+  do "txt" with "a%0Ab" as i
+  do "txt" with "{%22k%22:%22a%5Cnb%22}" as w
+  do "reply.member" with "", "k" and the i as g
+  do "reply.object" with the g as g
+  do "same" with "json in 22", the g and the w as r
+  do "txt" with "a%22b%5Cc%0A%0D%09%01%1F%7F%C3%A9%FF a%22b%5Cc%0A%0D%09%01%1F%7F%C3%A9%FF a%22b%5Cc%0A%0D%09%01%1F%7F%C3%A9%FF a%22b%5Cc%0A%0D%09%01%1F%7F%C3%A9%FF a%22b%5Cc%0A%0D%09%01%1F%7F%C3%A9%FF a%22b%5Cc%0A%0D%09%01%1F%7F%C3%A9%FF a%22b%5Cc%0A%0D%09%01%1F%7F%C3%A9%FF a%22b%5Cc%0A%0D%09%01%1F%7F%C3%A9%FF a%22b%5Cc%0A%0D%09%01%1F%7F%C3%A9%FF a%22b%5Cc%0A%0D%09%01%1F%7F%C3%A9%FF a%22b%5Cc%0A%0D%09%01%1F%7F%C3%A9%FF a%22b%5Cc%0A%0D%09%01%1F%7F%C3%A9%FF " as i
+  do "txt" with "{%22k%22:%22a%5C%22b%5C%5Cc%5Cn%5Cr%5Ct%5Cu0001%5Cu001f%7F%C3%A9%FF a%5C%22b%5C%5Cc%5Cn%5Cr%5Ct%5Cu0001%5Cu001f%7F%C3%A9%FF a%5C%22b%5C%5Cc%5Cn%5Cr%5Ct%5Cu0001%5Cu001f%7F%C3%A9%FF a%5C%22b%5C%5Cc%5Cn%5Cr%5Ct%5Cu0001%5Cu001f%7F%C3%A9%FF a%5C%22b%5C%5Cc%5Cn%5Cr%5Ct%5Cu0001%5Cu001f%7F%C3%A9%FF a%5C%22b%5C%5Cc%5Cn%5Cr%5Ct%5Cu0001%5Cu001f%7F%C3%A9%FF a%5C%22b%5C%5Cc%5Cn%5Cr%5Ct%5Cu0001%5Cu001f%7F%C3%A9%FF a%5C%22b%5C%5Cc%5Cn%5Cr%5Ct%5Cu0001%5Cu001f%7F%C3%A9%FF a%5C%22b%5C%5Cc%5Cn%5Cr%5Ct%5Cu0001%5Cu001f%7F%C3%A9%FF a%5C%22b%5C%5Cc%5Cn%5Cr%5Ct%5Cu0001%5Cu001f%7F%C3%A9%FF a%5C%22b%5C%5Cc%5Cn%5Cr%5Ct%5Cu0001%5Cu001f%7F%C3%A9%FF a%5C%22b%5C%5Cc%5Cn%5Cr%5Ct%5Cu0001%5Cu001f%7F%C3%A9%FF %22}" as w
+  do "reply.member" with "", "k" and the i as g
+  do "reply.object" with the g as g
+  do "same" with "json in 23", the g and the w as r
+  do "txt" with "HTTP/1.1 100 Status%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 2%0D%0AConnection: close%0D%0A%0D%0Ahi" as w
+  do "txt" with "" as x
+  do "txt" with "hi" as i
+  do "reply.bytes" with 100, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 100 0", the g and the w as r
+  do "txt" with "HTTP/1.1 100 Status%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 0%0D%0AConnection: close%0D%0A%0D%0A" as w
+  do "txt" with "" as x
+  do "txt" with "" as i
+  do "reply.bytes" with 100, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 100 1", the g and the w as r
+  do "txt" with "HTTP/1.1 100 Status%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 4%0D%0AConnection: close%0D%0A%0D%0Aa%0D%0Ab" as w
+  do "txt" with "" as x
+  do "txt" with "a%0D%0Ab" as i
+  do "reply.bytes" with 100, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 100 2", the g and the w as r
+  do "txt" with "HTTP/1.1 200 OK%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 2%0D%0AConnection: close%0D%0A%0D%0Ahi" as w
+  do "txt" with "" as x
+  do "txt" with "hi" as i
+  do "reply.bytes" with 200, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 200 0", the g and the w as r
+  do "txt" with "HTTP/1.1 200 OK%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 0%0D%0AConnection: close%0D%0A%0D%0A" as w
+  do "txt" with "" as x
+  do "txt" with "" as i
+  do "reply.bytes" with 200, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 200 1", the g and the w as r
+  do "txt" with "HTTP/1.1 200 OK%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 4%0D%0AConnection: close%0D%0A%0D%0Aa%0D%0Ab" as w
+  do "txt" with "" as x
+  do "txt" with "a%0D%0Ab" as i
+  do "reply.bytes" with 200, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 200 2", the g and the w as r
+  do "txt" with "HTTP/1.1 201 Created%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 2%0D%0AConnection: close%0D%0A%0D%0Ahi" as w
+  do "txt" with "" as x
+  do "txt" with "hi" as i
+  do "reply.bytes" with 201, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 201 0", the g and the w as r
+  do "txt" with "HTTP/1.1 201 Created%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 0%0D%0AConnection: close%0D%0A%0D%0A" as w
+  do "txt" with "" as x
+  do "txt" with "" as i
+  do "reply.bytes" with 201, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 201 1", the g and the w as r
+  do "txt" with "HTTP/1.1 201 Created%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 4%0D%0AConnection: close%0D%0A%0D%0Aa%0D%0Ab" as w
+  do "txt" with "" as x
+  do "txt" with "a%0D%0Ab" as i
+  do "reply.bytes" with 201, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 201 2", the g and the w as r
+  do "txt" with "HTTP/1.1 202 Accepted%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 2%0D%0AConnection: close%0D%0A%0D%0Ahi" as w
+  do "txt" with "" as x
+  do "txt" with "hi" as i
+  do "reply.bytes" with 202, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 202 0", the g and the w as r
+  do "txt" with "HTTP/1.1 202 Accepted%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 0%0D%0AConnection: close%0D%0A%0D%0A" as w
+  do "txt" with "" as x
+  do "txt" with "" as i
+  do "reply.bytes" with 202, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 202 1", the g and the w as r
+  do "txt" with "HTTP/1.1 202 Accepted%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 4%0D%0AConnection: close%0D%0A%0D%0Aa%0D%0Ab" as w
+  do "txt" with "" as x
+  do "txt" with "a%0D%0Ab" as i
+  do "reply.bytes" with 202, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 202 2", the g and the w as r
+  do "txt" with "HTTP/1.1 204 No Content%0D%0AContent-Length: 0%0D%0AConnection: close%0D%0A%0D%0A" as w
+  do "txt" with "" as x
+  do "txt" with "hi" as i
+  do "reply.bytes" with 204, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 204 0", the g and the w as r
+  do "txt" with "HTTP/1.1 204 No Content%0D%0AContent-Length: 0%0D%0AConnection: close%0D%0A%0D%0A" as w
+  do "txt" with "" as x
+  do "txt" with "" as i
+  do "reply.bytes" with 204, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 204 1", the g and the w as r
+  do "txt" with "HTTP/1.1 204 No Content%0D%0AContent-Length: 0%0D%0AConnection: close%0D%0A%0D%0A" as w
+  do "txt" with "" as x
+  do "txt" with "a%0D%0Ab" as i
+  do "reply.bytes" with 204, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 204 2", the g and the w as r
+  do "txt" with "HTTP/1.1 301 Moved Permanently%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 2%0D%0AConnection: close%0D%0A%0D%0Ahi" as w
+  do "txt" with "" as x
+  do "txt" with "hi" as i
+  do "reply.bytes" with 301, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 301 0", the g and the w as r
+  do "txt" with "HTTP/1.1 301 Moved Permanently%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 0%0D%0AConnection: close%0D%0A%0D%0A" as w
+  do "txt" with "" as x
+  do "txt" with "" as i
+  do "reply.bytes" with 301, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 301 1", the g and the w as r
+  do "txt" with "HTTP/1.1 301 Moved Permanently%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 4%0D%0AConnection: close%0D%0A%0D%0Aa%0D%0Ab" as w
+  do "txt" with "" as x
+  do "txt" with "a%0D%0Ab" as i
+  do "reply.bytes" with 301, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 301 2", the g and the w as r
+  do "txt" with "HTTP/1.1 302 Found%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 2%0D%0AConnection: close%0D%0A%0D%0Ahi" as w
+  do "txt" with "" as x
+  do "txt" with "hi" as i
+  do "reply.bytes" with 302, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 302 0", the g and the w as r
+  do "txt" with "HTTP/1.1 302 Found%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 0%0D%0AConnection: close%0D%0A%0D%0A" as w
+  do "txt" with "" as x
+  do "txt" with "" as i
+  do "reply.bytes" with 302, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 302 1", the g and the w as r
+  do "txt" with "HTTP/1.1 302 Found%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 4%0D%0AConnection: close%0D%0A%0D%0Aa%0D%0Ab" as w
+  do "txt" with "" as x
+  do "txt" with "a%0D%0Ab" as i
+  do "reply.bytes" with 302, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 302 2", the g and the w as r
+  do "txt" with "HTTP/1.1 304 Not Modified%0D%0AContent-Length: 0%0D%0AConnection: close%0D%0A%0D%0A" as w
+  do "txt" with "" as x
+  do "txt" with "hi" as i
+  do "reply.bytes" with 304, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 304 0", the g and the w as r
+  do "txt" with "HTTP/1.1 304 Not Modified%0D%0AContent-Length: 0%0D%0AConnection: close%0D%0A%0D%0A" as w
+  do "txt" with "" as x
+  do "txt" with "" as i
+  do "reply.bytes" with 304, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 304 1", the g and the w as r
+  do "txt" with "HTTP/1.1 304 Not Modified%0D%0AContent-Length: 0%0D%0AConnection: close%0D%0A%0D%0A" as w
+  do "txt" with "" as x
+  do "txt" with "a%0D%0Ab" as i
+  do "reply.bytes" with 304, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 304 2", the g and the w as r
+  do "txt" with "HTTP/1.1 400 Bad Request%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 2%0D%0AConnection: close%0D%0A%0D%0Ahi" as w
+  do "txt" with "" as x
+  do "txt" with "hi" as i
+  do "reply.bytes" with 400, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 400 0", the g and the w as r
+  do "txt" with "HTTP/1.1 400 Bad Request%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 0%0D%0AConnection: close%0D%0A%0D%0A" as w
+  do "txt" with "" as x
+  do "txt" with "" as i
+  do "reply.bytes" with 400, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 400 1", the g and the w as r
+  do "txt" with "HTTP/1.1 400 Bad Request%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 4%0D%0AConnection: close%0D%0A%0D%0Aa%0D%0Ab" as w
+  do "txt" with "" as x
+  do "txt" with "a%0D%0Ab" as i
+  do "reply.bytes" with 400, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 400 2", the g and the w as r
+  do "txt" with "HTTP/1.1 401 Unauthorized%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 2%0D%0AConnection: close%0D%0A%0D%0Ahi" as w
+  do "txt" with "" as x
+  do "txt" with "hi" as i
+  do "reply.bytes" with 401, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 401 0", the g and the w as r
+  do "txt" with "HTTP/1.1 401 Unauthorized%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 0%0D%0AConnection: close%0D%0A%0D%0A" as w
+  do "txt" with "" as x
+  do "txt" with "" as i
+  do "reply.bytes" with 401, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 401 1", the g and the w as r
+  do "txt" with "HTTP/1.1 401 Unauthorized%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 4%0D%0AConnection: close%0D%0A%0D%0Aa%0D%0Ab" as w
+  do "txt" with "" as x
+  do "txt" with "a%0D%0Ab" as i
+  do "reply.bytes" with 401, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 401 2", the g and the w as r
+  do "txt" with "HTTP/1.1 403 Forbidden%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 2%0D%0AConnection: close%0D%0A%0D%0Ahi" as w
+  do "txt" with "" as x
+  do "txt" with "hi" as i
+  do "reply.bytes" with 403, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 403 0", the g and the w as r
+  do "txt" with "HTTP/1.1 403 Forbidden%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 0%0D%0AConnection: close%0D%0A%0D%0A" as w
+  do "txt" with "" as x
+  do "txt" with "" as i
+  do "reply.bytes" with 403, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 403 1", the g and the w as r
+  do "txt" with "HTTP/1.1 403 Forbidden%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 4%0D%0AConnection: close%0D%0A%0D%0Aa%0D%0Ab" as w
+  do "txt" with "" as x
+  do "txt" with "a%0D%0Ab" as i
+  do "reply.bytes" with 403, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 403 2", the g and the w as r
+  do "txt" with "HTTP/1.1 404 Not Found%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 2%0D%0AConnection: close%0D%0A%0D%0Ahi" as w
+  do "txt" with "" as x
+  do "txt" with "hi" as i
+  do "reply.bytes" with 404, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 404 0", the g and the w as r
+  do "txt" with "HTTP/1.1 404 Not Found%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 0%0D%0AConnection: close%0D%0A%0D%0A" as w
+  do "txt" with "" as x
+  do "txt" with "" as i
+  do "reply.bytes" with 404, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 404 1", the g and the w as r
+  do "txt" with "HTTP/1.1 404 Not Found%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 4%0D%0AConnection: close%0D%0A%0D%0Aa%0D%0Ab" as w
+  do "txt" with "" as x
+  do "txt" with "a%0D%0Ab" as i
+  do "reply.bytes" with 404, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 404 2", the g and the w as r
+  do "txt" with "HTTP/1.1 405 Method Not Allowed%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 2%0D%0AConnection: close%0D%0A%0D%0Ahi" as w
+  do "txt" with "" as x
+  do "txt" with "hi" as i
+  do "reply.bytes" with 405, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 405 0", the g and the w as r
+  do "txt" with "HTTP/1.1 405 Method Not Allowed%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 0%0D%0AConnection: close%0D%0A%0D%0A" as w
+  do "txt" with "" as x
+  do "txt" with "" as i
+  do "reply.bytes" with 405, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 405 1", the g and the w as r
+  do "txt" with "HTTP/1.1 405 Method Not Allowed%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 4%0D%0AConnection: close%0D%0A%0D%0Aa%0D%0Ab" as w
+  do "txt" with "" as x
+  do "txt" with "a%0D%0Ab" as i
+  do "reply.bytes" with 405, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 405 2", the g and the w as r
+  do "txt" with "HTTP/1.1 408 Request Timeout%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 2%0D%0AConnection: close%0D%0A%0D%0Ahi" as w
+  do "txt" with "" as x
+  do "txt" with "hi" as i
+  do "reply.bytes" with 408, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 408 0", the g and the w as r
+  do "txt" with "HTTP/1.1 408 Request Timeout%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 0%0D%0AConnection: close%0D%0A%0D%0A" as w
+  do "txt" with "" as x
+  do "txt" with "" as i
+  do "reply.bytes" with 408, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 408 1", the g and the w as r
+  do "txt" with "HTTP/1.1 408 Request Timeout%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 4%0D%0AConnection: close%0D%0A%0D%0Aa%0D%0Ab" as w
+  do "txt" with "" as x
+  do "txt" with "a%0D%0Ab" as i
+  do "reply.bytes" with 408, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 408 2", the g and the w as r
+  do "txt" with "HTTP/1.1 409 Conflict%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 2%0D%0AConnection: close%0D%0A%0D%0Ahi" as w
+  do "txt" with "" as x
+  do "txt" with "hi" as i
+  do "reply.bytes" with 409, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 409 0", the g and the w as r
+  do "txt" with "HTTP/1.1 409 Conflict%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 0%0D%0AConnection: close%0D%0A%0D%0A" as w
+  do "txt" with "" as x
+  do "txt" with "" as i
+  do "reply.bytes" with 409, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 409 1", the g and the w as r
+  do "txt" with "HTTP/1.1 409 Conflict%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 4%0D%0AConnection: close%0D%0A%0D%0Aa%0D%0Ab" as w
+  do "txt" with "" as x
+  do "txt" with "a%0D%0Ab" as i
+  do "reply.bytes" with 409, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 409 2", the g and the w as r
+  do "txt" with "HTTP/1.1 410 Gone%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 2%0D%0AConnection: close%0D%0A%0D%0Ahi" as w
+  do "txt" with "" as x
+  do "txt" with "hi" as i
+  do "reply.bytes" with 410, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 410 0", the g and the w as r
+  do "txt" with "HTTP/1.1 410 Gone%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 0%0D%0AConnection: close%0D%0A%0D%0A" as w
+  do "txt" with "" as x
+  do "txt" with "" as i
+  do "reply.bytes" with 410, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 410 1", the g and the w as r
+  do "txt" with "HTTP/1.1 410 Gone%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 4%0D%0AConnection: close%0D%0A%0D%0Aa%0D%0Ab" as w
+  do "txt" with "" as x
+  do "txt" with "a%0D%0Ab" as i
+  do "reply.bytes" with 410, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 410 2", the g and the w as r
+  do "txt" with "HTTP/1.1 413 Payload Too Large%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 2%0D%0AConnection: close%0D%0A%0D%0Ahi" as w
+  do "txt" with "" as x
+  do "txt" with "hi" as i
+  do "reply.bytes" with 413, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 413 0", the g and the w as r
+  do "txt" with "HTTP/1.1 413 Payload Too Large%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 0%0D%0AConnection: close%0D%0A%0D%0A" as w
+  do "txt" with "" as x
+  do "txt" with "" as i
+  do "reply.bytes" with 413, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 413 1", the g and the w as r
+  do "txt" with "HTTP/1.1 413 Payload Too Large%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 4%0D%0AConnection: close%0D%0A%0D%0Aa%0D%0Ab" as w
+  do "txt" with "" as x
+  do "txt" with "a%0D%0Ab" as i
+  do "reply.bytes" with 413, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 413 2", the g and the w as r
+  do "txt" with "HTTP/1.1 414 URI Too Long%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 2%0D%0AConnection: close%0D%0A%0D%0Ahi" as w
+  do "txt" with "" as x
+  do "txt" with "hi" as i
+  do "reply.bytes" with 414, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 414 0", the g and the w as r
+  do "txt" with "HTTP/1.1 414 URI Too Long%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 0%0D%0AConnection: close%0D%0A%0D%0A" as w
+  do "txt" with "" as x
+  do "txt" with "" as i
+  do "reply.bytes" with 414, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 414 1", the g and the w as r
+  do "txt" with "HTTP/1.1 414 URI Too Long%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 4%0D%0AConnection: close%0D%0A%0D%0Aa%0D%0Ab" as w
+  do "txt" with "" as x
+  do "txt" with "a%0D%0Ab" as i
+  do "reply.bytes" with 414, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 414 2", the g and the w as r
+  do "txt" with "HTTP/1.1 418 Status%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 2%0D%0AConnection: close%0D%0A%0D%0Ahi" as w
+  do "txt" with "" as x
+  do "txt" with "hi" as i
+  do "reply.bytes" with 418, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 418 0", the g and the w as r
+  do "txt" with "HTTP/1.1 418 Status%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 0%0D%0AConnection: close%0D%0A%0D%0A" as w
+  do "txt" with "" as x
+  do "txt" with "" as i
+  do "reply.bytes" with 418, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 418 1", the g and the w as r
+  do "txt" with "HTTP/1.1 418 Status%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 4%0D%0AConnection: close%0D%0A%0D%0Aa%0D%0Ab" as w
+  do "txt" with "" as x
+  do "txt" with "a%0D%0Ab" as i
+  do "reply.bytes" with 418, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 418 2", the g and the w as r
+  do "txt" with "HTTP/1.1 422 Unprocessable Entity%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 2%0D%0AConnection: close%0D%0A%0D%0Ahi" as w
+  do "txt" with "" as x
+  do "txt" with "hi" as i
+  do "reply.bytes" with 422, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 422 0", the g and the w as r
+  do "txt" with "HTTP/1.1 422 Unprocessable Entity%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 0%0D%0AConnection: close%0D%0A%0D%0A" as w
+  do "txt" with "" as x
+  do "txt" with "" as i
+  do "reply.bytes" with 422, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 422 1", the g and the w as r
+  do "txt" with "HTTP/1.1 422 Unprocessable Entity%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 4%0D%0AConnection: close%0D%0A%0D%0Aa%0D%0Ab" as w
+  do "txt" with "" as x
+  do "txt" with "a%0D%0Ab" as i
+  do "reply.bytes" with 422, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 422 2", the g and the w as r
+  do "txt" with "HTTP/1.1 431 Request Header Fields Too Large%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 2%0D%0AConnection: close%0D%0A%0D%0Ahi" as w
+  do "txt" with "" as x
+  do "txt" with "hi" as i
+  do "reply.bytes" with 431, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 431 0", the g and the w as r
+  do "txt" with "HTTP/1.1 431 Request Header Fields Too Large%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 0%0D%0AConnection: close%0D%0A%0D%0A" as w
+  do "txt" with "" as x
+  do "txt" with "" as i
+  do "reply.bytes" with 431, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 431 1", the g and the w as r
+  do "txt" with "HTTP/1.1 431 Request Header Fields Too Large%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 4%0D%0AConnection: close%0D%0A%0D%0Aa%0D%0Ab" as w
+  do "txt" with "" as x
+  do "txt" with "a%0D%0Ab" as i
+  do "reply.bytes" with 431, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 431 2", the g and the w as r
+  do "txt" with "HTTP/1.1 500 Internal Server Error%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 2%0D%0AConnection: close%0D%0A%0D%0Ahi" as w
+  do "txt" with "" as x
+  do "txt" with "hi" as i
+  do "reply.bytes" with 500, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 500 0", the g and the w as r
+  do "txt" with "HTTP/1.1 500 Internal Server Error%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 0%0D%0AConnection: close%0D%0A%0D%0A" as w
+  do "txt" with "" as x
+  do "txt" with "" as i
+  do "reply.bytes" with 500, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 500 1", the g and the w as r
+  do "txt" with "HTTP/1.1 500 Internal Server Error%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 4%0D%0AConnection: close%0D%0A%0D%0Aa%0D%0Ab" as w
+  do "txt" with "" as x
+  do "txt" with "a%0D%0Ab" as i
+  do "reply.bytes" with 500, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 500 2", the g and the w as r
+  do "txt" with "HTTP/1.1 501 Not Implemented%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 2%0D%0AConnection: close%0D%0A%0D%0Ahi" as w
+  do "txt" with "" as x
+  do "txt" with "hi" as i
+  do "reply.bytes" with 501, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 501 0", the g and the w as r
+  do "txt" with "HTTP/1.1 501 Not Implemented%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 0%0D%0AConnection: close%0D%0A%0D%0A" as w
+  do "txt" with "" as x
+  do "txt" with "" as i
+  do "reply.bytes" with 501, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 501 1", the g and the w as r
+  do "txt" with "HTTP/1.1 501 Not Implemented%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 4%0D%0AConnection: close%0D%0A%0D%0Aa%0D%0Ab" as w
+  do "txt" with "" as x
+  do "txt" with "a%0D%0Ab" as i
+  do "reply.bytes" with 501, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 501 2", the g and the w as r
+  do "txt" with "HTTP/1.1 599 Status%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 2%0D%0AConnection: close%0D%0A%0D%0Ahi" as w
+  do "txt" with "" as x
+  do "txt" with "hi" as i
+  do "reply.bytes" with 599, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 599 0", the g and the w as r
+  do "txt" with "HTTP/1.1 599 Status%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 0%0D%0AConnection: close%0D%0A%0D%0A" as w
+  do "txt" with "" as x
+  do "txt" with "" as i
+  do "reply.bytes" with 599, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 599 1", the g and the w as r
+  do "txt" with "HTTP/1.1 599 Status%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 4%0D%0AConnection: close%0D%0A%0D%0Aa%0D%0Ab" as w
+  do "txt" with "" as x
+  do "txt" with "a%0D%0Ab" as i
+  do "reply.bytes" with 599, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "text 599 2", the g and the w as r
+  do "txt" with "HTTP/1.1 204 No Content%0D%0AContent-Length: 0%0D%0AConnection: close%0D%0A%0D%0A" as w
+  do "txt" with "" as x
+  remember the unset as i
+  do "reply.bytes" with 204, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "nobody 204 bare", the g and the w as r
+  do "txt" with "HTTP/1.1 304 Not Modified%0D%0AContent-Length: 0%0D%0AConnection: close%0D%0A%0D%0A" as w
+  do "txt" with "" as x
+  do "txt" with "data" as i
+  do "reply.bytes" with 304, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "nobody 304 body", the g and the w as r
+  do "txt" with "HTTP/1.1 201 Created%0D%0AContent-Type: application/json%0D%0AContent-Length: 3%0D%0AConnection: close%0D%0A%0D%0A%22x%22" as w
+  do "txt" with "" as x
+  do "txt" with "%22x%22" as i
+  do "reply.bytes" with 201, "application/json", the i and the x as g
+  do "same" with "json 201", the g and the w as r
+  do "txt" with "HTTP/1.1 201 Created%0D%0AContent-Type: application/json%0D%0AContent-Length: 2%0D%0AConnection: close%0D%0A%0D%0A12" as w
+  do "txt" with "" as x
+  do "txt" with "12" as i
+  do "reply.bytes" with 201, "application/json", the i and the x as g
+  do "same" with "json 201 number", the g and the w as r
+  do "txt" with "HTTP/1.1 201 Created%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AX-A: b c%0D%0AX-B: d%0D%0AContent-Length: 4%0D%0AConnection: close%0D%0A%0D%0Abody" as w
+  do "txt" with "X-A: b c%0D%0AX-B: d%0D%0A" as x
+  do "txt" with "body" as i
+  do "reply.bytes" with 201, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "headers", the g and the w as r
+  do "txt" with "HTTP/1.1 200 OK%0D%0Acontent-type: text/html%0D%0AContent-Length: 3%0D%0AConnection: close%0D%0A%0D%0A%3Cp%3E" as w
+  do "txt" with "content-type: text/html%0D%0A" as x
+  do "txt" with "%3Cp%3E" as i
+  do "reply.bytes" with 200, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "own type", the g and the w as r
+  do "txt" with "HTTP/1.1 404 Not Found%0D%0AX-A: 1%0D%0ACONTENT-TYPE: a/b%0D%0AX-B: 2%0D%0AContent-Length: 2%0D%0AConnection: close%0D%0A%0D%0Anf" as w
+  do "txt" with "X-A: 1%0D%0ACONTENT-TYPE: a/b%0D%0AX-B: 2%0D%0A" as x
+  do "txt" with "nf" as i
+  do "reply.bytes" with 404, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "own type middle", the g and the w as r
+  do "txt" with "HTTP/1.1 200 OK%0D%0AContent-Type: text/plain; charset=utf-8%0D%0AContent-Length: 1%0D%0AConnection: close%0D%0A%0D%0Az" as w
+  do "txt" with "" as x
+  do "txt" with "z" as i
+  do "reply.bytes" with 0, "text/plain; charset=utf-8", the i and the x as g
+  do "same" with "status zero", the g and the w as r
+  do "txt" with "{%22errors%22:{%22age%22:[%22must be a number%22]}}" as w
+  do "reply.error" with "must be a number" and "age" as g
+  do "same" with "error 1", the g and the w as r
+  do "txt" with "[{%22id%22:1,%22label%22:%22say %5C%22hi%5C%22%5Cn%22,%22size%22:%225%22},{%22id%22:2,%22label%22:%22b%22,%22size%22:%227%22}]" as w
+  do "txt" with "{%22list%22:[{%22id%22:1,%22label%22:%22say %5C%22hi%5C%22%5Cn%22,%22size%22:%225%22},{%22id%22:2,%22label%22:%22b%22,%22size%22:%227%22}]}" as w2
+  do "txt" with "say %22hi%22%0A" as l1
+  do "txt" with "5" as s1
+  do "txt" with "b" as l2
+  do "txt" with "7" as s2
+  do "reply.string" with the s1 as q1
+  join "" and the q1 as qs1
+  do "reply.member" with "", "id" and 1 as m1
+  do "reply.member" with the m1, "label" and the l1 as m1
+  do "reply.raw member" with the m1, "size" and the qs1 as m1
+  do "reply.object" with the m1 as o1
+  do "reply.string" with the s2 as q2
+  join "" and the q2 as qs2
+  do "reply.member" with "", "id" and 2 as m2
+  do "reply.member" with the m2, "label" and the l2 as m2
+  do "reply.raw member" with the m2, "size" and the qs2 as m2
+  do "reply.object" with the m2 as o2
+  do "reply.raw item" with "", the o1 as li
+  do "reply.raw item" with the li, the o2 as li
+  do "reply.list" with the li as g
+  do "same" with "rows list", the g and the w as r
+  do "reply.raw member" with "", "list" and the g as wm
+  do "reply.object" with the wm as g2
+  do "same" with "rows wrapped in a name", the g2 and the w2 as r
+  do "reply.reason" with 100 as g
+  do "same" with "reason 100", the g and "Status" as r
+  do "reply.reason" with 200 as g
+  do "same" with "reason 200", the g and "OK" as r
+  do "reply.reason" with 201 as g
+  do "same" with "reason 201", the g and "Created" as r
+  do "reply.reason" with 202 as g
+  do "same" with "reason 202", the g and "Accepted" as r
+  do "reply.reason" with 204 as g
+  do "same" with "reason 204", the g and "No Content" as r
+  do "reply.reason" with 301 as g
+  do "same" with "reason 301", the g and "Moved Permanently" as r
+  do "reply.reason" with 302 as g
+  do "same" with "reason 302", the g and "Found" as r
+  do "reply.reason" with 304 as g
+  do "same" with "reason 304", the g and "Not Modified" as r
+  do "reply.reason" with 400 as g
+  do "same" with "reason 400", the g and "Bad Request" as r
+  do "reply.reason" with 401 as g
+  do "same" with "reason 401", the g and "Unauthorized" as r
+  do "reply.reason" with 403 as g
+  do "same" with "reason 403", the g and "Forbidden" as r
+  do "reply.reason" with 404 as g
+  do "same" with "reason 404", the g and "Not Found" as r
+  do "reply.reason" with 405 as g
+  do "same" with "reason 405", the g and "Method Not Allowed" as r
+  do "reply.reason" with 408 as g
+  do "same" with "reason 408", the g and "Request Timeout" as r
+  do "reply.reason" with 409 as g
+  do "same" with "reason 409", the g and "Conflict" as r
+  do "reply.reason" with 410 as g
+  do "same" with "reason 410", the g and "Gone" as r
+  do "reply.reason" with 413 as g
+  do "same" with "reason 413", the g and "Payload Too Large" as r
+  do "reply.reason" with 414 as g
+  do "same" with "reason 414", the g and "URI Too Long" as r
+  do "reply.reason" with 418 as g
+  do "same" with "reason 418", the g and "Status" as r
+  do "reply.reason" with 422 as g
+  do "same" with "reason 422", the g and "Unprocessable Entity" as r
+  do "reply.reason" with 431 as g
+  do "same" with "reason 431", the g and "Request Header Fields Too Large" as r
+  do "reply.reason" with 500 as g
+  do "same" with "reason 500", the g and "Internal Server Error" as r
+  do "reply.reason" with 501 as g
+  do "same" with "reason 501", the g and "Not Implemented" as r
+  do "reply.reason" with 599 as g
+  do "same" with "reason 599", the g and "Status" as r

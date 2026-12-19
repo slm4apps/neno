@@ -1,0 +1,5 @@
+# the linker: reads a program (its units and the group table of the target) on its input and writes the linked blob and the phrase offsets on its output; the test is tools/tests/linker02/linker_test.py
+use the linker plugin
+
+when the program starts
+  do "lk.run" with 0 as z

@@ -1,0 +1,106 @@
+# bytes: join, part, position and find-the-first-byte, written in Neno on top of make a buffer, the byte at, put the byte and copy N bytes.
+# They give the same answers as the built in words join, the part of, the position of and the position in ... of the first byte that is one of
+# (runtime/m5.inc op_join_as, m6.inc op_v_part, op_v_position, find_byte), so no C routine is needed for them in 0.2.
+# `give back the unset` gives a missing value (a name that is never held), as the built in words do for a range or a start that does not fit; a phrase that ends
+# without a give back does too.
+
+define "join of" taking left and right
+  remember the length of the left as la
+  remember the length of the right as lb
+  calculate the la plus the lb as total
+  make a buffer of the total bytes as joined
+  copy the la bytes from 0 of left to 0 of joined
+  copy the lb bytes from 0 of right to the la of joined
+  give back the joined
+
+# "whole index" gives a start or stop that the built in words accept as a number: the digits of a whole number from 0 up, with leading zeros and "-0" allowed, as the
+# number it is; a missing value, an empty text, a sign alone, a plus sign, a space, a fraction, other text, a negative number and a number of more than 15 digits give
+# the unset (the built in words give a missing value for all of these: a negative start or stop is past the end as the C reads it, and 15 digits are more than any text is long).
+define "whole index" taking text
+  if the text is missing, give back the unset
+  remember the length of the text as len
+  if the len is 0, give back the unset
+  remember 0 as i
+  remember 0 as neg
+  if the byte at 0 of text is 45
+    remember 1 as neg
+    remember 1 as i
+  if the i is at least the len, give back the unset
+  remember 0 as v
+  remember 0 as digits
+  repeat while the i is less than the len
+    remember the byte at the i of text as c
+    if the c is less than 48, give back the unset
+    if the c is more than 57, give back the unset
+    if the digits is at least 15, give back the unset
+    calculate the c minus 48 as d
+    calculate the v times 10 as shifted
+    calculate the shifted plus the d as v
+    if the v is more than 0
+      calculate the digits plus 1 as digits
+    calculate the i plus 1 as i
+  if the neg is 1
+    if the v is more than 0, give back the unset
+  give back the v
+
+define "part of" taking text, begin and stop
+  if the text is missing, give back the unset
+  do "whole index" with the begin as bi
+  if the bi is missing, give back the unset
+  do "whole index" with the stop as si
+  if the si is missing, give back the unset
+  remember the length of the text as len
+  if the bi is more than the si, give back the unset
+  if the si is more than the len, give back the unset
+  calculate the si minus the bi as n
+  make a buffer of the n bytes as piece
+  copy the n bytes from the bi of text to 0 of piece
+  give back the piece
+
+define "position of" taking needle, text and begin
+  if the needle is missing, give back the unset
+  if the text is missing, give back the unset
+  do "whole index" with the begin as start
+  if the start is missing, give back the unset
+  remember the length of the needle as nl
+  remember the length of the text as tl
+  if the start is more than the tl, give back the unset
+  calculate the tl minus the start as room
+  if the nl is more than the room, give back the unset
+  if the nl is 0, give back the start
+  calculate the tl minus the nl as lastat
+  for each i from the start to the lastat
+    remember 1 as same
+    calculate the nl minus 1 as lastj
+    for each j from 0 to the lastj
+      calculate the i plus the j as spot
+      if the byte at the spot of text is not the byte at the j of needle
+        remember 0 as same
+    if the same is 1, give back the i
+
+define "first of" taking text, begin and chars
+  remember the length of the text as tl
+  remember the length of the chars as sl
+  if the sl is 0, give back the unset
+  if the begin is more than the tl, give back the unset
+  if the begin is the tl, give back the unset
+  calculate the tl minus 1 as lasti
+  calculate the sl minus 1 as lastk
+  for each i from the begin to the lasti
+    for each k from 0 to the lastk
+      if the byte at the i of text is the byte at the k of chars, give back the i
+
+define "first not of" taking text, begin and chars
+  remember the length of the text as tl
+  remember the length of the chars as sl
+  if the begin is more than the tl, give back the unset
+  if the begin is the tl, give back the unset
+  calculate the tl minus 1 as lasti
+  for each i from the begin to the lasti
+    remember 0 as inset
+    if the sl is more than 0
+      calculate the sl minus 1 as lastk
+      for each k from 0 to the lastk
+        if the byte at the i of text is the byte at the k of chars
+          remember 1 as inset
+    if the inset is 0, give back the i

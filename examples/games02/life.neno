@@ -1,0 +1,100 @@
+# Conway's Game of Life in the terminal on a 16 by 12 board that wraps at the edges (Neno 0.2).
+# A glider starts in the top left corner and walks across. Keys: q quits, r starts again. It stops by itself after 300 generations.
+use the terminal plugin
+
+make a buffer of 192 bytes as board
+make a buffer of 192 bytes as next
+# 14 rows of 17 bytes: 12 rows of cells, a row for the generation and a row for the keys
+make a buffer of 238 bytes as screen
+remember 16 as wide
+remember 12 as high
+
+define "cell" taking x and y
+  # the cell at x, y with both wrapped onto the board
+  calculate the x plus the wide as x
+  calculate the x remainder the wide as x
+  calculate the y plus the high as y
+  calculate the y remainder the high as y
+  calculate the y times the wide as spot
+  calculate the spot plus the x as spot
+  give back the byte at the spot of board
+
+define "neighbours" taking x and y
+  remember 0 as n
+  for each dy from 0 to 2
+    for each dx from 0 to 2
+      calculate the x plus the dx as cx
+      calculate the cx minus 1 as cx
+      calculate the y plus the dy as cy
+      calculate the cy minus 1 as cy
+      do "cell" with the cx and the cy as alive
+      calculate the n plus the alive as n
+  do "cell" with the x and the y as self
+  calculate the n minus the self as n
+  give back the n
+
+define "step" taking gen
+  for each y from 0 to 11
+    for each x from 0 to 15
+      do "neighbours" with the x and the y as n
+      do "cell" with the x and the y as alive
+      calculate the y times the wide as spot
+      calculate the spot plus the x as spot
+      put the byte 0 at the spot of next
+      if the n is 3, put the byte 1 at the spot of next
+      if the alive is 1
+        if the n is 2, put the byte 1 at the spot of next
+  for each i from 0 to 191
+    put the byte the byte at the i of next at the i of board
+  give back the gen
+
+define "glider" taking unused
+  for each i from 0 to 191
+    put the byte 0 at the i of board
+  put the byte 1 at 1 of board
+  put the byte 1 at 18 of board
+  put the byte 1 at 32 of board
+  put the byte 1 at 33 of board
+  put the byte 1 at 34 of board
+  give back 1
+
+define "draw" taking gen
+  do "term.fill" with the screen, 238 and 32 as z
+  for each y from 0 to 13
+    calculate the y times 17 as spot
+    calculate the spot plus 16 as spot
+    put the byte 10 at the spot of screen
+  for each y from 0 to 11
+    for each x from 0 to 15
+      do "cell" with the x and the y as alive
+      calculate the y times 17 as spot
+      calculate the spot plus the x as spot
+      if the alive is 1
+        put the byte 35 at the spot of screen
+      otherwise
+        put the byte 46 at the spot of screen
+  do "term.put" with the screen, 204 and "GEN " as z
+  do "term.number" with the screen, 208 and the gen as z
+  do "term.put" with the screen, 221 and "Q quit  R again" as z
+  do "term.show" with the screen and 238 as z
+  give back 1
+
+when the program starts
+  do "term.open" with 0 as z
+  do "glider" with 0 as z
+  remember 0 as gen
+  remember 1 as playing
+  repeat while the playing is 1
+    do "draw" with the gen as z
+    do "term.key" with 0 as k
+    if the k is 113
+      remember 0 as playing
+    if the k is 114
+      do "glider" with 0 as z
+      remember 0 as gen
+    do "step" with the gen as z
+    calculate the gen plus 1 as gen
+    if the gen is at least 300
+      remember 0 as playing
+    do "term.wait" with 120 as z
+  do "term.close" with 0 as z

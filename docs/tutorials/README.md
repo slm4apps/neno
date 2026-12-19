@@ -12,7 +12,7 @@ pause, and the same steps as text you can copy.
 | [A link shortener](#4-a-link-shortener) | a random code, a redirect and a visit counter | [shortener.gif](shortener.gif) | [shortener.mp4](shortener.mp4) |
 | [When a line is not clear](#5-when-a-line-is-not-clear) | what the build says about a loose line, and how to fix it | [unclear.gif](unclear.gif) | [unclear.mp4](unclear.mp4) |
 
-The first two tutorials show Neno 0.1.0, the others Neno 0.1.1, all on macOS (Apple silicon). On Linux the install command is the same.
+The recordings show Neno 0.1.0 (first two) and 0.1.1 (the others) on macOS (Apple silicon). Neno 0.2.0 installs on Linux (arm64 and x86-64) with the same command. The program files in the folders here build with 0.2.0, and the commands and messages are the same, except step 5 of the last tutorial (marked there).
 Neno and its model are also on Hugging Face: [huggingface.co/slm4apps/Neno](https://huggingface.co/slm4apps/Neno).
 More tutorials are on the way.
 
@@ -362,17 +362,10 @@ neno build hello.neno
 
 In a second terminal window, `curl -i http://127.0.0.1:8080/hello` answers `200 OK` and `hi`. Stop the server with Ctrl-C.
 
-**5. Or keep the line as it was read.** If `respond "hi"` is what you meant, add `--yes`. The tool builds, and writes the
-choice into `keep.neno.lock` next to the file, so it does not ask about that line again with the same model.
-
-```
-cat > keep.neno <<'EOF'
-serve on port 8080
-
-when someone GETs /hello
-  respond "hi"
-EOF
-neno build keep.neno --yes
-```
+**5. Or keep the line as it was read.** If a line is what you meant, add `--yes`. The tool builds, and writes the
+choice into a `.neno.lock` file next to the source, so it does not ask about that line again with the same model.
+In 0.2.0 this works only when the model wrote known code for the line. For `respond "hi"` it did not, so 0.2.0 says
+`I could not understand this line` and builds nothing: say it clearly instead, as in step 4. (The recording shows 0.1.1,
+which kept it.)
 
 The same messages, and what to do about each, are in [docs/errors.md](../errors.md).

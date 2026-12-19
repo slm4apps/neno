@@ -1,0 +1,67 @@
+# Tests for the terminal plugin phrases that need no tty: term.fill, term.put,
+# term.number and term.random on a plain buffer of 20 bytes. No term.open,
+# term.show, term.key, term.wait or term.close is called, so no real terminal
+# is needed. term.put writes "[o]" starting at spot 3 and the byte before it
+# stays 32. term.number writes 42 as five digits 00042 at spot 10. term.random
+# with 10 gives a number below 10 each time over 100 draws, and the draws are
+# not all the same.
+use the test plugin
+use the terminal plugin
+
+when the program starts
+  make a buffer of 20 bytes as b
+
+  do "term.fill" with the b, 20 and 32 as x
+  remember the byte at 0 of b as c0
+  do "test.same" with "fill puts 32 at 0", the c0 and 32 as x
+  remember the byte at 19 of b as c19
+  do "test.same" with "fill puts 32 at 19", the c19 and 32 as x
+
+  do "term.put" with the b, 3 and "[o]" as p
+  remember the byte at 3 of b as c3
+  do "test.same" with "put writes 91 at 3", the c3 and 91 as x
+  remember the byte at 4 of b as c4
+  do "test.same" with "put writes 111 at 4", the c4 and 111 as x
+  remember the byte at 5 of b as c5
+  do "test.same" with "put writes 93 at 5", the c5 and 93 as x
+  remember the byte at 2 of b as c2
+  do "test.same" with "byte before put stays 32", the c2 and 32 as x
+  remember the byte at 6 of b as c6
+  do "test.same" with "byte after put stays 32", the c6 and 32 as x
+
+  do "term.number" with the b, 10 and 42 as n
+  remember the byte at 10 of b as d0
+  do "test.same" with "number writes 48 at 10", the d0 and 48 as x
+  remember the byte at 11 of b as d1
+  do "test.same" with "number writes 48 at 11", the d1 and 48 as x
+  remember the byte at 12 of b as d2
+  do "test.same" with "number writes 48 at 12", the d2 and 48 as x
+  remember the byte at 13 of b as d3
+  do "test.same" with "number writes 52 at 13", the d3 and 52 as x
+  remember the byte at 14 of b as d4
+  do "test.same" with "number writes 50 at 14", the d4 and 50 as x
+
+  remember 0 as below
+  remember 1 as going
+  remember the unset as seen
+  remember 0 as same
+  remember 0 as diff
+  remember 1 as i
+  repeat while the i is at most 100
+    do "term.random" with 10 as r
+    if the r is less than 10
+      calculate the below plus 1 as below
+    if the seen is missing
+      remember the r as seen
+    otherwise
+      if the r is the seen
+        calculate the same plus 1 as same
+      otherwise
+        calculate the diff plus 1 as diff
+    calculate the i plus 1 as i
+  do "test.same" with "random below 10 always", the below and 100 as x
+  if the diff is at least 1
+    remember 1 as going
+  do "test.true" with "random is not always the same", the going as x
+
+  do "test.done" as x

@@ -1,0 +1,50 @@
+# Test of the assembler plugin: each case is a few lines of asm text and the bytes clang makes from them (as hex, little endian words; captured once on arm64 macOS with `clang -arch arm64 -c` and `otool -t`).
+# The program prints "ok NAME" or "bad NAME" and the hex it got. Compare with assembler.expect. The last cases are lines the plugin must refuse: it gives "ERROR " and the line, never bytes.
+use the assembler plugin
+use the bytes plugin
+
+define "same" taking name, got and want
+  if the got is the want
+    join "ok " and the name as line
+    log the line
+  otherwise
+    join "bad " and the name as line
+    log the line
+    log the got
+  give back 1
+
+when the program starts
+  do "asm.hex" with "mov x0, #2\nadd x9, x28, #3328\nadd x4, x0, x2, lsl #2\nmov x1, sp\nmov w7, w7\nmov x2, x25" as got
+  do "same" with "mov and add", the got and "400080d2890334910408028be1030091e703072ae20319aa" as r
+  do "asm.hex" with "sub x20, x20, #16\ncmp x1, #63\ncmp x4, x5, asr #63\ncmn x1, #1\nsubs x5, x3, x1\nadds x5, x3, x1" as got
+  do "same" with "sub cmp cmn", the got and "944200d13ffc00f19ffc85eb3f0400b1650001eb650001ab" as r
+  do "asm.hex" with "stp x0, x1, [x20], #16\nldp x0, x1, [x27, #-16]!\nstp x29, x30, [sp, #80]\nldp x19, x20, [sp]\nstp x19, x20, [sp, #-112]!\nstp xzr, xzr, [x2, #16]" as got
+  do "same" with "pairs", the got and "800681a86007ffa9fd7b05a9f35340a9f353b9a95f7c01a9" as r
+  do "asm.hex" with "ldr x1, [x9, #16]\nstr x2, [x27, #-8]\nldr q0, [x28, #53248]\nstr q0, [x20], #16\nldrb w1, [x3, x1]\nstrb w2, [x9, #-1]!\nldrb w3, [x1], #1" as got
+  do "same" with "loads stores", the got and "210940f962831ff88003f43d8006813c6168613822fd1f3823144038" as r
+  do "asm.hex" with "b L1\nbl 16777216\nb.ne L1\nb.hs L1\nL1: cbz x1, L1\ncbnz x26, L1\nb 16777220\nadr x1, #262144\nadr x12, L1" as got
+  do "same" with "branches", the got and "04000014000040944100005422000054010000b4faffffb501004014010020108cffff10" as r
+  do "asm.hex" with "ccmp x2, #1, #0, eq\ncset x26, ne\ncset x26, ge\ncsel x0, x12, x11, eq\ncsel x0, x5, x0, ls" as got
+  do "same" with "flags", the got and "400841fafa079f9afab79f9a80018b9aa090809a" as r
+  do "asm.hex" with "mul x5, x3, x1\nsdiv x4, x3, x1\nmsub x5, x4, x1, x3\nsmulh x4, x3, x1\nlsr x5, x3, #3\nlsr x5, x3, x1\nlsl x5, x3, x1" as got
+  do "same" with "arithmetic", the got and "657c019b640cc19a858c019b647c419b65fc43d36524c19a6520c19a" as r
+  do "asm.hex" with "and x26, x26, x22\norr x5, x3, x4, lsl #32\neor x5, x3, x1" as got
+  do "same" with "logic", the got and "5a03168a658004aa650001ca" as r
+  do "asm.hex" with "and x3, x3, #-16\neor x26, x26, #1\nand x5, x5, #0xff00ff00ff00ff00\norr x2, x2, #0x5555555555555555\nand x1, x1, #0x7fffffff\nand x1, x1, #0xfffffffffffff" as got
+  do "same" with "bit mask immediates", the got and "63ec7c925a0340d2a59c089242f000b22178409221cc4092" as r
+  do "asm.hex" with "svc #0\nbrk #70\nhint #6\nnop\nret\nblr x9\nbr x13\nmovz w17, #18\nmovi v0.2d, #0" as got
+  do "same" with "system", the got and "010000d4c00820d4df2003d51f2003d5c0035fd620013fd6a0011fd65102805200e4006f" as r
+  do "asm.hex" with ".inst 0x90000005 | ((262152 & 3) << 29) | ((262152 >> 2) << 5)" as got
+  do "same" with "inst expression", the got and "45002090" as r
+  do "asm.hex" with ".p2align 2\nstart:\n b end\n nop\nend: b start" as got
+  do "same" with "labels and align", the got and "020000141f2003d5feffff17" as r
+  do "asm.hex" with "nop\nfmov d0, d1\nnop" as got
+  do "same" with "refuses an unknown mnemonic", the got and "ERROR fmov d0, d1" as r
+  do "asm.hex" with "nop\nmov x0, #70000\nnop" as got
+  do "same" with "refuses a wide move", the got and "ERROR mov x0, #70000" as r
+  do "asm.hex" with "nop\nadd x1, x2, x31\nnop" as got
+  do "same" with "refuses a bad register", the got and "ERROR add x1, x2, x31" as r
+  do "asm.hex" with "nop\nb nowhere\nnop" as got
+  do "same" with "refuses an unknown label", the got and "ERROR b nowhere" as r
+  do "asm.hex" with "nop\nb 1f\nnop" as got
+  do "same" with "refuses a numbered label", the got and "ERROR b 1f" as r

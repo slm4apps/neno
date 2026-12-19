@@ -1,0 +1,49 @@
+# Tests SHA-256, HMAC-SHA256, base64, base64url and digest lengths.
+# Checks the known vectors and that different inputs give different digests.
+use the test plugin
+use the crypto plugin
+
+make a buffer of 3 bytes as man
+make a buffer of 2 bytes as ma
+make a buffer of 1 bytes as one
+make a buffer of 0 bytes as empty_buffer
+
+when the program starts
+  remember "" as empty_text
+  remember "abc" as abc_text
+  do "sha256 of" with the empty_text as digest_empty
+  do "hex of" with the digest_empty as hex_empty
+  do "sha256 of" with the abc_text as digest_abc
+  do "hex of" with the digest_abc as hex_abc
+
+  do "hmac sha256 of" with "key" and "The quick brown fox jumps over the lazy dog" as mac
+  do "hex of" with the mac as hex_mac
+
+  put the byte 77 at 0 of man
+  put the byte 97 at 1 of man
+  put the byte 110 at 2 of man
+  put the byte 77 at 0 of ma
+  put the byte 97 at 1 of ma
+  put the byte 77 at 0 of one
+
+  do "base64 of" with the man as base64_man
+  do "base64 of" with the ma as base64_ma
+  do "base64 of" with the one as base64_one
+  do "base64 of" with the empty_buffer as base64_empty
+  do "base64url of" with the ma as base64url_ma
+
+  do "test.same" with "sha256 empty text", the hex_empty and "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" as x
+  do "test.same" with "sha256 abc", the hex_abc and "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" as x
+  do "test.same" with "hmac sha256 known vector", the hex_mac and "f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8" as x
+  do "test.same" with "base64 Man", the base64_man and "TWFu" as x
+  do "test.same" with "base64 Ma", the base64_ma and "TWE=" as x
+  do "test.same" with "base64 M", the base64_one and "TQ==" as x
+  do "test.same" with "base64 empty", the base64_empty and "" as x
+  do "test.same" with "base64url Ma", the base64url_ma and "TWE" as x
+  do "test.same" with "empty digest length", the length of the digest_empty and 32 as x
+  do "test.same" with "abc digest length", the length of the digest_abc and 32 as x
+  do "test.same" with "hmac digest length", the length of the mac and 32 as x
+  do "test.not same" with "empty and abc hashes differ", the hex_empty and the hex_abc as x
+  do "test.not same" with "empty hash and hmac differ", the hex_empty and the hex_mac as x
+  do "test.not same" with "abc hash and hmac differ", the hex_abc and the hex_mac as x
+  do "test.done" as x

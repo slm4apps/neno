@@ -1,0 +1,125 @@
+# tests define, give back and do, including arguments, recursion and buffers
+# checks phrase scope and a phrase with no return value
+use the test plugin
+
+make a buffer of 10 bytes as board
+
+define "double" taking n
+  calculate the n times 2 as out
+  give back the out
+
+define "pair sum" taking x and y
+  calculate the x plus the y as out
+  give back the out
+
+define "pair difference" taking x and y
+  calculate the x minus the y as out
+  give back the out
+
+define "triple sum" taking x, y and z
+  calculate the x plus the y as out
+  calculate the out plus the z as out
+  give back the out
+
+define "say hello" taking n
+  give back "hello"
+
+define "echo" taking word
+  give back the word
+
+define "label" taking n
+  if the n is at most 1, give back "small"
+  give back "large"
+
+define "quad" taking n
+  do "double" with the n as temp
+  do "double" with the temp as out
+  give back the out
+
+define "fact" taking n
+  if the n is at most 1, give back 1
+  calculate the n minus 1 as m
+  do "fact" with the m as r
+  calculate the n times the r as out
+  give back the out
+
+define "write top" taking v
+  put the byte the v at 2 of board
+  remember the byte at 2 of board as got
+  give back the got
+
+define "read top" taking i
+  remember the byte at the i of board as got
+  give back the got
+
+define "write into" taking buf, i and v
+  put the byte the v at the i of buf
+  remember the byte at the i of buf as got
+  give back the got
+
+define "private phrase" taking n
+  remember 88 as private_value
+  give back the n
+
+define "silent" taking n
+  remember 5 as inside
+
+when the program starts
+  do "double" with 21 as r
+  do "test.same" with "double of 21", the r and 42 as x
+  do "double" with 0 as r
+  do "test.same" with "double of zero value", the r and 0 as x
+
+  do "pair sum" with 8 and 9 as r
+  do "test.same" with "two argument sum", the r and 17 as x
+  do "pair difference" with 9 and 2 as r
+  do "test.same" with "two argument difference", the r and 7 as x
+
+  do "triple sum" with 1, 2 and 3 as r
+  do "test.same" with "three argument sum", the r and 6 as x
+  do "triple sum" with 10, 20 and 30 as r
+  do "test.same" with "three argument sum with tens", the r and 60 as x
+
+  do "say hello" with 1 as r
+  do "test.same" with "phrase gives back text", the r and "hello" as x
+  do "echo" with "Neno" as r
+  do "test.same" with "phrase gives back its text argument", the r and "Neno" as x
+
+  do "label" with 0 as r
+  do "test.same" with "early return for small value", the r and "small" as x
+  do "label" with 2 as r
+  do "test.same" with "return after early return condition", the r and "large" as x
+
+  do "quad" with 4 as r
+  do "test.same" with "phrase calls another phrase", the r and 16 as x
+  do "quad" with 0 as r
+  do "test.same" with "called phrases return zero", the r and 0 as x
+
+  do "fact" with 5 as r
+  do "test.same" with "factorial of five", the r and 120 as x
+  do "fact" with 1 as r
+  do "test.same" with "factorial of one", the r and 1 as x
+  do "fact" with 0 as r
+  do "test.same" with "factorial of zero", the r and 1 as x
+
+  do "write top" with 91 as r
+  do "test.same" with "phrase uses top buffer", the r and 91 as x
+  do "read top" with 2 as r
+  do "test.same" with "top buffer keeps written byte", the r and 91 as x
+
+  do "write into" with the board, 4 and 77 as r
+  do "test.same" with "phrase writes into passed buffer", the r and 77 as x
+  remember the byte at 4 of board as r
+  do "test.same" with "caller sees byte written by phrase", the r and 77 as x
+  do "write into" with the board, 5 and 88 as r
+  remember the byte at 5 of board as r
+  do "test.same" with "passed buffer accepts another byte", the r and 88 as x
+
+  remember the unset as private_value
+  do "private phrase" with 6 as r
+  do "test.same" with "phrase returns its argument", the r and 6 as x
+  do "test.missing" with "phrase variable stays private", the private_value as x
+
+  do "silent" with 1 as r
+  do "test.missing" with "phrase without give back is missing", the r as x
+  do "test.done" as x

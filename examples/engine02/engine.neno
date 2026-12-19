@@ -1,0 +1,657 @@
+# engine.neno: the whole Neno model in Neno, integers only (F=A=P=14, k cache at 11 bit, see tools/native/engine_spec.py). stdin: model file (tools/native/engine_model.py), then mode, nl, count, then per case plen, maxnew, tokens (u16).
+# stdout: per case u32 n and n tokens (u16). Mode 1 (debug): the first 512 bytes of act (X, H) after the prefix of each case, and for nl=10 the 265 logits (8 bytes each).
+make a buffer of 8388608 bytes as wm
+make a buffer of 139264 bytes as act
+make a buffer of 20971520 bytes as kc
+make a buffer of 20971520 bytes as vt
+make a buffer of 65536 bytes as ob
+make a buffer of 16 bytes as one
+make a buffer of 65540 bytes as sg
+
+define "rd" taking unused
+  make a buffer of 65536 bytes as part_buf
+  remember 0 as size
+  remember 1 as r
+  repeat while the r is more than 0
+    ask the system for call 63 with 0, the part_buf and 65536 as r
+    if the r is more than 0
+      copy the r bytes from 0 of part_buf to the size of wm
+      calculate the size plus the r as size
+  give back the size
+
+# signed 16 bit and signed 32 bit and unsigned 16 bit numbers of the model file
+define "w2" taking p
+  remember the sum of 1 products of the half words at the p of wm and the words at 0 of one as v
+  give back the v
+
+define "wu2" taking p
+  remember the sum of 1 products of the half words at the p of wm and the words at 0 of one as v
+  give back the v
+
+define "w4" taking p
+  remember the sum of 1 products of the half words at 0 of one and the words at the p of wm as v
+  give back the v
+
+# signed 32 bit number in act
+define "ax" taking p
+  remember the sum of 1 products of the half words at 0 of one and the words at the p of act as v
+  give back the v
+
+define "sx" taking p and x
+  calculate the x and bits 4294967295 as v
+  calculate the v and bits 255 as b
+  put the byte the b at the p of act
+  calculate the v shifted right by 8 as v
+  calculate the v and bits 255 as b
+  calculate the p plus 1 as q
+  put the byte the b at the q of act
+  calculate the v shifted right by 8 as v
+  calculate the v and bits 255 as b
+  calculate the p plus 2 as q
+  put the byte the b at the q of act
+  calculate the v shifted right by 8 as v
+  calculate the v and bits 255 as b
+  calculate the p plus 3 as q
+  put the byte the b at the q of act
+  give back 0
+
+define "fdiv" taking n and d
+  calculate the n remainder the d as rr
+  calculate the n minus the rr as t
+  calculate the t divided by the d as qq
+  give back the qq
+
+# (v + 2^13) >> 14 for a signed v
+define "sar14" taking v
+  calculate the v plus 17592186052608 as t
+  calculate the t shifted right by 14 as t
+  calculate the t minus 1073741824 as t
+  give back the t
+
+# (v + 4) >> 3 for a signed v
+define "sar3" taking v
+  calculate the v plus 17592186044420 as t
+  calculate the t shifted right by 3 as t
+  calculate the t minus 2199023255552 as t
+  give back the t
+
+define "mv" taking wpos, xpos, rows, cols and ypos
+  remember the wpos as wp
+  remember the ypos as yp
+  calculate the cols times 2 as step
+  remember 0 as row
+  repeat while the row is less than the rows
+    remember the sum of the cols products of the half words at the wp of wm and the words at the xpos of act as v
+    calculate the v plus 17592186052608 as y
+    calculate the y shifted right by 14 as y
+    calculate the y minus 1073741824 as y
+    calculate the y and bits 4294967295 as sxv
+    calculate the sxv and bits 255 as sxb
+    put the byte the sxb at the yp of act
+    calculate the sxv shifted right by 8 as sxv
+    calculate the sxv and bits 255 as sxb
+    calculate the yp plus 1 as sxq
+    put the byte the sxb at the sxq of act
+    calculate the sxv shifted right by 8 as sxv
+    calculate the sxv and bits 255 as sxb
+    calculate the yp plus 2 as sxq
+    put the byte the sxb at the sxq of act
+    calculate the sxv shifted right by 8 as sxb
+    calculate the yp plus 3 as sxq
+    put the byte the sxb at the sxq of act
+    remember 0 as z
+    calculate the yp plus 4 as yp
+    calculate the wp plus the step as wp
+    calculate the row plus 1 as row
+  give back 0
+
+define "isqrt" taking n
+  remember 0 as res
+  remember 1099511627776 as bit
+  repeat while the bit is more than the n
+    calculate the bit shifted right by 2 as bit
+  repeat while the bit is more than 0
+    calculate the res plus the bit as rb
+    remember 0 as took
+    if the n is at least the rb
+      calculate the n minus the rb as n
+      calculate the res shifted right by 1 as res
+      calculate the res plus the bit as res
+      remember 1 as took
+    if the took is 0
+      calculate the res shifted right by 1 as res
+    calculate the bit shifted right by 2 as bit
+  give back the res
+
+define "rms" taking xpos, wpos and opos
+  remember 0 as ss
+  remember 0 as i
+  repeat while the i is less than 64
+    calculate the i times 4 as o
+    calculate the xpos plus the o as p
+    remember the sum of 1 products of the half words at 0 of one and the words at the p of act as x
+    calculate the x times the x as sq
+    calculate the ss plus the sq as ss
+    calculate the i plus 1 as i
+  calculate the ss shifted right by 6 as ms
+  calculate the ms plus 2684 as ms
+  do "isqrt" with the ms as sqr
+  if the sqr is less than 1
+    remember 1 as sqr
+  do "fdiv" with 17179869184 and the sqr as r
+  remember 0 as i
+  repeat while the i is less than 64
+    calculate the i times 4 as o
+    calculate the xpos plus the o as p
+    remember the sum of 1 products of the half words at 0 of one and the words at the p of act as x
+    calculate the x times the r as xr
+    calculate the xr plus 1125899906842624 as xr
+    calculate the xr plus 524288 as xr
+    calculate the xr shifted right by 20 as xr
+    calculate the xr minus 1073741824 as y
+    calculate the wpos plus the o as p2
+    remember the sum of 1 products of the half words at 0 of one and the words at the p2 of wm as w
+    calculate the y times the w as yw
+    calculate the yw plus 17592186052608 as yy
+    calculate the yy shifted right by 14 as yy
+    calculate the yy minus 1073741824 as yy
+    calculate the opos plus the o as q
+    calculate the yy and bits 4294967295 as sxv
+    calculate the sxv and bits 255 as sxb
+    put the byte the sxb at the q of act
+    calculate the sxv shifted right by 8 as sxv
+    calculate the sxv and bits 255 as sxb
+    calculate the q plus 1 as sxq
+    put the byte the sxb at the sxq of act
+    calculate the sxv shifted right by 8 as sxv
+    calculate the sxv and bits 255 as sxb
+    calculate the q plus 2 as sxq
+    put the byte the sxb at the sxq of act
+    calculate the sxv shifted right by 8 as sxb
+    calculate the q plus 3 as sxq
+    put the byte the sxb at the sxq of act
+    remember 0 as z
+    calculate the i plus 1 as i
+  give back 0
+
+# exp(-t) at 14 bits for t >= 0 at 14 bits; the table of 2^-(i/1024) is at 1012096 of wm
+define "expn" taking t
+  calculate the t times 94548 as u
+  calculate the u plus 32768 as u
+  calculate the u shifted right by 16 as u
+  calculate the u shifted right by 14 as nn
+  if the nn is at least 16
+    give back 0
+  calculate the u and bits 16383 as fr
+  calculate the fr shifted right by 4 as idx
+  calculate the idx times 2 as o
+  calculate the o plus 1012096 as p
+  remember the sum of 1 products of the half words at the p of wm and the words at 0 of one as e
+  calculate the e shifted right by the nn as e
+  give back the e
+
+define "addv" taking xpos and ypos
+  remember 0 as i
+  repeat while the i is less than 64
+    calculate the i times 4 as o
+    calculate the xpos plus the o as p
+    calculate the ypos plus the o as q
+    remember the sum of 1 products of the half words at 0 of one and the words at the p of act as a1
+    remember the sum of 1 products of the half words at 0 of one and the words at the q of act as b1
+    calculate the a1 plus the b1 as s1
+    calculate the s1 and bits 4294967295 as sxv
+    calculate the sxv and bits 255 as sxb
+    put the byte the sxb at the p of act
+    calculate the sxv shifted right by 8 as sxv
+    calculate the sxv and bits 255 as sxb
+    calculate the p plus 1 as sxq
+    put the byte the sxb at the sxq of act
+    calculate the sxv shifted right by 8 as sxv
+    calculate the sxv and bits 255 as sxb
+    calculate the p plus 2 as sxq
+    put the byte the sxb at the sxq of act
+    calculate the sxv shifted right by 8 as sxb
+    calculate the p plus 3 as sxq
+    put the byte the sxb at the sxq of act
+    remember 0 as z
+    calculate the i plus 1 as i
+  give back 0
+
+# rope of q (at 512 of act) and k (at 768) for position pos; cos at 1014144 and sin at 1276288 of wm, 8 numbers per position
+define "rope" taking pos
+  calculate the pos times 8 as pr
+  remember 512 as base
+  remember 0 as which
+  repeat while the which is less than 2
+    remember 0 as hd
+    repeat while the hd is less than 4
+      remember 0 as i
+      repeat while the i is less than 8
+        calculate the hd times 64 as o1
+        calculate the i times 8 as o2
+        calculate the base plus the o1 as pa
+        calculate the pa plus the o2 as pa
+        calculate the pa plus 4 as pb
+        remember the sum of 1 products of the half words at 0 of one and the words at the pa of act as va
+        remember the sum of 1 products of the half words at 0 of one and the words at the pb of act as vb
+        calculate the pr plus the i as ti
+        calculate the ti times 2 as ti
+        calculate the ti plus 1014144 as pc
+        calculate the ti plus 1276288 as ps
+        remember the sum of 1 products of the half words at the pc of wm and the words at 0 of one as cc
+        remember the sum of 1 products of the half words at the ps of wm and the words at 0 of one as ss
+        calculate the va times the cc as m1
+        calculate the vb times the ss as m2
+        calculate the m1 minus the m2 as m3
+        calculate the m3 plus 17592186052608 as na
+        calculate the na shifted right by 14 as na
+        calculate the na minus 1073741824 as na
+        calculate the va times the ss as m4
+        calculate the vb times the cc as m5
+        calculate the m4 plus the m5 as m6
+        calculate the m6 plus 17592186052608 as nb
+        calculate the nb shifted right by 14 as nb
+        calculate the nb minus 1073741824 as nb
+        calculate the na and bits 4294967295 as sxv
+        calculate the sxv and bits 255 as sxb
+        put the byte the sxb at the pa of act
+        calculate the sxv shifted right by 8 as sxv
+        calculate the sxv and bits 255 as sxb
+        calculate the pa plus 1 as sxq
+        put the byte the sxb at the sxq of act
+        calculate the sxv shifted right by 8 as sxv
+        calculate the sxv and bits 255 as sxb
+        calculate the pa plus 2 as sxq
+        put the byte the sxb at the sxq of act
+        calculate the sxv shifted right by 8 as sxb
+        calculate the pa plus 3 as sxq
+        put the byte the sxb at the sxq of act
+        remember 0 as z
+        calculate the nb and bits 4294967295 as sxv
+        calculate the sxv and bits 255 as sxb
+        put the byte the sxb at the pb of act
+        calculate the sxv shifted right by 8 as sxv
+        calculate the sxv and bits 255 as sxb
+        calculate the pb plus 1 as sxq
+        put the byte the sxb at the sxq of act
+        calculate the sxv shifted right by 8 as sxv
+        calculate the sxv and bits 255 as sxb
+        calculate the pb plus 2 as sxq
+        put the byte the sxb at the sxq of act
+        calculate the sxv shifted right by 8 as sxb
+        calculate the pb plus 3 as sxq
+        put the byte the sxb at the sxq of act
+        remember 0 as z
+        calculate the i plus 1 as i
+      calculate the hd plus 1 as hd
+    remember 768 as base
+    calculate the which plus 1 as which
+  give back 0
+
+# k (cut to 11 bit) into the key cache, v into the value cache (per head and dimension one run of positions)
+define "kvs" taking li and pos
+  calculate the li times 2097152 as lb
+  calculate the pos times 128 as kp
+  calculate the lb plus the kp as kp
+  calculate the pos times 2 as vp
+  calculate the lb plus the vp as vp
+  remember 0 as c
+  repeat while the c is less than 64
+    calculate the c times 4 as o
+    calculate the o plus 768 as pk
+    remember the sum of 1 products of the half words at 0 of one and the words at the pk of act as k
+    do "sar3" with the k as kq
+    calculate the kq and bits 65535 as u
+    calculate the u and bits 255 as b
+    put the byte the b at the kp of kc
+    calculate the u shifted right by 8 as b
+    calculate the kp plus 1 as q
+    put the byte the b at the q of kc
+    calculate the kp plus 2 as kp
+    calculate the o plus 1024 as pv
+    remember the sum of 1 products of the half words at 0 of one and the words at the pv of act as v
+    calculate the v and bits 65535 as u
+    calculate the u and bits 255 as b
+    put the byte the b at the vp of vt
+    calculate the u shifted right by 8 as b
+    calculate the vp plus 1 as q
+    put the byte the b at the q of vt
+    calculate the vp plus 32768 as vp
+    calculate the c plus 1 as c
+  give back 0
+
+define "attn" taking li and pos
+  calculate the pos plus 1 as n
+  calculate the li times 2097152 as lb
+  remember 69632 as pa0
+  remember 0 as hd
+  repeat while the hd is less than 4
+    calculate the hd times 64 as qpos
+    calculate the qpos plus 512 as qpos
+    calculate the hd times 32 as hoff
+    calculate the lb plus the hoff as kp
+    calculate 0 minus 1152921504606846976 as mx
+    remember 0 as t
+    remember 4096 as sp
+    repeat while the t is less than the n
+      remember the sum of 16 products of the half words at the kp of kc and the words at the qpos of act as s1
+      calculate the s1 plus 1125899906842624 as s2
+      calculate the s2 shifted right by 13 as s2
+      calculate the s2 minus 137438953472 as sc
+      calculate the sc and bits 4294967295 as sxv
+      calculate the sxv and bits 255 as sxb
+      put the byte the sxb at the sp of act
+      calculate the sxv shifted right by 8 as sxv
+      calculate the sxv and bits 255 as sxb
+      calculate the sp plus 1 as sxq
+      put the byte the sxb at the sxq of act
+      calculate the sxv shifted right by 8 as sxv
+      calculate the sxv and bits 255 as sxb
+      calculate the sp plus 2 as sxq
+      put the byte the sxb at the sxq of act
+      calculate the sxv shifted right by 8 as sxb
+      calculate the sp plus 3 as sxq
+      put the byte the sxb at the sxq of act
+      remember 0 as z
+      if the sc is more than the mx
+        remember the sc as mx
+      calculate the kp plus 128 as kp
+      calculate the sp plus 4 as sp
+      calculate the t plus 1 as t
+    remember 0 as den
+    remember 0 as t
+    remember 4096 as sp
+    remember 69632 as pa
+    repeat while the t is less than the n
+      remember the sum of 1 products of the half words at 0 of one and the words at the sp of act as sc
+      calculate the mx minus the sc as d
+      calculate the d times 94548 as eu
+      calculate the eu plus 32768 as eu
+      calculate the eu shifted right by 16 as eu
+      calculate the eu shifted right by 14 as enn
+      remember 0 as e
+      if the enn is less than 16
+        calculate the eu and bits 16383 as efr
+        calculate the efr shifted right by 4 as eidx
+        calculate the eidx times 2 as eo
+        calculate the eo plus 1012096 as ep
+        remember the sum of 1 products of the half words at the ep of wm and the words at 0 of one as e
+        calculate the e shifted right by the enn as e
+      calculate the den plus the e as den
+      calculate the e and bits 4294967295 as sxv
+      calculate the sxv and bits 255 as sxb
+      put the byte the sxb at the pa of act
+      calculate the sxv shifted right by 8 as sxv
+      calculate the sxv and bits 255 as sxb
+      calculate the pa plus 1 as sxq
+      put the byte the sxb at the sxq of act
+      calculate the sxv shifted right by 8 as sxv
+      calculate the sxv and bits 255 as sxb
+      calculate the pa plus 2 as sxq
+      put the byte the sxb at the sxq of act
+      calculate the sxv shifted right by 8 as sxb
+      calculate the pa plus 3 as sxq
+      put the byte the sxb at the sxq of act
+      remember 0 as z
+      calculate the sp plus 4 as sp
+      calculate the pa plus 4 as pa
+      calculate the t plus 1 as t
+    calculate the den shifted right by 1 as hden
+    calculate the den shifted left by 16 as dbig
+    remember 0 as dd
+    repeat while the dd is less than 16
+      calculate the hd times 16 as c1
+      calculate the c1 plus the dd as c1
+      calculate the c1 times 32768 as vp
+      calculate the lb plus the vp as vp
+      remember the sum of the n products of the half words at the vp of vt and the words at the pa0 of act as y
+      calculate the y plus the hden as y
+      calculate the y plus the dbig as y
+      do "fdiv" with the y and the den as yy
+      calculate the yy minus 65536 as yy
+      calculate the c1 times 4 as yo
+      calculate the yo plus 1280 as yo
+      calculate the yy and bits 4294967295 as sxv
+      calculate the sxv and bits 255 as sxb
+      put the byte the sxb at the yo of act
+      calculate the sxv shifted right by 8 as sxv
+      calculate the sxv and bits 255 as sxb
+      calculate the yo plus 1 as sxq
+      put the byte the sxb at the sxq of act
+      calculate the sxv shifted right by 8 as sxv
+      calculate the sxv and bits 255 as sxb
+      calculate the yo plus 2 as sxq
+      put the byte the sxb at the sxq of act
+      calculate the sxv shifted right by 8 as sxb
+      calculate the yo plus 3 as sxq
+      put the byte the sxb at the sxq of act
+      remember 0 as z
+      calculate the dd plus 1 as dd
+    calculate the hd plus 1 as hd
+  give back 0
+
+define "silu" taking unused
+  remember 0 as i
+  repeat while the i is less than 168
+    calculate the i times 4 as o
+    calculate the o plus 1792 as pg
+    calculate the o plus 2464 as pu
+    remember the sum of 1 products of the half words at 0 of one and the words at the pg of act as g
+    remember the sum of 1 products of the half words at 0 of one and the words at the pu of act as uu
+    remember the g as ag
+    if the g is less than 0
+      calculate 0 minus the g as ag
+    calculate the ag times 94548 as eu
+    calculate the eu plus 32768 as eu
+    calculate the eu shifted right by 16 as eu
+    calculate the eu shifted right by 14 as enn
+    remember 0 as en
+    if the enn is less than 16
+      calculate the eu and bits 16383 as efr
+      calculate the efr shifted right by 4 as eidx
+      calculate the eidx times 2 as eo
+      calculate the eo plus 1012096 as ep
+      remember the sum of 1 products of the half words at the ep of wm and the words at 0 of one as en
+      calculate the en shifted right by the enn as en
+    calculate the en times 4 as eo
+    remember the sum of 1 products of the half words at 0 of one and the words at the eo of sg as sig
+    if the g is less than 0
+      calculate 16384 minus the sig as sig
+    calculate the g times the sig as gs
+    calculate the gs plus 17592186052608 as sw
+    calculate the sw shifted right by 14 as sw
+    calculate the sw minus 1073741824 as sw
+    calculate the sw times the uu as su
+    calculate the su plus 17592186052608 as av
+    calculate the av shifted right by 14 as av
+    calculate the av minus 1073741824 as av
+    calculate the o plus 3136 as pq
+    calculate the av and bits 4294967295 as sxv
+    calculate the sxv and bits 255 as sxb
+    put the byte the sxb at the pq of act
+    calculate the sxv shifted right by 8 as sxv
+    calculate the sxv and bits 255 as sxb
+    calculate the pq plus 1 as sxq
+    put the byte the sxb at the sxq of act
+    calculate the sxv shifted right by 8 as sxv
+    calculate the sxv and bits 255 as sxb
+    calculate the pq plus 2 as sxq
+    put the byte the sxb at the sxq of act
+    calculate the sxv shifted right by 8 as sxb
+    calculate the pq plus 3 as sxq
+    put the byte the sxb at the sxq of act
+    remember 0 as z
+    calculate the i plus 1 as i
+  give back 0
+
+define "layer" taking li and pos
+  calculate the li times 97792 as lb
+  calculate the lb plus 33920 as lb
+  do "rms" with 0, the lb and 256 as z
+  calculate the lb plus 256 as w1
+  do "mv" with the w1, 256, 192, 64 and 512 as z
+  do "rope" with the pos as z
+  do "kvs" with the li and the pos as z
+  do "attn" with the li and the pos as z
+  calculate the lb plus 24832 as w1
+  do "mv" with the w1, 1280, 64, 64 and 1536 as z
+  do "addv" with 0 and 1536 as z
+  calculate the lb plus 33024 as w1
+  do "rms" with 0, the w1 and 256 as z
+  calculate the lb plus 33280 as w1
+  do "mv" with the w1, 256, 168, 64 and 1792 as z
+  calculate the lb plus 54784 as w1
+  do "mv" with the w1, 256, 168, 64 and 2464 as z
+  do "silu" with 0 as z
+  calculate the lb plus 76288 as w1
+  do "mv" with the w1, 3136, 64, 168 and 1536 as z
+  do "addv" with 0 and 1536 as z
+  give back 0
+
+# one token at position pos; dh 0 no head, 1 head, 2 head and the logits kept at 135168 of act; gives back the token with the largest value (lowest id on a tie)
+define "step" taking tok, pos, dh and nl
+  calculate the tok times 128 as eb
+  remember 0 as i
+  repeat while the i is less than 64
+    calculate the i times 2 as o
+    calculate the eb plus the o as p
+    remember the sum of 1 products of the half words at the p of wm and the words at 0 of one as x
+    calculate the i times 4 as o4
+    calculate the x and bits 4294967295 as sxv
+    calculate the sxv and bits 255 as sxb
+    put the byte the sxb at the o4 of act
+    calculate the sxv shifted right by 8 as sxv
+    calculate the sxv and bits 255 as sxb
+    calculate the o4 plus 1 as sxq
+    put the byte the sxb at the sxq of act
+    calculate the sxv shifted right by 8 as sxv
+    calculate the sxv and bits 255 as sxb
+    calculate the o4 plus 2 as sxq
+    put the byte the sxb at the sxq of act
+    calculate the sxv shifted right by 8 as sxb
+    calculate the o4 plus 3 as sxq
+    put the byte the sxb at the sxq of act
+    remember 0 as z
+    calculate the i plus 1 as i
+  remember 0 as li
+  repeat while the li is less than the nl
+    do "layer" with the li and the pos as z
+    calculate the li plus 1 as li
+  if the nl is less than 10, give back 0
+  do "rms" with 0, 1011840 and 256 as z
+  if the dh is 0, give back 0
+  calculate 0 minus 4611686018427387904 as bv
+  remember 0 as best
+  remember 256 as hp
+  remember 0 as v
+  repeat while the v is less than 265
+    calculate the v times 128 as wp
+    remember the sum of 64 products of the half words at the wp of wm and the words at the hp of act as l
+    if the dh is 2
+      calculate the v times 8 as lo
+      calculate the lo plus 135168 as lo
+      remember the l as lv
+      remember 0 as k
+      repeat while the k is less than 8
+        calculate the lv and bits 255 as b
+        calculate the lo plus the k as q
+        put the byte the b at the q of act
+        calculate the lv shifted right by 8 as lv
+        calculate the k plus 1 as k
+    if the l is more than the bv
+      remember the l as bv
+      remember the v as best
+    calculate the v plus 1 as v
+  give back the best
+
+when the program starts
+  remember 1 as o1
+  put the byte the o1 at 0 of one
+  remember 0 as i
+  repeat while the i is less than 16385
+    calculate the i plus 16384 as dd
+    calculate the dd shifted right by 1 as hh
+    calculate the hh plus 268435456 as nn
+    do "fdiv" with the nn and the dd as tt
+    calculate the i times 4 as o
+    calculate the tt and bits 255 as b0
+    put the byte the b0 at the o of sg
+    calculate the tt shifted right by 8 as b1
+    calculate the o plus 1 as o2
+    put the byte the b1 at the o2 of sg
+    calculate the i plus 1 as i
+  do "rd" with 0 as n
+  remember the sum of 1 products of the half words at 0 of one and the words at 1538432 of wm as mode
+  remember the sum of 1 products of the half words at 0 of one and the words at 1538436 of wm as nl
+  remember the sum of 1 products of the half words at 0 of one and the words at 1538440 of wm as count
+  remember 1538444 as cp
+  remember 0 as ci
+  repeat while the ci is less than the count
+    remember the sum of 1 products of the half words at 0 of one and the words at the cp of wm as plen
+    calculate the cp plus 4 as cq
+    remember the sum of 1 products of the half words at 0 of one and the words at the cq of wm as maxn
+    calculate the cp plus 8 as tp
+    remember 0 as pos
+    remember 0 as best
+    repeat while the pos is less than the plen
+      calculate the pos times 2 as po
+      calculate the tp plus the po as q
+      remember the sum of 1 products of the half words at the q of wm and the words at 0 of one as tok
+      remember 0 as dh
+      calculate the pos plus 1 as pn
+      if the pn is the plen
+        remember 1 as dh
+        if the mode is 1
+          remember 2 as dh
+      do "step" with the tok, the pos, the dh and the nl as best
+      calculate the pos plus 1 as pos
+    remember 0 as nout
+    remember 0 as stop
+    if the mode is 1
+      remember 1 as stop
+      remember 0 as nout
+      remember 4096 as cnt
+      if the nl is 10
+        remember 6216 as cnt
+      remember 4096 as c1
+      copy the c1 bytes from 0 of act to 0 of ob
+      if the nl is 10
+        remember 135168 as src
+        remember 2120 as c2
+        copy the c2 bytes from the src of act to 4096 of ob
+      ask the system for call 64 with 1, the ob and the cnt as r
+    repeat while the stop is 0
+      calculate the nout times 2 as oo
+      calculate the oo plus 4 as oo
+      calculate the best and bits 255 as b0
+      put the byte the b0 at the oo of ob
+      calculate the best shifted right by 8 as b1
+      calculate the oo plus 1 as o1
+      put the byte the b1 at the o1 of ob
+      calculate the nout plus 1 as nout
+      if the best is 264
+        remember 1 as stop
+      calculate the plen plus the nout as tot
+      if the tot is at least 16384
+        remember 1 as stop
+      if the nout is at least the maxn
+        remember 1 as stop
+      if the stop is 0
+        calculate the tot minus 1 as lp
+        do "step" with the best, the lp, 1 and 10 as best
+    if the mode is 0
+      calculate the nout and bits 255 as b0
+      put the byte the b0 at 0 of ob
+      calculate the nout shifted right by 8 as b1
+      put the byte the b1 at 1 of ob
+      remember 0 as zero
+      put the byte the zero at 2 of ob
+      put the byte the zero at 3 of ob
+      calculate the nout times 2 as cnt
+      calculate the cnt plus 4 as cnt
+      ask the system for call 64 with 1, the ob and the cnt as r
+    calculate the plen times 2 as pl2
+    calculate the cp plus 8 as cp
+    calculate the cp plus the pl2 as cp
+    calculate the ci plus 1 as ci
+  ask the system for call 94 with 0 as ended

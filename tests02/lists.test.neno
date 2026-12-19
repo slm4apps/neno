@@ -1,0 +1,118 @@
+# test json list counts, indexed items, text items, objects, and list iteration
+# build lists as text and check empty, full, and non-list inputs
+use the test plugin
+use the json plugin
+
+define "mk" taking src
+  remember the length of the src as len
+  make a buffer of the len bytes as out
+  calculate the len minus 1 as last
+  for each i from 0 to the last
+    remember the byte at the i of src as c
+    if the c is 39
+      remember 34 as c
+    if the c is 94
+      remember 92 as c
+    if the c is 126
+      remember 10 as c
+    put the byte the c at the i of out
+  give back the out
+
+when the program starts
+  remember "[" as three
+  for each i from 1 to 3
+    if the i is more than 1
+      join the three and "," as three
+    join the three and the i as three
+  join the three and "]" as three
+
+  do "json.count" with the three as count
+  do "test.same" with "three item list count", the count and 3 as x
+  do "json.item" with the three and 0 as item
+  do "test.same" with "three item list first item", the item and 1 as x
+  do "json.item" with the three and 1 as item
+  do "test.same" with "three item list middle item", the item and 2 as x
+  do "json.item" with the three and 2 as item
+  do "test.same" with "three item list last item", the item and 3 as x
+  do "json.item" with the three and 3 as item
+  do "test.missing" with "three item list past end", the item as x
+
+  do "json.count" with "[]" as count
+  do "test.same" with "empty list count", the count and 0 as x
+  do "json.item" with "[]" and 0 as item
+  do "test.missing" with "empty list has no item", the item as x
+
+  remember "[" as hundred
+  for each i from 1 to 100
+    if the i is more than 1
+      join the hundred and "," as hundred
+    join the hundred and the i as hundred
+  join the hundred and "]" as hundred
+
+  do "json.count" with the hundred as count
+  do "test.same" with "hundred item list count", the count and 100 as x
+  do "json.item" with the hundred and 0 as item
+  do "test.same" with "hundred item list first item", the item and 1 as x
+  do "json.item" with the hundred and 99 as item
+  do "test.same" with "hundred item list last item", the item and 100 as x
+  do "json.item" with the hundred and 100 as item
+  do "test.missing" with "hundred item list past end", the item as x
+
+  remember 0 as total
+  for each i from 0 to 99
+    do "json.item" with the hundred and the i as item
+    calculate the total plus the item as total
+  do "test.same" with "sum of hundred list items", the total and 5050 as x
+
+  do "mk" with "'a'" as ba
+  join "" and the ba as qa
+  do "mk" with "'b'" as bb
+  join "" and the bb as qb
+  remember "[" as texts
+  for each i from 1 to 10
+    if the i is more than 1
+      join the texts and "," as texts
+    calculate the i remainder 2 as rem
+    if the rem is 1
+      join the texts and the qa as texts
+    otherwise
+      join the texts and the qb as texts
+  join the texts and "]" as texts
+
+  do "json.count" with the texts as count
+  do "test.same" with "ten text list count", the count and 10 as x
+  do "json.item" with the texts and 0 as item
+  do "test.same" with "ten text list first item", the item and "a" as x
+  do "json.item" with the texts and 1 as item
+  do "test.same" with "ten text list second item", the item and "b" as x
+  do "json.item" with the texts and 4 as item
+  do "test.same" with "ten text list fifth item", the item and "a" as x
+  do "json.item" with the texts and 9 as item
+  do "test.same" with "ten text list last item", the item and "b" as x
+  do "json.item" with the texts and 10 as item
+  do "test.missing" with "ten text list past end", the item as x
+
+  do "mk" with "{'x':1}" as onebuf
+  join "" and the onebuf as oneobj
+  do "mk" with "{'x':2}" as twobuf
+  join "" and the twobuf as twoobj
+  join "[" and the oneobj as objects
+  join the objects and "," as objects
+  join the objects and the twoobj as objects
+  join the objects and "]" as objects
+
+  do "json.count" with the objects as count
+  do "test.same" with "object list count", the count and 2 as x
+  do "json.item" with the objects and 0 as item
+  do "test.same" with "object list first object", the item and the oneobj as x
+  do "json.item" with the objects and 1 as item
+  do "test.same" with "object list second object", the item and the twoobj as x
+  do "json.item" with the objects and 2 as item
+  do "test.missing" with "object list past end", the item as x
+
+  do "json.count" with "not a list" as count
+  do "test.same" with "non-list count", the count and 0 as x
+  do "json.item" with "not a list" and 0 as item
+  do "test.missing" with "non-list item is missing", the item as x
+
+  do "test.done" as x

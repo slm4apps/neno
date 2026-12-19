@@ -2,52 +2,75 @@
 
 Every setting of a built Neno program and of the `neno` tool, with its default.
 
-- Runtime settings are environment variables, read once when the program starts.
+- Settings of a built program are environment variables, read once when the program starts.
 - With no settings the program uses the defaults below.
-- A bad value (not a whole number, zero, negative, over the largest value, or not an address for
-  `NENO_BIND`) prints one line on stderr and the default is used.
 - The same table is in `README.md` under "Settings".
 
-Example: `NENO_MAX_BODY=10000000 NENO_TIMEOUT_SECS=30 NENO_BIND=127.0.0.1 ./app`
+Example: `NENO_HOST=127.0.0.1 NENO_PORT=9000 NENO_DB=app.log ./app`
 
-## Runtime settings
+## Settings of a built program
 
-| Setting | Default | Largest value | What it sets | Answer a client gets |
-|---|---|---|---|---|
-| `NENO_MAX_BODY` | 1048576 | 1073741824 | request body bytes | 413 |
-| `NENO_MAX_HEADER_BYTES` | 16384 | 67108864 | request line plus headers, bytes (the buffer is allocated at this size) | 431 |
-| `NENO_MAX_HEADERS` | 128 | 1048576 | number of request headers | 431 |
-| `NENO_MAX_URL` | 2048 | 1048576 | request path and query, bytes (one less is usable) | 414 |
-| `NENO_MAX_PARAMS` | 32 | 65536 | `:name` parameters in one route | the route never matches |
-| `NENO_MAX_REPLY_HEADER_BYTES` | 2048 | 16777216 | reply headers a handler sets (header, redirect, CORS, Allow), bytes together | a header that does not fit is left out |
-| `NENO_MAX_ROWS` | not set | 1073741824 | rows one `find all` returns | the list is cut at the cap |
-| `NENO_BACKLOG` | 128 | 1048576 | connections waiting to be accepted | the system refuses more |
-| `NENO_TIMEOUT_SECS` | 5 | 86400 | read and write time for one client socket | the connection is dropped |
-| `NENO_BIND` | 0.0.0.0 | | IPv4 address the program listens on (all interfaces by default) | |
-| `NENO_TOKEN_DAYS` | 30 | 36500 | life of a signed token | the token stops being accepted |
-| `NENO_MAX_SECRET` | 64 | 1048576 | bytes of `NENO_SECRET` that are used | the rest is ignored, and one line on stderr at start says so |
-| `NENO_PBKDF_ITERATIONS` | 10000 | 1000000 | password hashing rounds for new hashes (older hashes keep their own count) | |
-| `NENO_MAX_CORS_ORIGIN` | 256 | 1048576 | bytes of the `allow requests from` origin | cut |
-| `NENO_DB_BUSY_MS` | 2000 | 3600000 | how long a database call waits for a lock | the call fails |
-| `NENO_DB_JOURNAL` | unset (SQLite: `delete`) | `delete`, `truncate`, `persist`, `memory`, `wal`, `off` | how SQLite journals a commit; `wal` makes commits much cheaper | a value that is not in the list is reported and ignored |
-| `NENO_DB_SYNC` | unset (SQLite: `full`) | `full`, `normal`, `off` | how a commit is forced to disk; `full` forces every commit, `normal` and `off` are faster (with `wal`, `normal` keeps the file consistent) | a value that is not in the list is reported and ignored |
-| `NENO_MAX_STACK` | 16 | 65536 | values a handler holds at once while evaluating | the request fails with 500 |
-| `NENO_MAX_HELD` | 24 | 65536 | names held per request (`the item`, `the todos`, ...) | the request fails with 500 |
-| `NENO_MAX_JSON_VALUES` | 256 | 16777216 | JSON values remembered per request so replies are not quoted twice | the value is quoted as text |
-| `NENO_MAX_BEFORES` | 256 | 1048576 | `before` rules in one program | the program does not start (a dropped rule could be an access check) |
-| `NENO_REQUEST_SECS` | 60 | 86400 | total time to read one request, and the same again to write its reply (`NENO_TIMEOUT_SECS` restarts on every byte, so one byte every few seconds held the only worker for ever) | 408 when reading, the connection is dropped when writing |
-| `NENO_MAX_PASSWORD` | 1024 | 1048576 | bytes of a password that `hash` or `matches` takes | 422 "the password is too long" when hashing, no match when checking |
-| `NENO_MIN_SECRET` | 16 | 1048576 | least bytes of `NENO_SECRET` | the program does not start (exit 77) and says why |
-| `NENO_STATIC_MAX_AGE` | not set | 31536000 | seconds browsers may keep a served file; not set means `Cache-Control: no-cache` (every file also has `X-Content-Type-Options: nosniff`) | |
-| `NENO_FILES` | `.` (the folder the program starts in) | | the folder the file sentences (`read the bytes of the file`, `write ... to the file`) work in; a path with a leading `/` or a `..` part is refused | the step fails with a message on stderr |
-| `NENO_MAX_BUFFER` | 67108864 (64 MiB) | 2147483648 | bytes in one buffer (`make a buffer of N bytes`) | the step fails with a message on stderr |
-| `NENO_MAX_LOOP` | 16777216 | 1099511627776 | passes of one `for each` | the step fails with a message on stderr |
+| Setting | Default | What it sets |
+|---|---|---|
+| `NENO_PORT` | the port in the source | port to listen on; when set it wins over the number in `serve on port` |
+| `NENO_HOST` | `0.0.0.0` (all interfaces) | the IPv4 address to listen on, for example `127.0.0.1` for this machine only |
+| `NENO_DB` | `store.log` in the folder you start the program in | the data file, one append-only file for all tables. Give a name relative to the folder you start the program in |
+| `NENO_FILES` | the folder you start the program in | the folder `read the bytes of the file` reads from and `write ... to the file` writes into |
+| `NENO_SECRET` | random for each run | the key that signs tokens; the first 64 bytes are used |
+| `NENO_TOKEN_DAYS` | 30 | how many days a signed token lasts |
+| `NENO_PBKDF_ITERATIONS` | 10000 | password hashing rounds for new hashes |
+| `NENO_MIN_SECRET` | 16 | least bytes of `NENO_SECRET`. A shorter secret stops the program at start with exit 77 and a message that says why. Whole numbers from 1 to 1048576 |
+| `NENO_MAX_PASSWORD` | 1024 | most bytes of a password that `hash` or `matches` takes: a longer one is answered 422 "the password is too long (over N bytes)" when hashing, and does not match when checking. 1 to 1048576 |
+| `NENO_MAX_ROWS` | not set | most rows one `find all` returns; the list is cut at the cap. 1 to 1073741824 |
+| `NENO_STATIC_MAX_AGE` | not set | seconds a browser may keep a served file (`Cache-Control: public, max-age=N`); not set means `Cache-Control: no-cache`. 1 to 31536000 |
+| `NENO_BACKLOG` | 128 | connections waiting to be accepted. 1 to 1048576 |
+| `NENO_MAX_BUFFER` | 67108864 (64 MiB) | most bytes `read the bytes of the file` reads; a bigger file gives no value. 1 to 2147483648. It does not limit `make a buffer of N bytes` (see below) |
 
-Also settings: `NENO_DB` (database file), `NENO_SECRET` (token key) and `--log`.
+- A value that is not a whole number in the range is ignored and the default is used (0.1.1 also printed a line about it).
+- The secret is checked when a program that serves starts.
+- If the data file cannot be opened the program says so on standard error and stops.
+- Without `NENO_SECRET` everyone is logged out each time the program restarts. Set it for anything real
+  (`docs/production.md`).
+- The files named by `serve the files in "folder"` are read from that folder, relative to the folder you
+  start the program in.
 
-## Tool settings
+## Limits that are fixed
+
+These are the same in every program. They are not settings.
+
+| What | Limit | Answer a client gets |
+|---|---|---|
+| Request body | 1,048,576 bytes | 413 |
+| Request line and headers | 16,383 bytes, 128 headers | 431 |
+| Path and query | 2,046 bytes | 414 |
+| A request body sent in chunks | not supported, send a `Content-Length` | 501 |
+| A request that does not arrive in time | 30 seconds from the first byte | 408 |
+
+## What 0.2 does with the limits of 0.1.1
+
+| 0.1.1 setting | 0.2 |
+|---|---|
+| `NENO_MAX_LOOP` | not restored. The passes of `for each` and `repeat while` are counted by the instruction groups the model writes, not by a phrase of the runtime, so there is no place to count them without changing a group. A loop runs until it ends; use `--time` or a signal to stop a program that loops for ever. |
+| `NENO_MAX_BUFFER` on `make a buffer of N bytes` | not restored for the same reason: the buffer group has one fixed ceiling (sizes of 2^47 bytes and more stop the program) and no setting. Only the file read has the setting. |
+| `NENO_MAX_STACK`, `NENO_MAX_HELD` | not needed. A 0.2 handler holds its values in named slots of its own frame, with no table to fill; the only limit is the program stack, 8 MiB. |
+| `NENO_MAX_JSON_VALUES` | not needed. 0.2 keeps no table of the values already quoted; a value carries its own kind. |
+| `NENO_MAX_BEFORES` | not needed. The `before` rules are lines of a table the linker writes into the program, with no count to exceed. |
+| `NENO_MAX_PARAMS` | fixed: the names and values of the `:name` parts of one route share 4,096 bytes; a route that would need more never matches (as 0.1.1 did past its cap). The path itself is at most 2,046 bytes, so this is only reached with very long parameter names. |
+| `NENO_MAX_REPLY_HEADER_BYTES` | fixed: 8,192 bytes together for the headers a handler sets; a header that does not fit is left out (as 0.1.1). |
+| `NENO_MAX_CORS_ORIGIN` | fixed: the three `allow requests from` header lines share 1,024 bytes, which leaves about 880 for the origin. A longer origin stops the program at start with a message (0.1.1 cut it). |
+| `NENO_MAX_SECRET` | fixed at 64 bytes; a longer `NENO_SECRET` is announced on standard error at start. |
+
+## Settings of the `neno` tool
 
 | Setting | What it sets |
 |---|---|
-| `neno run --time SECONDS` | how long `neno run` keeps the program up (default 60 s); `--time 0` or `--forever` runs until Ctrl-C |
-| `neno run --direct` | runs the built program directly; without it `neno run` uses the sandbox |
+| `NENO_HOME` | the install folder, instead of `~/.neno` |
+| `NENO_MODEL` | the model file when `--model` is not given |
+| `NENO_PLUGINS` | the folder searched first for `use the NAME plugin` (same as `--plugins`) |
+| `NENO_JOBS` | cores used to read lines, instead of half the machine (`--jobs` wins) |
+| `NENO_NO_CACHE` | `1` turns the line cache off |
+| `NENO_TARGET` | the machine to build for: `linux-arm64` or `linux-x86` (same as `--target`) |
+| `neno run --time SECONDS` | how long `neno run` keeps the program up (default 60); `--time 0` or `--forever` runs until Ctrl-C |
+| `neno run --direct` | runs the built program without the sandbox |
+
+The settings of the installer (`NENO_HOME`, `NENO_NO_MODIFY_PATH`, `NENO_MODEL`) are in `README.md` under "Other ways to install".

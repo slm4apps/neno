@@ -1,0 +1,139 @@
+# tests block if, otherwise, one-line if, comparisons, missing values, nesting, and phrase returns
+use the test plugin
+
+define "pick" taking n
+  if the n is at least 5, give back 1
+  give back 0
+
+when the program starts
+  remember 3 as n
+  remember 0 as r
+  if the n is 3
+    remember 1 as r
+  do "test.same" with "block if runs its indented lines", the r and 1 as x
+
+  remember 0 as r
+  if the n is 4
+    remember 1 as r
+  otherwise
+    remember 2 as r
+  do "test.same" with "otherwise runs when if is false", the r and 2 as x
+
+  remember 0 as r
+  if the n is 3
+    remember 1 as r
+  otherwise
+    remember 2 as r
+  do "test.same" with "if branch runs instead of otherwise", the r and 1 as x
+
+  remember 0 as r
+  if the n is 3, remember 1 as r
+  do "test.same" with "one-line if runs", the r and 1 as x
+
+  remember 0 as r
+  if the n is 4, remember 1 as r
+  do "test.same" with "one-line if stays false", the r and 0 as x
+
+  remember 0 as r
+  if the n is 3
+    remember 1 as r
+  do "test.same" with "is matches equal number", the r and 1 as x
+
+  remember 0 as r
+  if the n is 4
+    remember 1 as r
+  do "test.same" with "is rejects different number", the r and 0 as x
+
+  remember 0 as r
+  if the n is not 4
+    remember 1 as r
+  do "test.same" with "is not matches different number", the r and 1 as x
+
+  remember 0 as r
+  if the n is not 3
+    remember 1 as r
+  do "test.same" with "is not rejects equal number", the r and 0 as x
+
+  remember 0 as r
+  if the n is more than 2
+    remember 1 as r
+  do "test.same" with "is more than lower number", the r and 1 as x
+
+  remember 0 as r
+  if the n is more than 3
+    remember 1 as r
+  do "test.same" with "is more than rejects equal number", the r and 0 as x
+
+  remember 0 as r
+  if the n is less than 4
+    remember 1 as r
+  do "test.same" with "is less than higher number", the r and 1 as x
+
+  remember 0 as r
+  if the n is less than 3
+    remember 1 as r
+  do "test.same" with "is less than rejects equal number", the r and 0 as x
+
+  remember 0 as r
+  if the n is at least 3
+    remember 1 as r
+  do "test.same" with "is at least equal number", the r and 1 as x
+
+  remember 0 as r
+  if the n is at least 4
+    remember 1 as r
+  do "test.same" with "is at least rejects higher number", the r and 0 as x
+
+  remember 0 as r
+  if the n is at most 3
+    remember 1 as r
+  do "test.same" with "is at most equal number", the r and 1 as x
+
+  remember 0 as r
+  if the n is at most 2
+    remember 1 as r
+  do "test.same" with "is at most rejects lower number", the r and 0 as x
+
+  remember the unset as gone
+  remember 0 as r
+  if the gone is not "hello"
+    remember 1 as r
+  do "test.same" with "is not is true for a missing value", the r and 1 as x
+
+  remember 0 as r
+  if the n is 4
+    remember 1 as r
+  otherwise
+    if the n is at least 3
+      remember 2 as r
+  do "test.same" with "nested if runs inside otherwise", the r and 2 as x
+
+  remember 0 as r
+  if the n is 4
+    remember 1 as r
+  otherwise
+    if the n is at least 4
+      remember 2 as r
+  do "test.same" with "nested if can be false inside otherwise", the r and 0 as x
+
+  remember "hello" as word
+  remember 0 as r
+  if the word is "hello"
+    remember 1 as r
+  do "test.same" with "text is hello", the r and 1 as x
+
+  remember 0 as r
+  if the word is "world"
+    remember 1 as r
+  do "test.same" with "text is not another word", the r and 0 as x
+
+  do "pick" with 5 as answer
+  do "test.same" with "pick accepts five", the answer and 1 as x
+
+  do "pick" with 4 as answer
+  do "test.same" with "pick rejects four", the answer and 0 as x
+
+  do "pick" with 8 as answer
+  do "test.same" with "pick accepts a number above five", the answer and 1 as x
+
+  do "test.done" as x

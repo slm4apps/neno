@@ -8,45 +8,45 @@ The shell checks what the model writes and catches wrong output it can recognise
 
 There are three places where something can go wrong.
 
-<img src="img/how-it-works.svg" alt="Five steps from English to a program: (1) your English lines, (2) the shell splits the source and names your texts, (3) the model writes call chunks, (4) the shell checks, places and links them with the C runtime, (5) one native program." width="800">
+<img src="img/how-it-works.svg" alt="Five steps from English to a program: your English lines, the shell splits the source and names your texts, the model writes the machine code, the shell checks, places and links it, one native program." width="800">
 
 ### 1. The build machine
 
-This is the machine where you run `neno build`. It runs the shell, the model, and your C compiler.
+This is the machine where you run `neno build`. It runs the shell and the model. There is no C compiler
+or linker in the build.
 
 - **The model is not trusted.** Whatever it writes is checked before it is used. A unit of code is
-  accepted only if it is exactly a fixed start, then a list of 12 byte pieces that each match one
-  entry of a fixed table of runtime calls, then a fixed end. A byte sequence that is not that is
-  refused. So the model cannot write an arbitrary instruction. It can choose which known pieces to
-  use and in what order, and that is where it can be wrong. Your texts and numbers are named by the
-  shell, and the model gives back the name, never the characters, so a text cannot be miscopied. The
-  shell also checks that every text and number of your line is used, and that no text appears that
-  is not in your line.
+  accepted only if it is a list of fixed instruction groups, each one an entry of a fixed table, with
+  the data words left for the shell to fill. A byte sequence that is not that is refused. So the model
+  cannot write an arbitrary instruction. It can choose which known groups to use and in what order, and
+  that is where it can be wrong. Your texts and numbers are named by the shell, and the model gives back
+  the name, never the characters, so a text cannot be miscopied. The shell also checks that every text
+  and number of your line is used, and that no text appears that is not in your line.
 - **Your source is trusted as much as any program you write.** A Neno file is a server program.
   Building it does not run it.
-- **`serve the files in "folder"`** embeds the files of a folder. The folder must be inside the
-  folder of the source file. A path with `..`, an absolute path, a folder that is really a link to
+- **`serve the files in "folder"`** writes the files of a folder next to the program. The folder must be
+  inside the folder of the source file. A path with `..`, an absolute path, a folder that is really a link to
   somewhere else, any link inside it, and any file whose name starts with a dot (`.env`, `.git`) are
   left out, with a note.
 - **Temporary files** go in a private folder (mode 0700) made for the build and removed at the end.
 - **The model file** is data. See "Supply chain".
-- Your C compiler and linker, and the SQLite library of the system, are trusted as they are for any
-  build.
+- **Plugins** are Neno source that is put in your program. Each one is locked by its sha256 in the lock
+  file, and a plugin that has changed is refused.
 
 ### 2. The run machine
 
 This is where the built program serves requests, usually on the internet.
 
-- The program is a native executable with a C runtime for HTTP, JSON, storage, password
-  hashing and tokens. It takes requests from anyone who can reach its port.
-- It sets what a request can cost: body size, header size, URL length, number of headers, time to
-  read a request and to write a reply, rows, and more. All are settings with defaults, listed in
-  `docs/settings.md`. A request over a setting gets a clear answer (for example 413, 414, 431, 408).
+- The program is a native executable. The server, HTTP, JSON, storage, password hashing and tokens in it
+  are Neno code the model wrote. It takes requests from anyone who can reach its port.
+- A request has fixed limits: body size (1,048,576 bytes), header size and number, URL length, and the time
+  it may take to arrive. A request over a limit gets a clear answer (413, 431, 414, 408, or 501 for a body sent
+  in chunks). They are listed in `docs/settings.md`.
 - Passwords are stored as salted PBKDF2 hashes, and login takes about the same time for an unknown
   email as for a wrong password. Tokens are signed HS256 tokens. Salts, keys and random codes come from
-  the system's random source, and the program stops rather than fall back to something guessable.
-- The SHA-256, HMAC and PBKDF2 code passes the published test vectors (NIST, RFC 4231, RFC 7914, and
-  the HS256 example in RFC 7515: 102 cases).
+  the system's random source.
+- The SHA-256, HMAC and PBKDF2 code passes published test vectors, and ships with its own tests
+  (`plugins02/crypto.test.neno`, `plugins02/login.test.neno`).
 - Put a proxy in front of the program (`docs/production.md`).
 - By default it listens on every network interface. `docs/production.md` shows how to change that
   and what else to set before you put one on the internet.
@@ -55,24 +55,23 @@ This is where the built program serves requests, usually on the internet.
 
 - The shell has **no third party packages**: its lock file lists one package, `neno` itself. The
   inference engine is plain Rust. There is nothing to be hijacked in a package registry.
-- The runtime uses the C library and SQLite, and nothing else. On macOS it uses the SQLite that comes
-  with the system. An Android build compiles in the SQLite amalgamation that you give it.
+- A built program needs no C library, no SQLite and no other library.
 - The model file `.nmw` is **not a pickle** and cannot run code. It is a small binary file: a marker,
   five numbers and a list of floating point weights. The loader checks the marker and that the header
   matches the size of the file before it reads anything (`docs/reference.md`, "The model file").
 - The training data is generated by programs, not scraped.
-- Install builds the shell from source on your machine with `cargo`. `install.sh` checks the sha256 of the
-  model file before it installs it. If you give it a model file from somewhere else, only use a place
+- The installer needs `curl` (or `wget`) and `tar`, and checks the sha256 of the program and of the
+  model file before it installs them. If you give it a model file from somewhere else, only use a place
   you trust and compare its sha256 with the published one.
 
 ## What the sandbox covers
 
-`neno run` starts the built program inside a sandbox (macOS only).
+`neno run` starts the built program inside a sandbox.
 
-- It blocks network connections other than to this machine.
-- It blocks writing outside a scratch folder.
+- On Linux, with `bwrap` (bubblewrap) installed and allowed, the file system is read-only except a scratch folder.
+  Without it only the time limit and the scratch folder apply, and `neno` says so when it starts.
+- The network is not restricted on Linux.
 - Reads are allowed.
-- The program's database is in memory only.
 
 A program made with `neno build` and run any other way, including every program you deploy, runs as a
 normal process; `docs/production.md` shows how to set it up. `neno run --direct` runs without the
@@ -96,31 +95,26 @@ the wrong thing on some requests. The worst place for one is a line that decides
 what.
 
 The release gate builds fresh held-out blocks, runs the programs the model built against requests
-worked out from the source, and counts each outcome. It measures the model's part: the call chunks it
-writes for each statement. It does not measure the C runtime those chunks call; the
-runtime is the same in every program and is covered in section 2 above. The final numbers for this
-release are below.
+worked out from the source, and counts each outcome. It measures the model's part: the code it
+writes for each statement. The routines underneath (server, JSON, storage, passwords, tokens) are Neno
+programs with their own tests, listed in section 2 above. The final numbers for this release are below.
 
-Release gate: seven held-out sets of 800 blocks, 5,600 blocks in all, built fresh with the shell as shipped (with the shell's chain and table splitting on and the confidence question at 0.9): 5,600 exact, 0 caught, 0 same, 0 silent.
+Release gate: 1,800 freshly generated held-out blocks, built with the shell as shipped and the confidence question at 0.9: 1,800 exact, 0 silent.
 
-The same seven sets built without the shell's splitting of chains and tables, with the model alone: 5,600 of 5,600 blocks exact (800 in each set), 0 caught, 0 same, 0 silent.
+Example and test programs: 26 of 27 built byte for byte like the reference.
 
-On eight held-out sets of lines (400 lines each, never seen in training), the model wrote 3,187 of 3,200 (99.6%).
-
-<img src="img/gate-result.svg" alt="Release gate result: 5,600 blocks, 5,600 exact, 0 caught, 0 same, 0 silent." width="800">
+<img src="img/gate-result.svg" alt="Release gate result: 1,800 held-out blocks, 1,800 exact." width="800">
 
 How to read the numbers:
 
 - A count of silent miscompiles is a count of that run. Read one run as one measurement.
 - The blocks come from the same generator that made the training data, in held-out variations.
 - A confidence check also asks you about lines the model is unsure of, and the gate counts those as
-  caught. Building the example apps for these pages asked no question (see `docs/errors.md` for what a
-  question looks like).
+  caught (see `docs/errors.md`).
 - Every silent case is looked at by class, then dealt with in the checks or in the model, and added
   to the gate.
 
-The same source, lock file, model and shell give the same code for each line on the same type of
-machine.
+The same source, lock file, model and shell give the same code for each line.
 
 ### What you can do about it
 
@@ -152,7 +146,7 @@ repository, and send:
 
 1. the source line (and the table declarations above it),
 2. the output of `neno build FILE --show`,
-3. the `.nmw` file's sha256 (`shasum -a 256 MODEL.nmw`) and `neno --version`,
+3. the `.nmw` file's sha256 (`sha256sum MODEL.nmw`) and `neno --version`,
 4. the request you sent, what you expected, and what you got.
 
 Our playbook is to confirm it, add it to the gate, publish an advisory if it could affect other
@@ -163,5 +157,6 @@ people's data, and fix it with a new check or a new model. A miscompile that is 
 - Tokens are signed HS256 tokens that last `NENO_TOKEN_DAYS` days (30 by default). Changing
   `NENO_SECRET` invalidates all of them.
 - For TLS, use a proxy (`docs/production.md`).
-- The runtime serves one connection at a time, and a slow client is dropped when a time setting runs
-  out; `docs/settings.md` has `NENO_TIMEOUT_SECS` and `NENO_REQUEST_SECS`.
+- The program serves one connection at a time. A request that does not arrive within 30 seconds of its
+  first byte gets 408 and the connection is closed (`docs/settings.md`). A proxy that reads the whole
+  request before passing it on protects it from slow clients.

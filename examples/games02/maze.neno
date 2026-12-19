@@ -1,0 +1,70 @@
+# Maze solver: breadth first search with a queue in a buffer on an 8 by 8 maze (S start, E exit, # wall), then the shortest path is drawn with *.
+# Only 0.2 can express it (the search runs until the queue is empty).
+remember "S...#...##.#.##.....#.#.#.#.#.#...#.#.....#.#####.#.....#..#.#.E" as maze
+make a buffer of 64 bytes as queue
+make a buffer of 64 bytes as seen
+make a buffer of 64 bytes as back
+make a buffer of 64 bytes as drawn
+remember 0 as head
+remember 0 as tail
+
+define "visit" taking cell and from_cell
+  remember the byte at the cell of maze as ch
+  remember the byte at the cell of seen as already
+  if the ch is 35, give back 0
+  if the already is more than 0, give back 0
+  put the byte 1 at the cell of seen
+  put the byte the from_cell at the cell of back
+  put the byte the cell at the tail of queue
+  calculate the tail plus 1 as tail
+  give back 1
+
+define "expand" taking cell
+  calculate the cell shifted right by 3 as row
+  calculate the cell and bits 7 as col
+  if the row is more than 0
+    calculate the cell minus 8 as next
+    do "visit" with the next and the cell as ignore
+  if the row is less than 7
+    calculate the cell plus 8 as next
+    do "visit" with the next and the cell as ignore
+  if the col is more than 0
+    calculate the cell minus 1 as next
+    do "visit" with the next and the cell as ignore
+  if the col is less than 7
+    calculate the cell plus 1 as next
+    do "visit" with the next and the cell as ignore
+
+when the program starts
+  remember 0 as start
+  remember 63 as goal
+  put the byte 1 at 0 of seen
+  put the byte 0 at 0 of queue
+  remember 1 as tail
+  repeat while the head is less than the tail
+    remember the byte at the head of queue as cell
+    calculate the head plus 1 as head
+    do "expand" with the cell
+  remember the byte at the goal of seen as reached
+  if the reached is 0
+    log "no way out"
+  otherwise
+    remember 0 as i
+    repeat while the i is less than 64
+      put the byte the byte at the i of maze at the i of drawn
+      calculate the i plus 1 as i
+    remember the goal as pos
+    remember 0 as steps
+    repeat while the pos is not 0
+      put the byte 42 at the pos of drawn
+      remember the byte at the pos of back as pos
+      calculate the steps plus 1 as steps
+    put the byte 42 at 0 of drawn
+    join "steps " and the steps as shown
+    log the shown
+    remember 0 as row
+    repeat while the row is less than 8
+      calculate the row times 8 as lo
+      calculate the lo plus 8 as hi
+      log the part of the drawn from the lo to the hi
+      calculate the row plus 1 as row

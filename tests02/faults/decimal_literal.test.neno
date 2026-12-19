@@ -1,0 +1,11 @@
+# FOUND FAULT (19 Dec 2026): docs/language-guide.md says "Numbers can have decimals, such as 2.5", but a decimal number written in a line
+# is refused when the build runs: "number 2.5: not a number". (Decimals as texts "2.5" and the results of divided by work.)
+# This test passes when `remember 2.5 as d` builds and holds 2.5.
+use the test plugin
+
+when the program starts
+  remember 2.5 as d
+  do "test.same" with "decimal literal", the d and "2.5" as x
+  calculate the d plus 0.5 as e
+  do "test.same" with "decimal literal in calculate", the e and 3 as x
+  do "test.done" as x

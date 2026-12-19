@@ -1,43 +1,38 @@
 # Changelog
 
-## 0.1.1, tools and plugins in Neno
+## 0.2.0, the model writes the whole program
 
-Release notes for 0.1.1 are this entry. 0.1.1 adds the sentences needed to write tools and plugins in Neno itself, and a new model file that reads them. Programs that run once, and servers, build the same way as before.
+Release notes for 0.2.0 are in [`docs/release-0.2.0.md`](docs/release-0.2.0.md).
 
-**One thing can stop a 0.1.0 program from building.** Ten words are now reserved and can no longer be the name of a table, a field, a held value or a parameter: `length`, `bits`, `byte`, `bytes`, `buffer`, `argument`, `first`, `file`, `program` and `current`. A 0.1.0 program that uses one of them as a name no longer builds. Rename the name (for example `file` to `upload`) and build again. None of the examples that came with 0.1.0 uses one. The language version stays 3 and the ABI version stays 1.
+The model writes the code of every line of your source and the routines under it. There is no C runtime and no C compiler in the build: the server, JSON, storage, passwords, text and bytes helpers, the assembler and the linker are written in Neno. The shell reads your source, names your strings, places them and links.
 
 Language:
 
-- Values: `remember V as NAME` and `calculate A plus B as NAME`, with `minus`, `times`, `divided by`, `remainder`, `and bits`, `or bits`, `xor bits`, `shifted left by` and `shifted right by`. Hex numbers such as `0xFF`.
-- Loops: `for each X in the LIST` and `for each X from A to B` (both ends included; at most `NENO_MAX_LOOP` passes).
-- Bytes: `make a buffer of N bytes as NAME`, `the byte at P of NAME`, `put the byte V at P of NAME` and `the length of V`.
-- Files and the command line: `read the bytes of the file V as NAME`, `write V to the file P`, `write the first N bytes of V to the file P`, `the argument N` (the words after `--`) and `stop with the error V and N`. Paths are relative to `NENO_FILES`; a path with a leading `/` or a `..` part is refused.
-- Programs that run once: `when the program starts`. A program with a start block needs no `serve on port`; it exits 0, or 1 when a step fails, or N after `stop with the error V and N`.
-- Your own phrases: `define "NAME" taking A and B`, `give back V` and `do "NAME" with A and B as R`. A phrase cannot call itself, calls nest at most 64 deep, and names a phrase sets belong to that call unless they were made at program level.
-- Plugins: `use the NAME plugin` reads `plugins/NAME.neno` next to the program, then `~/.neno/plugins/`. The lock file pins each plugin by sha256 (a `plugin NAME SHA256` line), and a changed plugin stops the build until you accept it. A plugin holds `define` and `when the program starts` blocks and does not use other plugins.
-- `add a row to T with F as V and G as W` adds a row from held values.
-- `remember` and `make a buffer` at program level (outside every block) are shared by every handler and phrase.
-- The new sentences can be used after `if CONDITION,` and under `otherwise`.
+- `repeat while CONDITION` loops, and `for each X in the LIST` in the body of a handler or phrase. Neno is Turing complete.
+- Values and your own phrases: `remember V as NAME`, tables `kept in memory`, `define "NAME" taking A and B`, `give back V`, `do "NAME" with A and B as R`.
+- Exact decimals: numbers are held as whole numbers of the smallest unit, with `divided by`, `remainder` and `round V to N decimals as NAME`. A calculation can differ from 0.1, which used floating point.
+- Comparisons in `find ... whose`: `is less than`, `is more than`, `contains`.
+- Plugins written in Neno: `use the NAME plugin`. The default plugins (store, json, crypto, text, bytes, request, reply, rows, login, system) are Neno source built with your program.
 
-Fixes:
+Build and tools:
 
-- `set the header "X"` replaces an earlier header of the same name, and a set `Content-Type` replaces the default.
-- `if there is none` is true after `find all` with an empty result.
+- Hosts and output: Linux on arm64 and on x86-64. Programs run on Linux. The x86-64 programs are made by writing each operation the model chose in the x86-64 instructions for it.
+- Installer needs `curl` (or `wget`) and `tar`; no compiler, no Rust.
+- Data lives in an append-only file per table; there is no SQLite.
+- The assembler (arm64 and x86-64) and the linker are written in Neno.
+- `neno test` runs `*.test.neno` files.
+- Fixed sizes are build-time errors with a plain message.
+- Model GGUF: `neno.gguf` for llama.cpp (llama architecture, 265-token byte vocabulary), token-equal to the built-in engine on 28 of 28 test lines.
 
-Tool and runtime:
+Model: about 0.5 million parameters (504,704), 2,018,843 bytes, context 16,384 tokens. Gate: 1,800 of 1,800 blocks exact, 0 silent.
 
-- `neno --version` prints `NENOW7` as the newest model marker; the shell reads `NENOW1` to `NENOW7`.
-- A built program reads three more settings: `NENO_FILES` (default `.`), `NENO_MAX_BUFFER` (default 64 MiB) and `NENO_MAX_LOOP` (default 16,777,216).
-- Exit code 72 now means neither a `serve on port` sentence nor a start block. After `--` a built program takes its own arguments.
-- The installers (`install.sh`, `install.ps1`) install 0.1.1 and its model.
+Changed from 0.1.1 (everything else works as before; full list in [`docs/settings.md`](docs/settings.md) and [`docs/reference.md`](docs/reference.md)):
 
-Model: a new model file, marker `NENOW7`, the same size as 0.1.0 (504,704 parameters). On eight held-out sets of lines it never saw in training (400 lines each), it wrote 3,187 of 3,200 (99.6%). Whole programs and the release gate: 17 of 17 built exactly as the reference does and printed their expected output, 0 caught, 0 silent; 5,600 of 5,600 blocks exact, 0 caught, 0 same, 0 silent.
-
-Known limit: A `whose` filter that compares with `true`, `false` or a number (for example `whose done is false`) is refused by the checks: the build stops with a message and nothing wrong is built. Write the value as text or rephrase the line. A later version fixes this.
-
-Examples: `examples/games/` (Game of Life, tic-tac-toe and hangman) and `examples/tools/` (`sum-bytes.neno`, and `translate-x86.neno`, an arm64 to x86-64 translator checked on two test units).
-
-Docs: the language guide, reference, settings, errors, compatibility and FAQ describe the new sentences, settings and messages.
+- Hosts: Linux arm64 and x86-64. The macOS and Windows downloads come back in 0.2.1; on Windows use WSL.
+- `--target android-arm64` builds the Linux arm64 program, which runs on an arm64 phone. `--cc` and `--sqlite-c` are accepted and do nothing.
+- Settings: `NENO_BIND` is now `NENO_HOST` (with `NENO_PORT`). `NENO_DB` names the data file, not a SQLite file. `NENO_DB_BUSY_MS`, `NENO_DB_JOURNAL` and `NENO_DB_SYNC` are gone with SQLite. Body, header, URL and time limits are fixed values (listed in the settings page). `NENO_MAX_LOOP` is not read: a loop runs until its condition ends; stop a program that loops for ever with `--time` or a signal.
+- Reserved words: `caller repeat while kept memory position part field address system background connection stack`. A 0.1.1 program that uses one as a name stops with a message.
+- Numbers are exact decimals (see above), so a calculation can give a different last digit than 0.1.1.
 
 ## 0.1.0, first public release
 
@@ -49,5 +44,5 @@ C runtime into one native program. Every setting and its default is in `README.m
 
 - `neno build`, `neno run`, `neno dev`, `neno info`, `neno help` and `neno --version`.
 - Tables, routes, JSON replies, validation, sign up and login, and serving a folder of static files.
-- Host: macOS on Apple silicon, Linux (x86-64, arm64) and Windows 11 (x86-64). Targets: macOS arm64, Linux arm64 and Android arm64.
+- Host: macOS on Apple silicon. Targets: macOS arm64 and Android arm64.
 - Example apps in `examples/`.

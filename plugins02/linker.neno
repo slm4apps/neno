@@ -1,0 +1,3280 @@
+# linker: today's linker of tools/native/link.py (the Linker class and link()) written in Neno, so that no Python is needed in 0.2. It reads a plain binary description on its input and writes the
+# blob and the phrase offsets on its output. Byte for byte what link.py makes (test: tools/tests/linker02/linker_test.py). On bad input or a link error it writes one line to the error output and
+# ends with status 2. The format of the input and of the answer is written at the top of the test.
+# What it decides itself: the slot of every name, the colouring of the slots of a frame, the hidden slots of loops and ifs, the order of the phrases, the pending handlers, the pool of texts and
+# number words after each phrase, the addresses, the patches of every fill-in place and the joining of the pieces. What it is given: the group table of the target (bytes and fill-in places of
+# every group), the ops (strings, children, roles), the units of the program exactly as link() gets them, and the COMPILED pieces that link() makes by calling the compiler in the middle:
+# the `main tail` (three variants, this program picks the one that its own decisions need) and the dispatch phrases (compiled from the handlers it registered). Without Python: the dispatch
+# phrases come from a second run: this program is run once with no dispatch units, it says which handlers the program registered (the request in the answer), the source of the dispatch
+# phrases is written from the request and compiled, and the program is run again with the compiled phrases. That is why the answer carries the request.
+# Not ported: the test mode of Linker (log_pop@test, the brk stub for missing phrases): programs are linked with test False, which is what every program file gets.
+# Numbers are 64 bit; a right shift fills with zeros, so a distance that may be negative is only ever used through a bit mask (the low bits of a shifted two's complement number are the same).
+# Nothing is cut silently: a table that is full is an error that says which.
+#
+# Memory: one table buffer lk of 12 regions of 4 MB, addressed by word (4 bytes little endian) number or by byte; lk_in the input; lk_cb the blob; lk_tr the answer; lk_chunk the writes.
+# State slots (words from 0 of lk): 0 input size, 1 target, 2 blob length, 3 number of ops, 4 number of groups, 5 units used, 6 unit ops used, 7 unit strings used, 8 kids used,
+# 9 arena end (bytes), 10 ids used, 11 program level names (glob), 12 gb (the slots before the program level names), 13 frame count, 14 frame top, 15 frame hid_next, 16 frame has hid_end,
+# 17 frame hid_end, 18 frame generation, 19 mark of the fix list, 20 pending head, 21 pending tail, 22 handler number, 23 current handler (name id), 24 handlers registered, 25 background names,
+# 26 ends, 27 pool number, 28 last unit, 29 places used, 30 group bytes used, 31 32 33 free hidden blocks of 1, 2, 3 slots, 34 fix used, 35 phrases laid, 36 37 38 tail unit 1 2 3 (+1, 0 none),
+# 39 dispatch units, 40 message length, 41 offsets used (places), 42 blocks, 43 zinfo present, 44 zinfo start, 45 zinfo group, 50 input position, 51 call rows, 60 ... name ids (see lk.names).
+# The id of a text is its number in the table of texts; the record of an id (32 words) holds: 0 offset in the arena, 1 length, 2 program level index + 1, 3 slot, 4 slot stamp, 5 own stamp,
+# 6 phrase entry + 1, 7 arity + 1, 8 the op name that this phrase name stands for (back), 9 pool position + 1, 10 pool stamp, 11 12 13 14 colouring (first, last, flags, stamp),
+# 15 op number + 1, 16 group number + 1, 17 call row + 1, 18 call row + 1 by its number as text, 19 held name of a begin (pend) , 20 word kind or encoding code of this text.
+make a buffer of 50331648 bytes as lk
+make a buffer of 8388608 bytes as lk_in
+make a buffer of 8388608 bytes as lk_cb
+make a buffer of 4194304 bytes as lk_tr
+make a buffer of 65536 bytes as lk_chunk
+
+# ---------------------------------------------------------------- words
+define "lk.g" taking w
+  calculate the w shifted left by 2 as p
+  remember the byte at the p of lk as b0
+  calculate the p plus 1 as q
+  remember the byte at the q of lk as b1
+  calculate the p plus 2 as q
+  remember the byte at the q of lk as b2
+  calculate the p plus 3 as q
+  remember the byte at the q of lk as b3
+  calculate the b1 times 256 as b1
+  calculate the b2 times 65536 as b2
+  calculate the b3 times 16777216 as b3
+  calculate the b0 plus the b1 as b0
+  calculate the b0 plus the b2 as b0
+  calculate the b0 plus the b3 as b0
+  give back the b0
+
+define "lk.s" taking w and v
+  calculate the w shifted left by 2 as p
+  calculate the v and bits 255 as b
+  put the byte the b at the p of lk
+  calculate the v shifted right by 8 as v
+  calculate the v and bits 255 as b
+  calculate the p plus 1 as q
+  put the byte the b at the q of lk
+  calculate the v shifted right by 8 as v
+  calculate the v and bits 255 as b
+  calculate the p plus 2 as q
+  put the byte the b at the q of lk
+  calculate the v shifted right by 8 as v
+  calculate the v and bits 255 as b
+  calculate the p plus 3 as q
+  put the byte the b at the q of lk
+  give back 0
+
+# a word of the blob at a byte position
+define "lk.cg" taking p
+  remember the byte at the p of lk_cb as b0
+  calculate the p plus 1 as q
+  remember the byte at the q of lk_cb as b1
+  calculate the p plus 2 as q
+  remember the byte at the q of lk_cb as b2
+  calculate the p plus 3 as q
+  remember the byte at the q of lk_cb as b3
+  calculate the b1 times 256 as b1
+  calculate the b2 times 65536 as b2
+  calculate the b3 times 16777216 as b3
+  calculate the b0 plus the b1 as b0
+  calculate the b0 plus the b2 as b0
+  calculate the b0 plus the b3 as b0
+  give back the b0
+
+define "lk.cs" taking p and v
+  calculate the v and bits 255 as b
+  put the byte the b at the p of lk_cb
+  calculate the v shifted right by 8 as v
+  calculate the v and bits 255 as b
+  calculate the p plus 1 as q
+  put the byte the b at the q of lk_cb
+  calculate the v shifted right by 8 as v
+  calculate the v and bits 255 as b
+  calculate the p plus 2 as q
+  put the byte the b at the q of lk_cb
+  calculate the v shifted right by 8 as v
+  calculate the v and bits 255 as b
+  calculate the p plus 3 as q
+  put the byte the b at the q of lk_cb
+  give back 0
+
+# tables: a record of f words starting at a base, by number
+define "ir.g" taking id and f
+  calculate the id shifted left by 5 as w
+  calculate the w plus the f as w
+  calculate the w plus 3145728 as w
+  do "lk.g" with the w as v
+  give back the v
+
+define "ir.s" taking id, f and v
+  calculate the id shifted left by 5 as w
+  calculate the w plus the f as w
+  calculate the w plus 3145728 as w
+  do "lk.s" with the w and the v as z
+  give back 0
+
+define "op.g" taking op and f
+  calculate the op shifted left by 4 as w
+  calculate the w plus the f as w
+  calculate the w plus 1024 as w
+  do "lk.g" with the w as v
+  give back the v
+
+define "op.s" taking op, f and v
+  calculate the op shifted left by 4 as w
+  calculate the w plus the f as w
+  calculate the w plus 1024 as w
+  do "lk.s" with the w and the v as z
+  give back 0
+
+define "gr.g" taking grp and f
+  calculate the grp shifted left by 3 as w
+  calculate the w plus the f as w
+  calculate the w plus 32768 as w
+  do "lk.g" with the w as v
+  give back the v
+
+define "gr.s" taking grp, f and v
+  calculate the grp shifted left by 3 as w
+  calculate the w plus the f as w
+  calculate the w plus 32768 as w
+  do "lk.s" with the w and the v as z
+  give back 0
+
+define "of.g" taking idx and f
+  calculate the idx shifted left by 2 as w
+  calculate the w plus the f as w
+  calculate the w plus 40000 as w
+  do "lk.g" with the w as v
+  give back the v
+
+define "of.s" taking idx, f and v
+  calculate the idx shifted left by 2 as w
+  calculate the w plus the f as w
+  calculate the w plus 40000 as w
+  do "lk.s" with the w and the v as z
+  give back 0
+
+define "un.g" taking unit and f
+  calculate the unit shifted left by 3 as w
+  calculate the w plus the f as w
+  calculate the w plus 5242880 as w
+  do "lk.g" with the w as v
+  give back the v
+
+define "un.s" taking unit, f and v
+  calculate the unit shifted left by 3 as w
+  calculate the w plus the f as w
+  calculate the w plus 5242880 as w
+  do "lk.s" with the w and the v as z
+  give back 0
+
+# the op number at index i of the ops array, the string id at index i of the strings array, the unit at index i of the kids array
+define "uo.g" taking i
+  calculate the i plus 6291456 as w
+  do "lk.g" with the w as v
+  give back the v
+
+define "us.g" taking i
+  calculate the i plus 7340032 as w
+  do "lk.g" with the w as v
+  give back the v
+
+define "kd.g" taking i
+  calculate the i plus 5505024 as w
+  do "lk.g" with the w as v
+  give back the v
+
+define "fx.g" taking idx and f
+  calculate the idx shifted left by 2 as w
+  calculate the w plus the f as w
+  calculate the w plus 8388608 as w
+  do "lk.g" with the w as v
+  give back the v
+
+define "fx.s" taking idx, f and v
+  calculate the idx shifted left by 2 as w
+  calculate the w plus the f as w
+  calculate the w plus 8388608 as w
+  do "lk.s" with the w and the v as z
+  give back 0
+
+# ---------------------------------------------------------------- output and errors
+# writes size bytes of a buffer from a byte position to the file number (1 the output, 2 the error output); a write may take only a part
+define "lk.write" taking file_number, buf, begin and size
+  remember 0 as done
+  repeat while the done is less than the size
+    calculate the size minus the done as n
+    if the n is more than 65536
+      remember 65536 as n
+    calculate the begin plus the done as src
+    copy the n bytes from the src of buf to 0 of lk_chunk
+    ask the system for call 64 with the file_number, the lk_chunk and the n as r
+    if the r is less than 1
+      ask the system for call 94 with 3 as ended
+    calculate the done plus the r as done
+  give back 0
+
+# the message is built in the table buffer (byte 4000000 on), then one line on the error output and status 2
+define "lk.mt" taking words
+  remember the length of the words as n
+  do "lk.g" with 40 as len
+  calculate the len plus the n as total
+  if the total is more than 150000
+    ask the system for call 94 with 2 as ended
+  calculate the len plus 4000000 as dest
+  copy the n bytes from 0 of words to the dest of lk
+  do "lk.s" with 40 and the total as z
+  give back 0
+
+# a number in decimal (a negative number with a minus sign)
+define "lk.mn" taking v
+  remember the v as m
+  if the v is less than 0
+    do "lk.mt" with "-" as z
+    calculate 0 minus the v as m
+  remember 0 as count
+  remember the m as rest
+  repeat while the rest is more than 0
+    calculate the rest remainder 10 as r
+    calculate the rest minus the r as even
+    calculate the even divided by 10 as q
+    calculate 4100000 plus the count as put_at
+    calculate the r plus 48 as dig
+    put the byte the dig at the put_at of lk
+    calculate the count plus 1 as count
+    remember the q as rest
+  if the count is 0
+    do "lk.mt" with "0" as z
+    give back 0
+  do "lk.g" with 40 as len
+  remember 0 as k
+  repeat while the k is less than the count
+    calculate the count minus 1 as last
+    calculate the last minus the k as from_k
+    calculate 4100000 plus the from_k as src
+    remember the byte at the src of lk as dig
+    calculate the len plus the k as dest
+    calculate the dest plus 4000000 as dest
+    put the byte the dig at the dest of lk
+    calculate the k plus 1 as k
+  calculate the len plus the count as len
+  do "lk.s" with 40 and the len as z
+  give back 0
+
+# the text of an id
+define "lk.mi" taking id
+  do "ir.g" with the id and 0 as off
+  do "ir.g" with the id and 1 as n
+  do "lk.g" with 40 as len
+  calculate the len plus the n as total
+  if the total is more than 150000
+    ask the system for call 94 with 2 as ended
+  calculate the len plus 4000000 as dest
+  calculate the off plus 4194304 as src
+  copy the n bytes from the src of lk to the dest of lk
+  do "lk.s" with 40 and the total as z
+  give back 0
+
+define "lk.die" taking unused
+  do "lk.g" with 40 as len
+  calculate the len plus 4000000 as dest
+  put the byte 10 at the dest of lk
+  calculate the len plus 1 as total
+  do "lk.write" with 2, the lk, 4000000 and the total as z
+  ask the system for call 94 with 2 as ended
+  give back 0
+
+define "lk.fail" taking reason
+  do "lk.s" with 40 and 0 as z
+  do "lk.mt" with the reason as z
+  do "lk.die" with 0 as z
+  give back 0
+
+# ---------------------------------------------------------------- texts: every text is kept once in the arena (byte 4194304 of lk on) and has an id; equal texts have the same id (hash table of 262144 words)
+# the text of len bytes that has just been put at the end of the arena: its id (a text that is already there is found, the new one is dropped)
+define "lk.intern" taking len
+  do "lk.g" with 9 as arena_end
+  calculate the arena_end plus 4194304 as base
+  remember 5381 as h
+  remember 0 as i
+  repeat while the i is less than the len
+    calculate the base plus the i as q
+    remember the byte at the q of lk as c
+    calculate the h times 33 as h
+    calculate the h plus the c as h
+    calculate the h and bits 1099511627775 as h
+    calculate the i plus 1 as i
+  calculate the h shifted right by 18 as h2
+  calculate the h xor bits the h2 as h
+  calculate the h and bits 262143 as slot
+  remember 0 as found
+  remember 1 as going
+  repeat while the going is 1
+    calculate the slot plus 2097152 as w
+    do "lk.g" with the w as e
+    if the e is 0
+      remember 0 as going
+    otherwise
+      do "ir.g" with the e and 1 as elen
+      if the elen is the len
+        do "ir.g" with the e and 0 as eoff
+        calculate the eoff plus 4194304 as ebase
+        remember 1 as same
+        remember 0 as j
+        repeat while the j is less than the len
+          calculate the ebase plus the j as q1
+          calculate the base plus the j as q2
+          if the byte at the q1 of lk is not the byte at the q2 of lk
+            remember 0 as same
+            remember the len as j
+          otherwise
+            calculate the j plus 1 as j
+        if the same is 1
+          remember the e as found
+          remember 0 as going
+      if the going is 1
+        calculate the slot plus 1 as slot
+        calculate the slot and bits 262143 as slot
+  if the found is more than 0
+    give back the found
+  do "lk.g" with 10 as nid
+  calculate the nid plus 1 as nid
+  if the nid is at least 65536
+    do "lk.fail" with "the table of texts is full (65535 different texts)" as z
+  do "lk.s" with 10 and the nid as z
+  do "ir.s" with the nid, 0 and the arena_end as z
+  do "ir.s" with the nid, 1 and the len as z
+  calculate the arena_end plus the len as arena_end
+  if the arena_end is more than 4000000
+    do "lk.fail" with "the arena of texts is full (4 MB)" as z
+  do "lk.s" with 9 and the arena_end as z
+  calculate the slot plus 2097152 as w
+  do "lk.s" with the w and the nid as z
+  give back the nid
+
+# the room for a text of len bytes at the end of the arena (the text is put there by the caller)
+define "lk.room" taking len
+  do "lk.g" with 9 as arena_end
+  calculate the arena_end plus the len as total
+  if the total is more than 3999000
+    do "lk.fail" with "the arena of texts is full (4 MB)" as z
+  give back 0
+
+# the id of a text written in the source of this program
+define "lk.lit" taking words
+  remember the length of the words as n
+  do "lk.room" with the n as z
+  do "lk.g" with 9 as arena_end
+  calculate the arena_end plus 4194304 as dest
+  if the n is more than 0
+    copy the n bytes from 0 of words to the dest of lk
+  do "lk.intern" with the n as id
+  give back the id
+
+# the id of the text of len bytes at a position of the input
+define "lk.inid" taking p and len
+  do "lk.room" with the len as z
+  do "lk.g" with 9 as arena_end
+  calculate the arena_end plus 4194304 as dest
+  if the len is more than 0
+    copy the len bytes from the p of lk_in to the dest of lk
+  do "lk.intern" with the len as id
+  give back the id
+
+# ---------------------------------------------------------------- reading the input (position in state slot 50)
+define "lk.nx" taking unused
+  do "lk.g" with 50 as p
+  do "lk.g" with 0 as size
+  calculate the p plus 4 as e
+  if the e is more than the size
+    do "lk.fail" with "input cut off" as z
+  remember the byte at the p of lk_in as b0
+  calculate the p plus 1 as q
+  remember the byte at the q of lk_in as b1
+  calculate the p plus 2 as q
+  remember the byte at the q of lk_in as b2
+  calculate the p plus 3 as q
+  remember the byte at the q of lk_in as b3
+  calculate the b1 times 256 as b1
+  calculate the b2 times 65536 as b2
+  calculate the b3 times 16777216 as b3
+  calculate the b0 plus the b1 as b0
+  calculate the b0 plus the b2 as b0
+  calculate the b0 plus the b3 as b0
+  do "lk.s" with 50 and the e as z
+  give back the b0
+
+# a text (length, bytes) of the input: its id
+define "lk.nxs" taking unused
+  do "lk.nx" with 0 as len
+  do "lk.g" with 50 as p
+  do "lk.g" with 0 as size
+  calculate the p plus the len as e
+  if the e is more than the size
+    do "lk.fail" with "input cut off" as z
+  if the e is less than the p
+    do "lk.fail" with "input cut off" as z
+  do "lk.inid" with the p and the len as id
+  do "lk.s" with 50 and the e as z
+  give back the id
+
+# ---------------------------------------------------------------- the tables of names (ops and their roles in the linker)
+# op: sets field f of the op of that name (a name that this target has no op for is left out)
+define "lk.opf" taking name, f and v
+  do "lk.lit" with the name as id
+  do "ir.g" with the id and 15 as o
+  if the o is more than 0
+    calculate the o minus 1 as op
+    do "op.s" with the op, the f and the v as z
+  give back 0
+
+define "lk.opn" taking name, f and words
+  do "lk.lit" with the name as id
+  do "lk.lit" with the words as wid
+  do "ir.g" with the id and 15 as o
+  if the o is more than 0
+    calculate the o minus 1 as op
+    do "op.s" with the op, the f and the wid as z
+  give back 0
+
+# a row of the table of system call numbers: the number on Linux arm64, Linux x86 and macOS arm64 (4294967295 none), also found by the arm64 number as text
+define "lk.call" taking name, arm, x86 and mac
+  do "lk.g" with 51 as row
+  if the row is at least 60
+    do "lk.fail" with "the table of system calls is full" as z
+  calculate the row times 4 as w
+  calculate the w plus 20000 as w
+  do "lk.s" with the w and the arm as z
+  calculate the w plus 1 as w1
+  do "lk.s" with the w1 and the x86 as z
+  calculate the w plus 2 as w2
+  do "lk.s" with the w2 and the mac as z
+  do "lk.lit" with the name as id
+  calculate the row plus 1 as r1
+  do "ir.s" with the id, 17 and the r1 as z
+  # the number as text
+  do "lk.room" with 12 as z
+  do "lk.g" with 9 as arena_end
+  calculate the arena_end plus 4194304 as base
+  remember the arm as rest
+  remember 0 as count
+  repeat while the rest is more than 0
+    calculate the rest remainder 10 as dg
+    calculate the rest minus the dg as even
+    calculate the even divided by 10 as rest
+    calculate the dg plus 48 as ch
+    calculate 100 plus the count as tmp
+    calculate the base plus the tmp as tmp2
+    put the byte the ch at the tmp2 of lk
+    calculate the count plus 1 as count
+  remember 0 as k
+  repeat while the k is less than the count
+    calculate the count minus 1 as lastc
+    calculate the lastc minus the k as fk
+    calculate the base plus 100 as tmp3
+    calculate the tmp3 plus the fk as tmp3
+    remember the byte at the tmp3 of lk as ch
+    calculate the base plus the k as dst
+    put the byte the ch at the dst of lk
+    calculate the k plus 1 as k
+  do "lk.intern" with the count as nid
+  do "ir.s" with the nid, 18 and the r1 as z
+  do "lk.s" with 51 and the r1 as z
+  give back 0
+
+# the name of a word kind or an encoding gets a code (field 20 of its id)
+define "lk.code" taking name and v
+  do "lk.lit" with the name as id
+  do "ir.s" with the id, 20 and the v as z
+  give back 0
+
+# a text of the input as bytes: the position of its first byte; the length goes to state slot 74
+define "lk.nxraw" taking unused
+  do "lk.nx" with 0 as len
+  do "lk.g" with 50 as p
+  do "lk.g" with 0 as size
+  calculate the p plus the len as e
+  if the e is more than the size
+    do "lk.fail" with "input cut off" as z
+  if the e is less than the p
+    do "lk.fail" with "input cut off" as z
+  do "lk.s" with 50 and the e as z
+  do "lk.s" with 74 and the len as z
+  give back the p
+
+# the name that begins with a zero byte (the names of the phrases that the linker makes itself: "\0main", "\0start", "\0handlers")
+define "lk.nul" taking words
+  remember the length of the words as n
+  calculate the n plus 1 as total
+  do "lk.room" with the total as z
+  do "lk.g" with 9 as arena_end
+  calculate the arena_end plus 4194304 as dest
+  put the byte 0 at the dest of lk
+  calculate the dest plus 1 as dest1
+  copy the n bytes from 0 of words to the dest1 of lk
+  do "lk.intern" with the total as id
+  give back the id
+
+# ---------------------------------------------------------------- the constant tables of the linker (link.py: COLD COLD2 PHRASE_NAME PAIRKEY PEND HIDDEN WRITES RT HANDLER_OPS CALLS)
+define "lk.tables" taking unused
+  do "lk.code" with "text" and 1 as z
+  do "lk.code" with "numd" and 2 as z
+  do "lk.code" with "slot" and 3 as z
+  do "lk.code" with "slotq" and 4 as z
+  do "lk.code" with "pslot" and 5 as z
+  do "lk.code" with "cold" and 6 as z
+  do "lk.code" with "cold2" and 7 as z
+  do "lk.code" with "hnd" and 8 as z
+  do "lk.code" with "hndlo" and 9 as z
+  do "lk.code" with "rtd" and 10 as z
+  do "lk.code" with "endj" and 11 as z
+  do "lk.code" with "rt" and 12 as z
+  do "lk.code" with "gbase" and 13 as z
+  do "lk.code" with "gcount" and 14 as z
+  do "lk.code" with "phrase" and 15 as z
+  do "lk.code" with "phlo" and 16 as z
+  do "lk.code" with "phrb" and 17 as z
+  do "lk.code" with "phr" and 18 as z
+  do "lk.code" with "blk" and 19 as z
+  do "lk.code" with "ifslot" and 20 as z
+  do "lk.code" with "hid" and 21 as z
+  do "lk.code" with "size" and 22 as z
+  do "lk.code" with "imm12" and 1 as z
+  do "lk.code" with "q12" and 2 as z
+  do "lk.code" with "disp" and 3 as z
+  do "lk.code" with "dispq" and 4 as z
+  do "lk.code" with "imm32" and 5 as z
+  do "lk.code" with "imm16" and 6 as z
+  do "lk.code" with "lo16" and 7 as z
+  do "lk.code" with "hi16" and 8 as z
+  do "lk.code" with "adr" and 9 as z
+  do "lk.code" with "pg21" and 10 as z
+  do "lk.code" with "lo12" and 11 as z
+  do "lk.code" with "b26" and 12 as z
+  do "lk.code" with "rel32" and 13 as z
+  # what each op is to the linker (field 3 of the op): 1 repeat while, 2 handler, 3 loop, 4 if, 5 otherwise, 6 define, 7 start, 8 parameter, 9 program level name, 10 background, 11 port, 12 system call
+  do "lk.opf" with "repeat_while", 3 and 1 as z
+  do "lk.opf" with "d_route", 3 and 2 as z
+  do "lk.opf" with "d_before_all", 3 and 2 as z
+  do "lk.opf" with "d_before_path", 3 and 2 as z
+  do "lk.opf" with "d_on_error", 3 and 2 as z
+  do "lk.opf" with "for_range", 3 and 3 as z
+  do "lk.opf" with "for_each_in", 3 and 3 as z
+  do "lk.opf" with "for_each", 3 and 3 as z
+  do "lk.opf" with "if_then", 3 and 4 as z
+  do "lk.opf" with "otherwise_then", 3 and 5 as z
+  do "lk.opf" with "d_define", 3 and 6 as z
+  do "lk.opf" with "d_start", 3 and 7 as z
+  do "lk.opf" with "d_param", 3 and 8 as z
+  do "lk.opf" with "d_remember", 3 and 9 as z
+  do "lk.opf" with "d_buffer", 3 and 9 as z
+  do "lk.opf" with "bg_begin", 3 and 10 as z
+  do "lk.opf" with "d_port", 3 and 11 as z
+  do "lk.opf" with "sys_begin", 3 and 12 as z
+  # the hidden slots of a loop (field 14)
+  do "lk.opf" with "for_range", 14 and 2 as z
+  do "lk.opf" with "for_each_in", 14 and 2 as z
+  do "lk.opf" with "for_each", 14 and 3 as z
+  # ops that write their first name (WRITES), besides the ops that end in _as and the ops with an S in their roles (field 4)
+  do "lk.opf" with "remember_as", 4 and 1 as z
+  do "lk.opf" with "make_buffer", 4 and 1 as z
+  do "lk.opf" with "make_stack", 4 and 1 as z
+  do "lk.opf" with "make_stack_for", 4 and 1 as z
+  do "lk.opf" with "for_range", 4 and 1 as z
+  do "lk.opf" with "for_each_in", 4 and 1 as z
+  do "lk.opf" with "for_each", 4 and 1 as z
+  do "lk.opf" with "take_over", 4 and 1 as z
+  # PAIRKEY: the held name that the end of a begin and end pair reads (field 9; field 10 is 1 when the name is fixed); PEND: the begin that sets it (field 11)
+  do "lk.opn" with "find_one_end", 9 and "find" as z
+  do "lk.opn" with "find_all_end", 9 and "find" as z
+  do "lk.opn" with "update_end", 9 and "upd" as z
+  do "lk.opn" with "add_to", 9 and "new" as z
+  do "lk.opn" with "row_add", 9 and "new" as z
+  do "lk.opf" with "add_to", 10 and 1 as z
+  do "lk.opf" with "row_add", 10 and 1 as z
+  do "lk.opn" with "find_one_begin", 11 and "find" as z
+  do "lk.opn" with "find_all_begin", 11 and "find" as z
+  do "lk.opn" with "update_begin", 11 and "upd" as z
+  # COLD (field 7) and COLD2 (field 8): the phrase that the group calls
+  do "lk.opn" with "d_remember", 7 and "global value" as z
+  do "lk.opn" with "for_each", 7 and "row after" as z
+  do "lk.opn" with "v_length", 7 and "text of number" as z
+  do "lk.opn" with "v_byte_at", 7 and "byte slow" as z
+  do "lk.opn" with "copy_bytes", 7 and "text of number" as z
+  do "lk.opn" with "log_pop", 7 and "text of number" as z
+  do "lk.opn" with "c_equal", 7 and "cold equal" as z
+  do "lk.opn" with "c_not_equal", 7 and "cold equal" as z
+  do "lk.opn" with "c_more", 7 and "cold more" as z
+  do "lk.opn" with "c_less", 7 and "cold less" as z
+  do "lk.opn" with "c_at_least", 7 and "cold at least" as z
+  do "lk.opn" with "c_at_most", 7 and "cold at most" as z
+  do "lk.opn" with "plus_as", 7 and "cold plus" as z
+  do "lk.opn" with "minus_as", 7 and "cold minus" as z
+  do "lk.opn" with "times_as", 7 and "cold times" as z
+  do "lk.opn" with "divided_by_as", 7 and "cold divided by" as z
+  do "lk.opn" with "remainder_as", 7 and "cold remainder" as z
+  do "lk.opn" with "and_bits_as", 7 and "cold and bits" as z
+  do "lk.opn" with "or_bits_as", 7 and "cold or bits" as z
+  do "lk.opn" with "xor_bits_as", 7 and "cold xor bits" as z
+  do "lk.opn" with "shl_as", 7 and "cold shifted left" as z
+  do "lk.opn" with "shr_as", 7 and "cold shifted right" as z
+  do "lk.opn" with "for_each", 8 and "row at" as z
+  # PHRASE_NAME (field 6): the phrase that an op without text calls (an op that is not here calls the phrase of its own name); the back table of finish
+  do "lk.opn" with "c_matches", 6 and "password matches" as z
+  do "lk.opn" with "hash_as", 6 and "password hash" as z
+  do "lk.opn" with "sign_token_as", 6 and "token sign" as z
+  do "lk.opn" with "read_token_as", 6 and "token read" as z
+  do "lk.opn" with "join_as", 6 and "join text" as z
+  do "lk.opn" with "v_part", 6 and "part of" as z
+  do "lk.opn" with "v_position", 6 and "position of" as z
+  do "lk.opn" with "v_find_one_of", 6 and "first of" as z
+  do "lk.opn" with "v_find_not_one_of", 6 and "first not of" as z
+  do "lk.back" with "password matches" and "c_matches" as z
+  do "lk.back" with "password hash" and "hash_as" as z
+  do "lk.back" with "token sign" and "sign_token_as" as z
+  do "lk.back" with "token read" and "read_token_as" as z
+  do "lk.back" with "join text" and "join_as" as z
+  do "lk.back" with "part of" and "v_part" as z
+  do "lk.back" with "position of" and "v_position" as z
+  do "lk.back" with "first of" and "v_find_one_of" as z
+  do "lk.back" with "first not of" and "v_find_not_one_of" as z
+  # CALLS: the system calls by name, the number on Linux arm64, Linux x86 and macOS arm64 (4294967295: none)
+  do "lk.call" with "dup", 23, 32 and 41 as z
+  do "lk.call" with "unlinkat", 35, 263 and 472 as z
+  do "lk.call" with "renameat", 38, 264 and 465 as z
+  do "lk.call" with "openat", 56, 257 and 463 as z
+  do "lk.call" with "close", 57, 3 and 6 as z
+  do "lk.call" with "read", 63, 0 and 3 as z
+  do "lk.call" with "write", 64, 1 and 4 as z
+  do "lk.call" with "ppoll", 73, 271 and 4294967295 as z
+  do "lk.call" with "fsync", 82, 74 and 95 as z
+  do "lk.call" with "clock_gettime", 113, 228 and 4294967295 as z
+  do "lk.call" with "socket", 198, 41 and 97 as z
+  do "lk.call" with "bind", 200, 49 and 104 as z
+  do "lk.call" with "listen", 201, 50 and 106 as z
+  do "lk.call" with "getsockname", 204, 51 and 32 as z
+  do "lk.call" with "recvfrom", 207, 45 and 29 as z
+  do "lk.call" with "setsockopt", 208, 54 and 105 as z
+  do "lk.call" with "accept4", 242, 288 and 4294967295 as z
+  do "lk.call" with "getrandom", 278, 318 and 563 as z
+  do "lk.call" with "exit_group", 94, 231 and 1 as z
+  do "lk.call" with "ioctl", 29, 16 and 54 as z
+  do "lk.call" with "nanosleep", 101, 35 and 4294967295 as z
+  # names of the linker itself
+  do "lk.nul" with "main" as id_main
+  do "lk.s" with 60 and the id_main as z
+  do "lk.nul" with "start" as id_start
+  do "lk.s" with 61 and the id_start as z
+  do "lk.nul" with "handlers" as id_handlers
+  do "lk.s" with 62 and the id_handlers as z
+  do "lk.lit" with "rt_done" as id_rt
+  do "lk.s" with 63 and the id_rt as z
+  do "lk.lit" with "run loop" as id_run
+  do "lk.s" with 64 and the id_run as z
+  do "lk.lit" with "new" as id_new
+  do "lk.s" with 67 and the id_new as z
+  give back 0
+
+# the phrase name that is the value of PHRASE_NAME: the op that it stands for (back)
+define "lk.back" taking phrase_name and op_name
+  do "lk.lit" with the phrase_name as av
+  do "lk.lit" with the op_name as b
+  do "ir.s" with the av, 8 and the b as z
+  give back 0
+
+# ---------------------------------------------------------------- the ops, the groups and the units of the input
+define "lk.loadops" taking unused
+  do "lk.nx" with 0 as n
+  if the n is more than 1000
+    do "lk.fail" with "too many ops (more than 1000)" as z
+  do "lk.s" with 3 and the n as z
+  remember 0 as i
+  repeat while the i is less than the n
+    do "lk.nxs" with 0 as name
+    do "lk.nx" with 0 as nstr
+    do "lk.nx" with 0 as nchild
+    do "lk.nxraw" with 0 as rp
+    do "lk.g" with 74 as rl
+    do "lk.nx" with 0 as unres
+    calculate the i plus 1 as i1
+    do "ir.s" with the name, 15 and the i1 as z
+    do "op.s" with the i, 0 and the name as z
+    do "op.s" with the i, 1 and the nstr as z
+    do "op.s" with the i, 2 and the nchild as z
+    do "op.s" with the i, 6 and the name as z
+    do "op.s" with the i, 15 and the unres as z
+    remember 0 as writes
+    remember 0 as j
+    repeat while the j is less than the rl
+      calculate the rp plus the j as q
+      if the byte at the q of lk_in is 83
+        remember 1 as writes
+      calculate the j plus 1 as j
+    do "ir.g" with the name and 1 as nl
+    do "ir.g" with the name and 0 as no
+    if the nl is at least 3
+      calculate the no plus 4194304 as nb
+      calculate the nb plus the nl as ne
+      calculate the ne minus 3 as q1
+      calculate the ne minus 2 as q2
+      calculate the ne minus 1 as q3
+      if the byte at the q1 of lk is 95
+        if the byte at the q2 of lk is 97
+          if the byte at the q3 of lk is 115
+            remember 1 as writes
+    do "op.s" with the i, 4 and the writes as z
+    calculate the i plus 1 as i
+  give back 0
+
+define "lk.loadgroups" taking unused
+  do "lk.nx" with 0 as n
+  if the n is more than 500
+    do "lk.fail" with "too many groups (more than 500)" as z
+  do "lk.s" with 4 and the n as z
+  remember 0 as gi
+  repeat while the gi is less than the n
+    do "lk.nxs" with 0 as name
+    do "lk.nxraw" with 0 as bp
+    do "lk.g" with 74 as blen
+    do "lk.g" with 30 as used
+    calculate the used plus the blen as total
+    if the total is more than 3000000
+      do "lk.fail" with "the bytes of the groups do not fit (3 MB)" as z
+    calculate the used plus 800000 as dest
+    if the blen is more than 0
+      copy the blen bytes from the bp of lk_in to the dest of lk
+    do "lk.s" with 30 and the total as z
+    do "lk.nx" with 0 as loop
+    do "lk.nx" with 0 as np
+    do "lk.g" with 41 as pstart
+    calculate the pstart plus the np as pend
+    if the pend is more than 30000
+      do "lk.fail" with "the table of fill-in places is full (30000)" as z
+    do "gr.s" with the gi, 0 and the name as z
+    do "gr.s" with the gi, 1 and the used as z
+    do "gr.s" with the gi, 2 and the blen as z
+    remember 0 as loop1
+    if the loop is not 4294967295
+      calculate the loop plus 1 as loop1
+    do "gr.s" with the gi, 3 and the loop1 as z
+    do "gr.s" with the gi, 4 and the pstart as z
+    do "gr.s" with the gi, 5 and the np as z
+    calculate the gi plus 1 as gi1
+    do "ir.s" with the name, 16 and the gi1 as z
+    remember 0 as k
+    repeat while the k is less than the np
+      do "lk.nx" with 0 as pp
+      do "lk.nxs" with 0 as kind
+      do "lk.nx" with 0 as si
+      do "lk.nxs" with 0 as enc
+      do "ir.g" with the kind and 20 as kc
+      if the kc is 0
+        remember 99 as kc
+      do "ir.g" with the enc and 20 as ec
+      if the ec is 0
+        remember 99 as ec
+      remember 0 as si1
+      if the si is not 4294967295
+        calculate the si plus 1 as si1
+      calculate the pstart plus the k as idx
+      do "of.s" with the idx, 0 and the pp as z
+      do "of.s" with the idx, 1 and the kc as z
+      do "of.s" with the idx, 2 and the si1 as z
+      do "of.s" with the idx, 3 and the ec as z
+      calculate the k plus 1 as k
+    do "lk.s" with 41 and the pend as z
+    calculate the gi plus 1 as gi
+  # the group of every op, by its name
+  do "lk.g" with 3 as nops
+  remember 0 as i
+  repeat while the i is less than the nops
+    do "op.g" with the i and 0 as name
+    do "ir.g" with the name and 16 as grp
+    do "op.s" with the i, 5 and the grp as z
+    calculate the i plus 1 as i
+  give back 0
+
+# one unit (and its children, in order): its number. A unit is: ops (numbers), strings (ids), kids (unit numbers)
+define "lk.pu" taking unused
+  do "lk.g" with 5 as u
+  if the u is at least 32768
+    do "lk.fail" with "too many units (32768)" as z
+  calculate the u plus 1 as u1
+  do "lk.s" with 5 and the u1 as z
+  do "lk.nx" with 0 as nops
+  do "lk.g" with 6 as ob
+  calculate the ob plus the nops as oe
+  if the oe is more than 1000000
+    do "lk.fail" with "the table of unit ops is full (1000000)" as z
+  do "lk.g" with 3 as nopsall
+  remember 0 as i
+  repeat while the i is less than the nops
+    do "lk.nx" with 0 as op
+    if the op is at least the nopsall
+      do "lk.fail" with "op number outside the table of ops" as z
+    calculate the ob plus the i as w
+    calculate the w plus 6291456 as w
+    do "lk.s" with the w and the op as z
+    calculate the i plus 1 as i
+  do "lk.s" with 6 and the oe as z
+  do "lk.nx" with 0 as nstr
+  do "lk.g" with 7 as sb
+  calculate the sb plus the nstr as se
+  if the se is more than 1000000
+    do "lk.fail" with "the table of unit strings is full (1000000)" as z
+  remember 0 as i
+  repeat while the i is less than the nstr
+    do "lk.nxs" with 0 as id
+    calculate the sb plus the i as w
+    calculate the w plus 7340032 as w
+    do "lk.s" with the w and the id as z
+    calculate the i plus 1 as i
+  do "lk.s" with 7 and the se as z
+  do "lk.nx" with 0 as nk
+  do "lk.g" with 8 as kb
+  calculate the kb plus the nk as ke
+  if the ke is more than 262000
+    do "lk.fail" with "the table of child units is full (262000)" as z
+  do "lk.s" with 8 and the ke as z
+  do "un.s" with the u, 0 and the ob as z
+  do "un.s" with the u, 1 and the nops as z
+  do "un.s" with the u, 2 and the sb as z
+  do "un.s" with the u, 3 and the nstr as z
+  do "un.s" with the u, 4 and the kb as z
+  do "un.s" with the u, 5 and the nk as z
+  remember 0 as i
+  repeat while the i is less than the nk
+    do "lk.pu" with 0 as child
+    calculate the kb plus the i as w
+    calculate the w plus 5505024 as w
+    do "lk.s" with the w and the child as z
+    calculate the i plus 1 as i
+  give back the u
+
+# the whole input: the target, the ops, the groups, the units of the program, the three tails and the dispatch units
+define "lk.load" taking unused
+  do "lk.nx" with 0 as target
+  if the target is less than 1
+    do "lk.fail" with "unknown target" as z
+  if the target is more than 3
+    do "lk.fail" with "unknown target" as z
+  do "lk.s" with 1 and the target as z
+  do "lk.loadops" with 0 as z
+  do "lk.tables" with 0 as z
+  do "lk.loadgroups" with 0 as z
+  do "lk.nx" with 0 as nb
+  if the nb is more than 65000
+    do "lk.fail" with "too many blocks (65000)" as z
+  do "lk.s" with 42 and the nb as z
+  remember 0 as i
+  repeat while the i is less than the nb
+    do "lk.pu" with 0 as u
+    calculate the i plus 11739136 as w
+    do "lk.s" with the w and the u as z
+    calculate the i plus 1 as i
+  remember 0 as k
+  repeat while the k is less than 3
+    do "lk.nx" with 0 as flag
+    if the flag is 1
+      do "lk.pu" with 0 as u
+      calculate the u plus 1 as u1
+      calculate the k plus 36 as w
+      do "lk.s" with the w and the u1 as z
+    otherwise
+      if the flag is not 0
+        do "lk.fail" with "bad flag of a tail" as z
+    calculate the k plus 1 as k
+  do "lk.nx" with 0 as nd
+  if the nd is more than 4000
+    do "lk.fail" with "too many dispatch units (4000)" as z
+  do "lk.s" with 39 and the nd as z
+  remember 0 as i
+  repeat while the i is less than the nd
+    do "lk.pu" with 0 as u
+    calculate the i plus 11804672 as w
+    do "lk.s" with the w and the u as z
+    calculate the i plus 1 as i
+  do "lk.g" with 50 as p
+  do "lk.g" with 0 as size
+  if the p is less than the size
+    do "lk.fail" with "input has bytes after the end" as z
+  give back 0
+
+# ---------------------------------------------------------------- numbers: int(s, 0) of Python for a number literal of a unit, and the system call numbers
+# the value (as a 64 bit pattern) of the number text of an id: -, +, then decimal or 0x, 0o, 0b; more than 64 bits is an error
+define "lk.parse" taking id
+  do "ir.g" with the id and 0 as off
+  do "ir.g" with the id and 1 as len
+  calculate the off plus 4194304 as base
+  remember 0 as i
+  remember 0 as neg
+  if the len is 0
+    do "lk.m0" with 0 as z
+    do "lk.mt" with "number: empty text" as z
+    do "lk.die" with 0 as z
+  remember the byte at the base of lk as c
+  if the c is 45
+    remember 1 as neg
+    remember 1 as i
+  otherwise
+    if the c is 43
+      remember 1 as i
+  remember 10 as radix
+  calculate the i plus 1 as i1
+  if the i1 is less than the len
+    calculate the base plus the i as q
+    calculate the base plus the i1 as q1
+    if the byte at the q of lk is 48
+      remember the byte at the q1 of lk as c2
+      if the c2 is 120
+        remember 16 as radix
+      if the c2 is 88
+        remember 16 as radix
+      if the c2 is 98
+        remember 2 as radix
+      if the c2 is 66
+        remember 2 as radix
+      if the c2 is 111
+        remember 8 as radix
+      if the c2 is 79
+        remember 8 as radix
+      if the radix is not 10
+        calculate the i plus 2 as i
+  remember 0 as v
+  remember 0 as digits
+  remember 0 as firstsig
+  remember the i as start
+  repeat while the i is less than the len
+    calculate the base plus the i as q
+    remember the byte at the q of lk as c
+    remember 99 as d
+    if the c is more than 47
+      if the c is less than 58
+        calculate the c minus 48 as d
+    if the c is more than 96
+      if the c is less than 103
+        calculate the c minus 87 as d
+    if the c is more than 64
+      if the c is less than 71
+        calculate the c minus 55 as d
+    if the d is at least the radix
+      do "lk.m0" with 0 as z
+      do "lk.mt" with "number: not a number: " as z
+      do "lk.mi" with the id as z
+      do "lk.die" with 0 as z
+    if the radix is 10
+      calculate the v times 10 as v
+      calculate the v plus the d as v
+    otherwise
+      if the radix is 16
+        calculate the v shifted right by 60 as top
+      if the radix is 8
+        calculate the v shifted right by 61 as top
+      if the radix is 2
+        calculate the v shifted right by 63 as top
+      if the top is not 0
+        do "lk.m0" with 0 as z
+        do "lk.mt" with "number: more than 64 bits: " as z
+        do "lk.mi" with the id as z
+        do "lk.die" with 0 as z
+      calculate the v times the radix as v
+      calculate the v plus the d as v
+    if the digits is 0
+      if the d is not 0
+        remember the i as firstsig
+        remember 1 as digits
+    otherwise
+      calculate the digits plus 1 as digits
+    calculate the i plus 1 as i
+  if the i is the start
+    do "lk.m0" with 0 as z
+    do "lk.mt" with "number: no digits: " as z
+    do "lk.mi" with the id as z
+    do "lk.die" with 0 as z
+  remember "18446744073709551615" as lim_pos
+  remember "9223372036854775808" as lim_neg
+  if the radix is 10
+    remember 0 as toobig
+    if the neg is 0
+      if the digits is more than 20
+        remember 1 as toobig
+      if the digits is 20
+        do "lk.cmp" with the base, the firstsig, the lim_pos and 20 as over
+        if the over is 1
+          remember 1 as toobig
+    otherwise
+      if the digits is more than 19
+        remember 1 as toobig
+      if the digits is 19
+        do "lk.cmp" with the base, the firstsig, the lim_neg and 19 as over
+        if the over is 1
+          remember 1 as toobig
+    if the toobig is 1
+      do "lk.m0" with 0 as z
+      do "lk.mt" with "number: more than 64 bits: " as z
+      do "lk.mi" with the id as z
+      do "lk.die" with 0 as z
+  otherwise
+    if the neg is 1
+      if the v is less than 0
+        calculate 0 minus the v as nv
+        if the nv is not the v
+          do "lk.m0" with 0 as z
+          do "lk.mt" with "number: more than 64 bits: " as z
+          do "lk.mi" with the id as z
+          do "lk.die" with 0 as z
+  if the neg is 1
+    calculate 0 minus the v as v
+  give back the v
+
+# 1 when the n digits at first of the arena text (from byte base) are more than the digits of the limit text, as numbers of the same length
+define "lk.cmp" taking base, fst, limit and n
+  remember 0 as k
+  remember 0 as over
+  remember 1 as going
+  repeat while the going is 1
+    if the k is at least the n
+      remember 0 as going
+    otherwise
+      calculate the base plus the fst as q
+      calculate the q plus the k as q
+      remember the byte at the q of lk as c
+      remember the byte at the k of limit as lc
+      if the c is more than the lc
+        remember 1 as over
+        remember 0 as going
+      otherwise
+        if the c is less than the lc
+          remember 0 as going
+        otherwise
+          calculate the k plus 1 as k
+  give back the over
+
+# 1 when the text of the id is only decimal digits (and not empty)
+define "lk.isdigit" taking id
+  do "ir.g" with the id and 0 as off
+  do "ir.g" with the id and 1 as len
+  if the len is 0
+    give back 0
+  calculate the off plus 4194304 as base
+  remember 1 as ok
+  remember 0 as i
+  repeat while the i is less than the len
+    calculate the base plus the i as q
+    remember the byte at the q of lk as c
+    if the c is less than 48
+      remember 0 as ok
+    if the c is more than 57
+      remember 0 as ok
+    calculate the i plus 1 as i
+  give back the ok
+
+# the number of the system call written in the source (a Linux arm64 number or a name) on the target
+define "lk.callnum" taking id
+  do "lk.g" with 1 as target
+  remember 0 as col
+  if the target is 1
+    remember 1 as col
+  if the target is 3
+    remember 2 as col
+  do "lk.isdigit" with the id as dig
+  if the target is 3
+    if the dig is 1
+      do "lk.parse" with the id as v
+      if the v is 93
+        give back 93
+      if the v is 500
+        give back 500
+  do "ir.g" with the id and 17 as row
+  if the row is 0
+    do "ir.g" with the id and 18 as row
+  if the row is 0
+    if the dig is 1
+      if the col is 0
+        do "lk.parse" with the id as v
+        give back the v
+    do "lk.m0" with 0 as z
+    do "lk.mt" with "system call " as z
+    do "lk.mi" with the id as z
+    do "lk.mt" with ": not in the call table (CALLS in plugins02/linker.neno)" as z
+    do "lk.die" with 0 as z
+  calculate the row minus 1 as r0
+  calculate the r0 times 4 as w
+  calculate the w plus 20000 as w
+  calculate the w plus the col as w
+  do "lk.g" with the w as v
+  if the v is 4294967295
+    do "lk.m0" with 0 as z
+    do "lk.mt" with "system call " as z
+    do "lk.mi" with the id as z
+    do "lk.mt" with ": the target " as z
+    if the target is 1
+      do "lk.mt" with "linux-x86" as z
+    if the target is 2
+      do "lk.mt" with "linux-arm64" as z
+    if the target is 3
+      do "lk.mt" with "macos-arm64" as z
+    do "lk.mt" with " has no such call" as z
+    do "lk.die" with 0 as z
+  give back the v
+
+define "lk.m0" taking unused
+  do "lk.s" with 40 and 0 as z
+  give back 0
+
+# ---------------------------------------------------------------- the frame of the phrase being laid (Frame of link.py): slots in 16 byte steps; names are texts (ids)
+# state: 11 program level names, 12 gb, 13 count, 14 top, 15 hid_next, 16 hid_end set, 17 hid_end, 18 generation (a name has a slot in this frame when its stamp is the generation)
+define "lk.alloc" taking k
+  do "lk.g" with 13 as i
+  do "lk.g" with 11 as gl
+  do "lk.g" with 12 as gb
+  if the gl is more than 0
+    calculate the gb plus the gl as ge
+    if the i is less than the ge
+      calculate the i plus the k as ik
+      if the ik is more than the gb
+        remember the ge as i
+  calculate the i plus the k as c
+  do "lk.s" with 13 and the c as z
+  do "lk.g" with 14 as top
+  if the c is more than the top
+    do "lk.s" with 14 and the c as z
+  give back the i
+
+# the byte offset of the slot of a name: a program level name has the same slot in every frame, unless the phrase takes it as an input
+define "lk.slot" taking id
+  do "lk.g" with 18 as gen
+  do "ir.g" with the id and 2 as gl1
+  if the gl1 is more than 0
+    do "ir.g" with the id and 5 as ownst
+    if the ownst is not the gen
+      do "lk.g" with 12 as gb
+      calculate the gb plus the gl1 as s
+      calculate the s minus 1 as s
+      calculate the s times 16 as s
+      give back the s
+  do "ir.g" with the id and 4 as st
+  if the st is not the gen
+    do "lk.alloc" with 1 as i
+    do "ir.s" with the id, 3 and the i as z
+    do "ir.s" with the id, 4 and the gen as z
+  do "ir.g" with the id and 3 as sl
+  calculate the sl times 16 as sl
+  give back the sl
+
+# a hidden block of k slots (the byte offset): a block given back is used again
+define "lk.hidden" taking k
+  calculate the k plus 30 as cs
+  do "lk.g" with the cs as cnt
+  if the cnt is more than 0
+    calculate the cnt minus 1 as cnt
+    do "lk.s" with the cs and the cnt as z
+    calculate the k minus 1 as k1
+    calculate the k1 shifted left by 16 as w
+    calculate the w plus 10878976 as w
+    calculate the w plus the cnt as w
+    do "lk.g" with the w as idx
+    calculate the idx times 16 as bo
+    give back the bo
+  do "lk.g" with 16 as hon
+  if the hon is 1
+    do "lk.g" with 15 as hn
+    do "lk.g" with 17 as he
+    calculate the hn plus the k as hk
+    if the hk is at most the he
+      do "lk.s" with 15 and the hk as z
+      calculate the hn times 16 as bo
+      give back the bo
+  do "lk.alloc" with the k as i
+  calculate the i times 16 as bo
+  give back the bo
+
+define "lk.give" taking byte_offset and k
+  calculate the k plus 30 as cs
+  do "lk.g" with the cs as cnt
+  if the cnt is at least 65536
+    do "lk.fail" with "the list of free hidden slots is full" as z
+  calculate the k minus 1 as k1
+  calculate the k1 shifted left by 16 as w
+  calculate the w plus 10878976 as w
+  calculate the w plus the cnt as w
+  calculate the byte_offset shifted right by 4 as idx
+  do "lk.s" with the w and the idx as z
+  calculate the cnt plus 1 as cnt
+  do "lk.s" with the cs and the cnt as z
+  give back 0
+
+define "lk.fsize" taking unused
+  do "lk.g" with 14 as top
+  do "lk.g" with 11 as gl
+  do "lk.g" with 12 as gb
+  calculate the gb plus the gl as ge
+  remember the top as m
+  if the ge is more than the top
+    remember the ge as m
+  calculate the m plus 1 as m
+  calculate the m times 16 as m
+  give back the m
+
+# ---------------------------------------------------------------- patching the blob
+# an error of a patch: the message is built by the caller; this adds the hint of the pool, if the pool is being patched, and ends
+define "lk.patchfail" taking unused
+  do "lk.g" with 75 as inpool
+  if the inpool is 1
+    do "lk.mt" with " (the phrase and its texts must be under 1 MB together)" as z
+  do "lk.die" with 0 as z
+  give back 0
+
+# the value goes into the field of the instruction at pos (relative fields are patched at the end)
+define "lk.patch" taking pos, enc and v
+  remember 0 as w
+  if the enc is 1
+    if the v is less than 0
+      do "lk.m0" with 0 as z
+      do "lk.mt" with "slot or offset " as z
+      do "lk.mn" with the v as z
+      do "lk.mt" with ": more than 12 bits (a frame of more than 255 names is not supported)" as z
+      do "lk.patchfail" with 0 as z
+    if the v is at least 4096
+      do "lk.m0" with 0 as z
+      do "lk.mt" with "slot or offset " as z
+      do "lk.mn" with the v as z
+      do "lk.mt" with ": more than 12 bits (a frame of more than 255 names is not supported)" as z
+      do "lk.patchfail" with 0 as z
+    do "lk.cg" with the pos as w
+    calculate the v shifted left by 10 as vs
+    calculate the w or bits the vs as w
+    do "lk.cs" with the pos and the w as z
+    give back 0
+  if the enc is 2
+    if the v is less than 0
+      do "lk.m0" with 0 as z
+      do "lk.mt" with "slot " as z
+      do "lk.mn" with the v as z
+      do "lk.mt" with ": more than 4095" as z
+      do "lk.patchfail" with 0 as z
+    if the v is at least 4096
+      do "lk.m0" with 0 as z
+      do "lk.mt" with "slot " as z
+      do "lk.mn" with the v as z
+      do "lk.mt" with ": more than 4095" as z
+      do "lk.patchfail" with 0 as z
+    do "lk.cg" with the pos as w
+    calculate the v shifted left by 10 as vs
+    calculate the w or bits the vs as w
+    do "lk.cs" with the pos and the w as z
+    give back 0
+  if the enc is 3
+    remember the v as x
+  if the enc is 4
+    calculate the v times 16 as x
+  if the enc is 5
+    remember the v as x
+  if the enc is 3
+    do "lk.put32" with the pos and the x as z
+    give back 0
+  if the enc is 4
+    do "lk.put32" with the pos and the x as z
+    give back 0
+  if the enc is 5
+    do "lk.put32" with the pos and the x as z
+    give back 0
+  if the enc is 6
+    remember the v as x
+  if the enc is 7
+    calculate the v and bits 65535 as x
+  if the enc is 8
+    calculate the v shifted right by 16 as x
+  if the enc is 6
+    do "lk.put16" with the pos and the x as z
+    give back 0
+  if the enc is 7
+    do "lk.put16" with the pos and the x as z
+    give back 0
+  if the enc is 8
+    do "lk.put16" with the pos and the x as z
+    give back 0
+  do "lk.m0" with 0 as z
+  do "lk.mt" with "enc: an encoding that the linker does not know" as z
+  do "lk.patchfail" with 0 as z
+  give back 0
+
+# x86 fields: the value is a 32 bit field (the byte offset of a slot, the number of a slot times 16, an immediate)
+define "lk.put32" taking pos and x
+  if the x is less than 0
+    do "lk.m0" with 0 as z
+    do "lk.mt" with "value " as z
+    do "lk.mn" with the x as z
+    do "lk.mt" with ": more than 32 bits" as z
+    do "lk.patchfail" with 0 as z
+  if the x is at least 4294967296
+    do "lk.m0" with 0 as z
+    do "lk.mt" with "value " as z
+    do "lk.mn" with the x as z
+    do "lk.mt" with ": more than 32 bits" as z
+    do "lk.patchfail" with 0 as z
+  do "lk.cs" with the pos and the x as z
+  give back 0
+
+# arm64 imm16 / lo16 / hi16: 16 bits into bits 5 to 20
+define "lk.put16" taking pos and x
+  if the x is less than 0
+    do "lk.m0" with 0 as z
+    do "lk.mt" with "value " as z
+    do "lk.mn" with the x as z
+    do "lk.mt" with ": more than 16 bits" as z
+    do "lk.patchfail" with 0 as z
+  if the x is at least 65536
+    do "lk.m0" with 0 as z
+    do "lk.mt" with "value " as z
+    do "lk.mn" with the x as z
+    do "lk.mt" with ": more than 16 bits" as z
+    do "lk.patchfail" with 0 as z
+  do "lk.cg" with the pos as w
+  calculate the x shifted left by 5 as xs
+  calculate the w or bits the xs as w
+  do "lk.cs" with the pos and the w as z
+  give back 0
+
+# the distance to a target into the field of the instruction at pos
+define "lk.patchrel" taking pos, enc and target
+  if the enc is 13
+    calculate the pos plus 4 as endf
+    calculate the target minus the endf as d
+    calculate 0 minus 2147483648 as lo
+    if the d is less than the lo
+      do "lk.m0" with 0 as z
+      do "lk.mt" with "distance " as z
+      do "lk.mn" with the d as z
+      do "lk.mt" with ": more than 2 GB" as z
+      do "lk.patchfail" with 0 as z
+    if the d is at least 2147483648
+      do "lk.m0" with 0 as z
+      do "lk.mt" with "distance " as z
+      do "lk.mn" with the d as z
+      do "lk.mt" with ": more than 2 GB" as z
+      do "lk.patchfail" with 0 as z
+    calculate the d and bits 4294967295 as dm
+    do "lk.cs" with the pos and the dm as z
+    give back 0
+  calculate the target minus the pos as d
+  do "lk.cg" with the pos as w
+  if the enc is 9
+    calculate 0 minus 1048576 as lo
+    if the d is less than the lo
+      do "lk.m0" with 0 as z
+      do "lk.mt" with "adr distance " as z
+      do "lk.mn" with the d as z
+      do "lk.mt" with ": more than 1 MB" as z
+      do "lk.patchfail" with 0 as z
+    if the d is at least 1048576
+      do "lk.m0" with 0 as z
+      do "lk.mt" with "adr distance " as z
+      do "lk.mn" with the d as z
+      do "lk.mt" with ": more than 1 MB" as z
+      do "lk.patchfail" with 0 as z
+    calculate the d and bits 3 as lowbits
+    calculate the lowbits shifted left by 29 as part1
+    calculate the d shifted right by 2 as dsh
+    calculate the dsh and bits 524287 as part2
+    calculate the part2 shifted left by 5 as part2
+    calculate the w or bits the part1 as w
+    calculate the w or bits the part2 as w
+    do "lk.cs" with the pos and the w as z
+    give back 0
+  if the enc is 10
+    calculate the target shifted right by 12 as tp
+    calculate the pos shifted right by 12 as pp
+    calculate the tp minus the pp as pg
+    calculate 0 minus 1048576 as lo
+    if the pg is less than the lo
+      do "lk.m0" with 0 as z
+      do "lk.mt" with "adrp distance " as z
+      do "lk.mn" with the pg as z
+      do "lk.mt" with " pages: more than 4 GB" as z
+      do "lk.patchfail" with 0 as z
+    if the pg is at least 1048576
+      do "lk.m0" with 0 as z
+      do "lk.mt" with "adrp distance " as z
+      do "lk.mn" with the pg as z
+      do "lk.mt" with " pages: more than 4 GB" as z
+      do "lk.patchfail" with 0 as z
+    calculate the pg and bits 3 as lowbits
+    calculate the lowbits shifted left by 29 as part1
+    calculate the pg shifted right by 2 as dsh
+    calculate the dsh and bits 524287 as part2
+    calculate the part2 shifted left by 5 as part2
+    calculate the w or bits the part1 as w
+    calculate the w or bits the part2 as w
+    do "lk.cs" with the pos and the w as z
+    give back 0
+  if the enc is 11
+    calculate the target and bits 4095 as part1
+    calculate the part1 shifted left by 10 as part1
+    calculate the w or bits the part1 as w
+    do "lk.cs" with the pos and the w as z
+    give back 0
+  if the enc is 12
+    calculate the d and bits 3 as lowbits
+    if the lowbits is not 0
+      do "lk.fail" with "branch distance is not a multiple of 4" as z
+    calculate 0 minus 134217728 as lo
+    if the d is less than the lo
+      do "lk.m0" with 0 as z
+      do "lk.mt" with "branch distance " as z
+      do "lk.mn" with the d as z
+      do "lk.mt" with ": more than 128 MB" as z
+      do "lk.patchfail" with 0 as z
+    if the d is at least 134217728
+      do "lk.m0" with 0 as z
+      do "lk.mt" with "branch distance " as z
+      do "lk.mn" with the d as z
+      do "lk.mt" with ": more than 128 MB" as z
+      do "lk.patchfail" with 0 as z
+    calculate the d shifted right by 2 as dsh
+    calculate the dsh and bits 67108863 as part1
+    calculate the w or bits the part1 as w
+    do "lk.cs" with the pos and the w as z
+    give back 0
+  do "lk.m0" with 0 as z
+  do "lk.mt" with "enc: an encoding that the linker does not know" as z
+  do "lk.patchfail" with 0 as z
+  give back 0
+
+# ---------------------------------------------------------------- laying the groups (Linker.group, setv, setrel)
+# the string of a unit by its index
+define "lk.ustr" taking unit and idx
+  do "un.g" with the unit and 3 as n
+  if the idx is at least the n
+    do "lk.fail" with "a string of a unit is asked for that it does not have" as z
+  do "un.g" with the unit and 2 as sb
+  calculate the sb plus the idx as i
+  do "us.g" with the i as id
+  give back the id
+
+# the blob grows by zero bytes until its length is a multiple of n (a power of 2 that is at most 8)
+define "lk.pad" taking n
+  do "lk.g" with 2 as len
+  calculate the n minus 1 as mask
+  calculate the len and bits the mask as r
+  if the r is not 0
+    calculate the n minus the r as add
+    calculate the len plus the add as len
+    do "lk.s" with 2 and the len as z
+  give back 0
+
+# the blob must have room for n more bytes
+define "lk.cbroom" taking n
+  do "lk.g" with 2 as len
+  calculate the len plus the n as total
+  if the total is more than 8000000
+    do "lk.fail" with "the blob is too big (8 MB)" as z
+  give back 0
+
+# a record of the list of places that are filled in at the end: kind 1 text (id), 2 number word (low and high 32 bits), 3 phrase (id), 4 distance to a position
+define "lk.fixadd" taking kind, pos, lo, hi and enc
+  do "lk.g" with 34 as n
+  if the n is at least 262000
+    do "lk.fail" with "the list of fill-in places is full (262000)" as z
+  calculate the n shifted left by 2 as w
+  calculate the w plus 8388608 as w
+  calculate the enc times 256 as ek
+  calculate the kind plus the ek as kk
+  do "lk.s" with the w and the kk as z
+  calculate the w plus 1 as w1
+  do "lk.s" with the w1 and the pos as z
+  calculate the w plus 2 as w2
+  do "lk.s" with the w2 and the lo as z
+  calculate the w plus 3 as w3
+  do "lk.s" with the w3 and the hi as z
+  calculate the n plus 1 as n
+  do "lk.s" with 34 and the n as z
+  give back 0
+
+# the escapes of a text in the source, as the C runtime reads them: \" \\ \n \t; any other backslash stays. Gives the id of the text with the escapes taken out.
+define "lk.unesc" taking id
+  do "ir.g" with the id and 0 as off
+  do "ir.g" with the id and 1 as len
+  do "lk.room" with the len as z
+  calculate the off plus 4194304 as src
+  do "lk.g" with 9 as arena_end
+  calculate the arena_end plus 4194304 as dest
+  remember 0 as i
+  remember 0 as o
+  repeat while the i is less than the len
+    calculate the src plus the i as q
+    remember the byte at the q of lk as c
+    remember 0 as took
+    calculate the i plus 1 as i1
+    if the c is 92
+      if the i1 is less than the len
+        calculate the src plus the i1 as q1
+        remember the byte at the q1 of lk as c2
+        remember 999 as r
+        if the c2 is 34
+          remember 34 as r
+        if the c2 is 92
+          remember 92 as r
+        if the c2 is 110
+          remember 10 as r
+        if the c2 is 116
+          remember 9 as r
+        if the r is not 999
+          calculate the dest plus the o as q2
+          put the byte the r at the q2 of lk
+          calculate the o plus 1 as o
+          calculate the i plus 2 as i
+          remember 1 as took
+    if the took is 0
+      calculate the dest plus the o as q2
+      put the byte the c at the q2 of lk
+      calculate the o plus 1 as o
+      calculate the i plus 1 as i
+  do "lk.intern" with the o as nid
+  give back the nid
+
+# the group (by its number) is laid at the end of the blob and its places are filled: what the group needs from the unit (strings at cur on), the frame and the program
+# gives back the start; state 76 is the group, 77 the position of its loop label plus 1 (0: none)
+define "lk.layg" taking grp, op, unit and cur
+  do "gr.g" with the grp and 1 as gstart
+  do "gr.g" with the grp and 2 as glen
+  do "gr.g" with the grp and 3 as loop1
+  do "gr.g" with the grp and 4 as pstart
+  do "gr.g" with the grp and 5 as np
+  do "lk.cbroom" with the glen as z
+  do "lk.g" with 2 as start
+  calculate the gstart plus 800000 as src
+  if the glen is more than 0
+    copy the glen bytes from the src of lk to the start of lk_cb
+  calculate the start plus the glen as e
+  do "lk.s" with 2 and the e as z
+  do "lk.s" with 76 and the grp as z
+  remember 0 as lp
+  if the loop1 is more than 0
+    calculate the start plus the loop1 as lp
+    calculate the lp minus 1 as lp
+    calculate the lp plus 1 as lp
+  do "lk.s" with 77 and the lp as z
+  do "lk.g" with 1 as target
+  do "op.g" with the op and 3 as cls
+  remember 0 as k
+  repeat while the k is less than the np
+    calculate the pstart plus the k as idx
+    do "of.g" with the idx and 0 as pp
+    do "of.g" with the idx and 1 as kc
+    do "of.g" with the idx and 2 as si1
+    do "of.g" with the idx and 3 as ec
+    calculate the start plus the pp as pos
+    remember 0 as sid
+    if the si1 is more than 0
+      calculate the cur plus the si1 as ci
+      calculate the ci minus 1 as ci
+      do "lk.ustr" with the unit and the ci as sid
+    if the kc is 1
+      do "lk.unesc" with the sid as tid
+      do "lk.fixadd" with 1, the pos, the tid, 0 and the ec as z
+    if the kc is 2
+      remember 0 as named
+      if the cls is 12
+        if the target is not 2
+          remember 1 as named
+        do "ir.g" with the sid and 17 as row
+        if the row is more than 0
+          remember 1 as named
+      if the named is 1
+        do "lk.callnum" with the sid as v
+      otherwise
+        do "lk.parse" with the sid as v
+      calculate the v and bits 4294967295 as vlo
+      calculate the v shifted right by 32 as vhi
+      do "lk.fixadd" with 2, the pos, the vlo, the vhi and the ec as z
+    if the kc is 3
+      do "lk.slot" with the sid as sl
+      do "lk.patch" with the pos, the ec and the sl as z
+    if the kc is 4
+      do "lk.slot" with the sid as sl
+      calculate the sl shifted right by 4 as sl
+      do "lk.patch" with the pos, the ec and the sl as z
+    if the kc is 5
+      do "op.g" with the op and 9 as pk
+      do "op.g" with the op and 10 as fixed
+      if the pk is 0
+        do "lk.fail" with "the end of a pair has no held name" as z
+      remember the pk as hname
+      if the fixed is 0
+        do "ir.g" with the pk and 19 as hname
+      do "lk.slot" with the hname as sl
+      calculate the sl shifted right by 4 as sl
+      do "lk.patch" with the pos, the ec and the sl as z
+    if the kc is 6
+      do "op.g" with the op and 7 as cn
+      if the cn is 0
+        do "lk.fail" with "an op without the name of its cold phrase" as z
+      do "lk.fixadd" with 3, the pos, the cn, 0 and the ec as z
+    if the kc is 7
+      do "op.g" with the op and 8 as cn
+      if the cn is 0
+        do "lk.fail" with "an op without the name of its second cold phrase" as z
+      do "lk.fixadd" with 3, the pos, the cn, 0 and the ec as z
+    if the kc is 8
+      do "lk.g" with 23 as hn
+      do "lk.fixadd" with 3, the pos, the hn, 0 and the ec as z
+    if the kc is 9
+      do "lk.g" with 23 as hn
+      do "lk.fixadd" with 3, the pos, the hn, 0 and the ec as z
+    if the kc is 10
+      do "lk.g" with 63 as rn
+      do "lk.slot" with the rn as sl
+      do "lk.patch" with the pos, the ec and the sl as z
+    if the kc is 11
+      do "lk.g" with 26 as ne
+      if the ne is at least 262000
+        do "lk.fail" with "the list of reply jumps is full (262000)" as z
+      calculate the ne plus 11884336 as w
+      do "lk.s" with the w and the pos as z
+      calculate the ne plus 1 as ne
+      do "lk.s" with 26 and the ne as z
+    if the kc is 12
+      do "lk.g" with 62 as rn
+      do "lk.slot" with the rn as sl
+      do "lk.patch" with the pos, the ec and the sl as z
+    if the kc is 13
+      do "lk.g" with 12 as gb
+      calculate the gb times 16 as gv
+      do "lk.patch" with the pos, the ec and the gv as z
+    if the kc is 14
+      do "lk.g" with 11 as gl
+      calculate the gl times 16 as gv
+      do "lk.patch" with the pos, the ec and the gv as z
+    if the kc is 15
+      do "lk.fixadd" with 3, the pos, the sid, 0 and the ec as z
+    if the kc is 16
+      do "lk.fixadd" with 3, the pos, the sid, 0 and the ec as z
+    if the kc is 17
+      do "lk.fixadd" with 3, the pos, the sid, 0 and the ec as z
+    if the kc is 18
+      do "op.g" with the op and 6 as pn
+      do "lk.fixadd" with 3, the pos, the pn, 0 and the ec as z
+    if the kc is 99
+      do "lk.fail" with "a word kind that the linker does not know" as z
+    calculate the k plus 1 as k
+  give back the start
+
+define "lk.group" taking op, unit and cur
+  do "op.g" with the op and 5 as grp1
+  if the grp1 is 0
+    do "lk.m0" with 0 as z
+    do "lk.mt" with "op " as z
+    do "op.g" with the op and 0 as nm
+    do "lk.mi" with the nm as z
+    do "lk.mt" with " has no group" as z
+    do "lk.die" with 0 as z
+  calculate the grp1 minus 1 as grp
+  do "lk.layg" with the grp, the op, the unit and the cur as start
+  give back the start
+
+# 1 when the group has a place of the kind
+define "lk.hasplace" taking grp and kind
+  do "gr.g" with the grp and 4 as pstart
+  do "gr.g" with the grp and 5 as np
+  remember 0 as found
+  remember 0 as k
+  repeat while the k is less than the np
+    calculate the pstart plus the k as idx
+    do "of.g" with the idx and 1 as kc
+    if the kc is the kind
+      remember 1 as found
+    calculate the k plus 1 as k
+  give back the found
+
+# the value goes into every place of the kind of the group that was laid at gstart
+define "lk.setv" taking gstart, grp, kind and v
+  do "gr.g" with the grp and 4 as pstart
+  do "gr.g" with the grp and 5 as np
+  remember 0 as found
+  remember 0 as k
+  repeat while the k is less than the np
+    calculate the pstart plus the k as idx
+    do "of.g" with the idx and 1 as kc
+    if the kc is the kind
+      do "of.g" with the idx and 0 as pp
+      do "of.g" with the idx and 3 as ec
+      calculate the gstart plus the pp as pos
+      do "lk.patch" with the pos, the ec and the v as z
+      remember 1 as found
+    calculate the k plus 1 as k
+  if the found is 0
+    do "lk.fail" with "a group has no place of the kind that is being filled" as z
+  give back 0
+
+# every place of the kind of the group that was laid at gstart is to be filled with the distance to the target (at the end)
+define "lk.setrel" taking gstart, grp, kind and target
+  do "gr.g" with the grp and 4 as pstart
+  do "gr.g" with the grp and 5 as np
+  remember 0 as found
+  remember 0 as k
+  repeat while the k is less than the np
+    calculate the pstart plus the k as idx
+    do "of.g" with the idx and 1 as kc
+    if the kc is the kind
+      do "of.g" with the idx and 0 as pp
+      do "of.g" with the idx and 3 as ec
+      calculate the gstart plus the pp as pos
+      do "lk.fixadd" with 4, the pos, the target, 0 and the ec as z
+      remember 1 as found
+    calculate the k plus 1 as k
+  if the found is 0
+    do "lk.fail" with "a group has no place of the kind that is being filled" as z
+  give back 0
+
+# ---------------------------------------------------------------- Linker.body: the ops of a unit (and its children) laid inline
+# the name "route handler N"
+define "lk.hname" taking n
+  do "lk.room" with 40 as z
+  do "lk.g" with 9 as arena_end
+  calculate the arena_end plus 4194304 as base
+  remember "route handler " as words
+  remember the length of the words as wl
+  copy the wl bytes from 0 of words to the base of lk
+  remember 0 as count
+  remember the n as rest
+  repeat while the rest is more than 0
+    calculate the rest remainder 10 as dg
+    calculate the rest minus the dg as even
+    calculate the even divided by 10 as rest
+    calculate the dg plus 48 as ch
+    calculate the base plus 100 as tmp
+    calculate the tmp plus the count as tmp
+    put the byte the ch at the tmp of lk
+    calculate the count plus 1 as count
+  remember 0 as k
+  repeat while the k is less than the count
+    calculate the count minus 1 as lastc
+    calculate the lastc minus the k as fk
+    calculate the base plus 100 as tmp
+    calculate the tmp plus the fk as tmp
+    remember the byte at the tmp of lk as ch
+    calculate the wl plus the k as o
+    calculate the base plus the o as dst
+    put the byte the ch at the dst of lk
+    calculate the k plus 1 as k
+  calculate the wl plus the count as total
+  do "lk.intern" with the total as id
+  give back the id
+
+define "lk.body" taking unit
+  do "un.g" with the unit and 0 as ob
+  do "un.g" with the unit and 1 as nops
+  do "un.g" with the unit and 4 as kb
+  remember 0 as cur
+  remember 0 as kid
+  remember 0 as lif
+  remember 0 as i
+  do "lk.g" with 72 as gotog
+  repeat while the i is less than the nops
+    calculate the ob plus the i as oi
+    do "uo.g" with the oi as op
+    do "op.g" with the op and 15 as unres
+    if the unres is 1
+      do "lk.m0" with 0 as z
+      do "lk.mt" with "op " as z
+      do "op.g" with the op and 0 as nm
+      do "lk.mi" with the nm as z
+      do "lk.mt" with " has no group" as z
+      do "lk.die" with 0 as z
+    do "op.g" with the op and 1 as nstr
+    do "op.g" with the op and 2 as nchild
+    do "op.g" with the op and 3 as cls
+    if the cls is 1
+      calculate the kb plus the kid as ki
+      do "kd.g" with the ki as cond
+      calculate the ki plus 1 as ki
+      do "kd.g" with the ki as bd
+      calculate the kid plus 2 as kid
+      do "lk.g" with 2 as top0
+      do "lk.body" with the cond as z
+      do "lk.group" with the op, the unit and the cur as g
+      do "lk.g" with 76 as grp
+      do "lk.body" with the bd as z
+      do "lk.layg" with the gotog, 0, 0 and 0 as gt
+      do "lk.setrel" with the gt, the gotog, 19 and the top0 as z
+      do "lk.g" with 2 as here
+      do "lk.setrel" with the g, the grp, 19 and the here as z
+    if the cls is 2
+      calculate the kb plus the kid as ki
+      do "kd.g" with the ki as child
+      calculate the kid plus 1 as kid
+      do "lk.g" with 22 as nh
+      calculate the nh plus 1 as nh
+      do "lk.s" with 22 and the nh as z
+      do "lk.hname" with the nh as hid
+      do "lk.s" with 23 and the hid as z
+      do "lk.g" with 21 as pt
+      if the pt is at least 65000
+        do "lk.fail" with "too many pending handlers (65000)" as z
+      calculate the pt times 2 as w
+      calculate the w plus 11534336 as w
+      do "lk.s" with the w and the hid as z
+      calculate the w plus 1 as w1
+      do "lk.s" with the w1 and the child as z
+      calculate the pt plus 1 as pt
+      do "lk.s" with 21 and the pt as z
+      do "lk.g" with 24 as nhl
+      if the nhl is at least 16000
+        do "lk.fail" with "too many handlers (16000)" as z
+      calculate the nhl shifted left by 2 as w
+      calculate the w plus 11665408 as w
+      do "lk.s" with the w and the op as z
+      calculate the w plus 1 as w1
+      do "lk.s" with the w1 and the nh as z
+      calculate the w plus 2 as w2
+      do "lk.s" with the w2 and the unit as z
+      calculate the w plus 3 as w3
+      do "lk.s" with the w3 and the cur as z
+      calculate the nhl plus 1 as nhl
+      do "lk.s" with 24 and the nhl as z
+      do "lk.group" with the op, the unit and the cur as g
+    if the cls is 3
+      calculate the kb plus the kid as ki
+      do "kd.g" with the ki as child
+      calculate the kid plus 1 as kid
+      do "op.g" with the op and 14 as hk
+      do "lk.hidden" with the hk as h
+      do "lk.group" with the op, the unit and the cur as g
+      do "lk.g" with 76 as grp
+      do "lk.g" with 77 as lp1
+      if the lp1 is 0
+        do "lk.fail" with "a loop group without a loop label" as z
+      calculate the lp1 minus 1 as lp
+      do "lk.setv" with the g, the grp, 21 and the h as z
+      do "lk.body" with the child as z
+      do "lk.layg" with the gotog, 0, 0 and 0 as gt
+      do "lk.setrel" with the gt, the gotog, 19 and the lp as z
+      do "lk.g" with 2 as here
+      do "lk.setrel" with the g, the grp, 19 and the here as z
+      do "lk.give" with the h and the hk as z
+    if the cls is 4
+      calculate the kb plus the kid as ki
+      do "kd.g" with the ki as child
+      calculate the kid plus 1 as kid
+      if the lif is 0
+        do "lk.hidden" with 1 as lh
+        calculate the lh plus 1 as lif
+      do "lk.group" with the op, the unit and the cur as g
+      do "lk.g" with 76 as grp
+      calculate the lif minus 1 as lv
+      do "lk.setv" with the g, the grp, 20 and the lv as z
+      do "lk.body" with the child as z
+      do "lk.g" with 2 as here
+      do "lk.setrel" with the g, the grp, 19 and the here as z
+    if the cls is 5
+      calculate the kb plus the kid as ki
+      do "kd.g" with the ki as child
+      calculate the kid plus 1 as kid
+      if the lif is 0
+        do "lk.fail" with "otherwise without an if in the same unit" as z
+      do "lk.group" with the op, the unit and the cur as g
+      do "lk.g" with 76 as grp
+      calculate the lif minus 1 as lv
+      do "lk.setv" with the g, the grp, 20 and the lv as z
+      do "lk.body" with the child as z
+      do "lk.g" with 2 as here
+      do "lk.setrel" with the g, the grp, 19 and the here as z
+    if the cls is 6
+      do "lk.fail" with "nested define" as z
+    if the cls is 7
+      do "lk.fail" with "nested define" as z
+    if the cls is not 1
+      if the cls is not 2
+        if the cls is not 3
+          if the cls is not 4
+            if the cls is not 5
+              if the cls is 10
+                do "lk.ustr" with the unit and the cur as bgid
+                do "lk.bgadd" with the bgid as z
+              do "lk.group" with the op, the unit and the cur as g
+              do "op.g" with the op and 11 as pk
+              if the pk is more than 0
+                do "lk.ustr" with the unit and the cur as held
+                do "ir.s" with the pk, 19 and the held as z
+              if the nchild is not 0
+                do "lk.m0" with 0 as z
+                do "lk.mt" with "op " as z
+                do "op.g" with the op and 0 as nm
+                do "lk.mi" with the nm as z
+                do "lk.mt" with ": child unit not supported" as z
+                do "lk.die" with 0 as z
+    calculate the cur plus the nstr as cur
+    calculate the i plus 1 as i
+  if the lif is more than 0
+    calculate the lif minus 1 as lv
+    do "lk.give" with the lv and 1 as z
+  give back 0
+
+# a background name is kept once, in order of appearance
+define "lk.bgadd" taking id
+  do "lk.g" with 25 as n
+  remember 0 as i
+  remember 0 as hv
+  repeat while the i is less than the n
+    calculate the i plus 11730944 as w
+    do "lk.g" with the w as x
+    if the x is the id
+      remember 1 as hv
+    calculate the i plus 1 as i
+  if the hv is 0
+    if the n is at least 4000
+      do "lk.fail" with "too many background names (4000)" as z
+    calculate the n plus 11730944 as w
+    do "lk.s" with the w and the id as z
+    calculate the n plus 1 as n
+    do "lk.s" with 25 and the n as z
+  give back 0
+
+# ---------------------------------------------------------------- sorting (stable, by the first of two words of every pair), the heap of the colouring
+# n pairs (key, value) at SORTA (word 9437184) are sorted by key; equal keys stay in their order. The counters of a pass are at word 960000.
+define "lk.sort" taking n
+  remember 0 as maxk
+  remember 0 as i
+  repeat while the i is less than the n
+    calculate the i shifted left by 1 as w
+    calculate the w plus 9437184 as w
+    do "lk.g" with the w as key
+    if the key is more than the maxk
+      remember the key as maxk
+    calculate the i plus 1 as i
+  remember 0 as shift
+  remember 0 as src
+  remember 1 as going
+  repeat while the going is 1
+    remember 0 as k
+    repeat while the k is less than 256
+      calculate the k plus 960000 as w
+      do "lk.s" with the w and 0 as z
+      calculate the k plus 1 as k
+    remember 9437184 as sb
+    remember 9568256 as db
+    if the src is 1
+      remember 9568256 as sb
+      remember 9437184 as db
+    remember 0 as i
+    repeat while the i is less than the n
+      calculate the i shifted left by 1 as w
+      calculate the w plus the sb as w
+      do "lk.g" with the w as key
+      calculate the key shifted right by the shift as d
+      calculate the d and bits 255 as d
+      calculate the d plus 960000 as cw
+      do "lk.g" with the cw as c
+      calculate the c plus 1 as c
+      do "lk.s" with the cw and the c as z
+      calculate the i plus 1 as i
+    remember 0 as sum
+    remember 0 as k
+    repeat while the k is less than 256
+      calculate the k plus 960000 as w
+      do "lk.g" with the w as c
+      do "lk.s" with the w and the sum as z
+      calculate the sum plus the c as sum
+      calculate the k plus 1 as k
+    remember 0 as i
+    repeat while the i is less than the n
+      calculate the i shifted left by 1 as w
+      calculate the w plus the sb as w
+      do "lk.g" with the w as key
+      calculate the w plus 1 as w1
+      do "lk.g" with the w1 as val
+      calculate the key shifted right by the shift as d
+      calculate the d and bits 255 as d
+      calculate the d plus 960000 as cw
+      do "lk.g" with the cw as pos
+      calculate the pos plus 1 as pos1
+      do "lk.s" with the cw and the pos1 as z
+      calculate the pos shifted left by 1 as dw
+      calculate the dw plus the db as dw
+      do "lk.s" with the dw and the key as z
+      calculate the dw plus 1 as dw1
+      do "lk.s" with the dw1 and the val as z
+      calculate the i plus 1 as i
+    calculate 1 minus the src as src
+    calculate the shift plus 8 as shift
+    calculate the maxk shifted right by the shift as rest
+    if the rest is 0
+      remember 0 as going
+  if the src is 1
+    remember 0 as i
+    calculate the n shifted left by 1 as nw
+    repeat while the i is less than the nw
+      calculate the i plus 9568256 as w
+      do "lk.g" with the w as x
+      calculate the i plus 9437184 as w2
+      do "lk.s" with the w2 and the x as z
+      calculate the i plus 1 as i
+  give back 0
+
+# the heap of the colouring: entries of 2 words (low, high) from word 10551296; the key is a number below 2 to the 63
+define "lk.hget" taking i
+  calculate the i shifted left by 1 as w
+  calculate the w plus 10551296 as w
+  do "lk.g" with the w as lo
+  calculate the w plus 1 as w1
+  do "lk.g" with the w1 as hi
+  calculate the hi times 4294967296 as hi
+  calculate the hi plus the lo as key
+  give back the key
+
+define "lk.hset" taking i and key
+  calculate the i shifted left by 1 as w
+  calculate the w plus 10551296 as w
+  calculate the key and bits 4294967295 as lo
+  calculate the key shifted right by 32 as hi
+  do "lk.s" with the w and the lo as z
+  calculate the w plus 1 as w1
+  do "lk.s" with the w1 and the hi as z
+  give back 0
+
+# n entries are in the heap: the key goes in
+define "lk.hpush" taking n and key
+  if the n is at least 65536
+    do "lk.fail" with "the heap of the colouring is full (65536)" as z
+  remember the n as i
+  remember 1 as going
+  repeat while the going is 1
+    if the i is 0
+      remember 0 as going
+    otherwise
+      calculate the i minus 1 as pi
+      calculate the pi shifted right by 1 as par
+      do "lk.hget" with the par as pk
+      if the pk is more than the key
+        do "lk.hset" with the i and the pk as z
+        remember the par as i
+      otherwise
+        remember 0 as going
+  do "lk.hset" with the i and the key as z
+  give back 0
+
+# n entries are in the heap (at least 1): the smallest key comes out
+define "lk.hpop" taking n
+  do "lk.hget" with 0 as best
+  calculate the n minus 1 as m
+  if the m is more than 0
+    do "lk.hget" with the m as last
+    remember 0 as i
+    remember 1 as going
+    repeat while the going is 1
+      calculate the i shifted left by 1 as l
+      calculate the l plus 1 as l
+      if the l is at least the m
+        remember 0 as going
+      otherwise
+        do "lk.hget" with the l as ck
+        remember the l as chosen
+        calculate the l plus 1 as r
+        if the r is less than the m
+          do "lk.hget" with the r as rk
+          if the rk is less than the ck
+            remember the r as chosen
+            remember the rk as ck
+        if the ck is less than the last
+          do "lk.hset" with the i and the ck as z
+          remember the chosen as i
+        otherwise
+          remember 0 as going
+    do "lk.hset" with the i and the last as z
+  give back the best
+
+# ---------------------------------------------------------------- Linker.color: names that are never alive together share a slot
+# state: 80 time, 81 names seen (list from word 10485760), 82 spans (pairs from word 10747904)
+define "lk.span" taking a0 and b0
+  do "lk.g" with 82 as n
+  if the n is at least 65000
+    do "lk.fail" with "too many loops in one phrase (65000)" as z
+  calculate the n shifted left by 1 as w
+  calculate the w plus 10747904 as w
+  do "lk.s" with the w and the a0 as z
+  calculate the w plus 1 as w1
+  do "lk.s" with the w1 and the b0 as z
+  calculate the n plus 1 as n
+  do "lk.s" with 82 and the n as z
+  give back 0
+
+define "lk.note" taking op, unit, cur and tt
+  do "op.g" with the op and 5 as grp1
+  if the grp1 is 0
+    do "lk.m0" with 0 as z
+    do "lk.mt" with "op " as z
+    do "op.g" with the op and 0 as nm
+    do "lk.mi" with the nm as z
+    do "lk.mt" with " has no group" as z
+    do "lk.die" with 0 as z
+  calculate the grp1 minus 1 as grp
+  do "gr.g" with the grp and 4 as pstart
+  do "gr.g" with the grp and 5 as np
+  do "op.g" with the op and 4 as writes
+  do "lk.g" with 18 as gen
+  remember 0 as k
+  repeat while the k is less than the np
+    calculate the pstart plus the k as idx
+    do "of.g" with the idx and 1 as kc
+    remember 0 as use
+    if the kc is 3
+      remember 1 as use
+    if the kc is 4
+      remember 1 as use
+    if the use is 1
+      do "of.g" with the idx and 2 as si1
+      if the si1 is 0
+        do "lk.fail" with "a slot place without a string" as z
+      calculate the cur plus the si1 as ci
+      calculate the ci minus 1 as ci
+      do "lk.ustr" with the unit and the ci as nm
+      do "ir.g" with the nm and 2 as gl1
+      if the gl1 is 0
+        do "ir.g" with the nm and 14 as st
+        if the st is not the gen
+          do "lk.g" with 81 as n
+          if the n is at least 65000
+            do "lk.fail" with "too many names in one phrase (65000)" as z
+          calculate the n plus 10485760 as w
+          do "lk.s" with the w and the nm as z
+          calculate the n plus 1 as n
+          do "lk.s" with 81 and the n as z
+          do "ir.s" with the nm, 11 and the tt as z
+          do "ir.s" with the nm, 12 and the tt as z
+          remember 0 as fl
+          if the writes is not 0
+            remember 1 as fl
+          do "ir.s" with the nm, 13 and the fl as z
+          do "ir.s" with the nm, 14 and the gen as z
+        do "ir.s" with the nm, 12 and the tt as z
+        if the kc is 3
+          do "ir.g" with the nm and 13 as fl
+          calculate the fl or bits 2 as fl
+          do "ir.s" with the nm, 13 and the fl as z
+        do "ir.g" with the nm and 11 as lo
+        if the lo is the tt
+          if the writes is 0
+            do "ir.g" with the nm and 13 as fl
+            calculate the fl and bits 2 as fl
+            do "ir.s" with the nm, 13 and the fl as z
+    calculate the k plus 1 as k
+  give back 0
+
+define "lk.walk" taking u
+  do "un.g" with the u and 0 as ob
+  do "un.g" with the u and 1 as nops
+  do "un.g" with the u and 4 as kb
+  remember 0 as cur
+  remember 0 as kid
+  remember 0 as i
+  repeat while the i is less than the nops
+    calculate the ob plus the i as oi
+    do "uo.g" with the oi as op
+    do "op.g" with the op and 1 as nstr
+    do "op.g" with the op and 2 as nchild
+    do "op.g" with the op and 3 as cls
+    do "lk.g" with 80 as t
+    calculate the t plus 1 as t
+    do "lk.s" with 80 and the t as z
+    remember the t as here
+    if the cls is 1
+      calculate the kb plus the kid as ki
+      do "kd.g" with the ki as cond
+      calculate the ki plus 1 as ki
+      do "kd.g" with the ki as bd
+      calculate the kid plus 2 as kid
+      do "lk.g" with 80 as a0
+      do "lk.walk" with the cond as z
+      do "lk.g" with 80 as here
+      do "lk.note" with the op, the u, the cur and the here as z
+      do "lk.walk" with the bd as z
+      do "lk.g" with 80 as b0
+      do "lk.span" with the a0 and the b0 as z
+    otherwise
+      if the nchild is not 0
+        do "lk.note" with the op, the u, the cur and the here as z
+        calculate the kb plus the kid as ki
+        do "kd.g" with the ki as child
+        calculate the kid plus 1 as kid
+        do "lk.walk" with the child as z
+        if the cls is 3
+          do "lk.g" with 80 as b0
+          do "lk.span" with the here and the b0 as z
+      otherwise
+        do "lk.note" with the op, the u, the cur and the here as z
+    calculate the cur plus the nstr as cur
+    calculate the i plus 1 as i
+  give back 0
+
+define "lk.color" taking unit
+  do "lk.s" with 80 and 0 as z
+  do "lk.s" with 81 and 0 as z
+  do "lk.s" with 82 and 0 as z
+  do "lk.g" with 18 as gen
+  do "lk.walk" with the unit as z
+  do "lk.g" with 81 as n
+  do "lk.g" with 82 as ns
+  # a name that is first seen as a read is alive from the start
+  remember 0 as i
+  repeat while the i is less than the n
+    calculate the i plus 10485760 as w
+    do "lk.g" with the w as nm
+    do "ir.g" with the nm and 13 as fl
+    calculate the fl and bits 1 as wr
+    if the wr is 0
+      do "ir.s" with the nm, 11 and 0 as z
+    calculate the i plus 1 as i
+  # a name that occurs inside a loop is alive over the whole loop
+  remember 0 as round
+  remember 1 as going
+  repeat while the going is 1
+    remember 0 as moved
+    remember 0 as s
+    repeat while the s is less than the ns
+      calculate the s shifted left by 1 as sw
+      calculate the sw plus 10747904 as sw
+      do "lk.g" with the sw as a0
+      calculate the sw plus 1 as sw1
+      do "lk.g" with the sw1 as b0
+      remember 0 as i
+      repeat while the i is less than the n
+        calculate the i plus 10485760 as w
+        do "lk.g" with the w as nm
+        do "ir.g" with the nm and 11 as lo
+        do "ir.g" with the nm and 12 as hi
+        if the hi is at least the a0
+          if the lo is at most the b0
+            remember the lo as nlo
+            if the a0 is less than the nlo
+              remember the a0 as nlo
+            remember the hi as nhi
+            if the b0 is more than the nhi
+              remember the b0 as nhi
+            remember 0 as changed
+            if the nlo is not the lo
+              remember 1 as changed
+            if the nhi is not the hi
+              remember 1 as changed
+            if the changed is 1
+              do "ir.s" with the nm, 11 and the nlo as z
+              do "ir.s" with the nm, 12 and the nhi as z
+              remember 1 as moved
+        calculate the i plus 1 as i
+      calculate the s plus 1 as s
+    calculate the round plus 1 as round
+    if the moved is 0
+      remember 0 as going
+    if the round is at least 8
+      remember 0 as going
+  # the names in order of their first time (the names of equal first time in order of appearance)
+  if the n is more than 0
+    remember 0 as i
+    repeat while the i is less than the n
+      calculate the i plus 10485760 as w
+      do "lk.g" with the w as nm
+      do "ir.g" with the nm and 11 as lo
+      calculate the i shifted left by 1 as sw
+      calculate the sw plus 9437184 as sw
+      do "lk.s" with the sw and the lo as z
+      calculate the sw plus 1 as sw1
+      do "lk.s" with the sw1 and the i as z
+      calculate the i plus 1 as i
+    do "lk.sort" with the n as z
+  remember 1 as want
+  remember 1 as passes
+  repeat while the passes is 1
+    remember 0 as qh
+    remember 0 as qt
+    remember 0 as hn
+    remember 0 as j
+    repeat while the j is less than the n
+      calculate the j shifted left by 1 as sw
+      calculate the sw plus 9437185 as sw
+      do "lk.g" with the sw as oi
+      calculate the oi plus 10485760 as w
+      do "lk.g" with the w as nm
+      do "ir.g" with the nm and 13 as fl
+      calculate the fl shifted right by 1 as near
+      calculate the near and bits 1 as near
+      remember 1 as take
+      if the near is not the want
+        remember 0 as take
+      do "ir.g" with the nm and 4 as st
+      if the st is the gen
+        remember 0 as take
+      if the take is 1
+        do "ir.g" with the nm and 11 as lo
+        do "ir.g" with the nm and 12 as hi
+        calculate the lo times 4294967296 as lim
+        remember 1 as popping
+        repeat while the popping is 1
+          if the hn is 0
+            remember 0 as popping
+          otherwise
+            do "lk.hget" with 0 as pk
+            if the pk is less than the lim
+              do "lk.hpop" with the hn as pk2
+              calculate the hn minus 1 as hn
+              calculate the pk2 and bits 4294967295 as fi
+              calculate the qt plus 10682368 as fw
+              do "lk.s" with the fw and the fi as z
+              calculate the qt plus 1 as qt
+            otherwise
+              remember 0 as popping
+        if the qh is less than the qt
+          calculate the qh plus 10682368 as fw
+          do "lk.g" with the fw as idx2
+          calculate the qh plus 1 as qh
+        otherwise
+          do "lk.alloc" with 1 as idx2
+        do "ir.s" with the nm, 3 and the idx2 as z
+        do "ir.s" with the nm, 4 and the gen as z
+        calculate the hi times 4294967296 as hk
+        calculate the hk plus the idx2 as hk
+        do "lk.hpush" with the hn and the hk as z
+        calculate the hn plus 1 as hn
+      calculate the j plus 1 as j
+    if the want is 1
+      do "lk.g" with 13 as count
+      do "lk.g" with 16 as hon
+      calculate the count plus the n as cn
+      if the cn is more than 200
+        if the hon is 0
+          do "lk.s" with 15 and the count as z
+          calculate the count plus 48 as count
+          do "lk.s" with 13 and the count as z
+          do "lk.g" with 14 as top
+          if the count is more than the top
+            do "lk.s" with 14 and the count as z
+          do "lk.s" with 17 and the count as z
+          do "lk.s" with 16 and 1 as z
+      remember 0 as want
+    otherwise
+      remember 0 as passes
+  give back 0
+
+# ---------------------------------------------------------------- phrases laid: Linker.top, pool, finish
+# a phrase name gets its entry (and a place in the list of phrases, which is the order of the answer); arity is -1 (4294967295) for a phrase without a name
+define "lk.phrset" taking id, entry and arity
+  do "ir.g" with the id and 6 as hv
+  if the hv is 0
+    do "lk.g" with 35 as n
+    if the n is at least 65000
+      do "lk.fail" with "too many phrases (65000)" as z
+    calculate the n plus 11814336 as w
+    do "lk.s" with the w and the id as z
+    calculate the n plus 1 as n
+    do "lk.s" with 35 and the n as z
+  calculate the entry plus 1 as e1
+  do "ir.s" with the id, 6 and the e1 as z
+  if the arity is not 4294967295
+    calculate the arity plus 1 as a1
+    do "ir.s" with the id, 7 and the a1 as z
+  give back 0
+
+define "lk.top" taking unit
+  do "un.g" with the unit and 0 as ob
+  do "un.g" with the unit and 1 as nops
+  do "un.g" with the unit and 4 as kb
+  do "un.g" with the unit and 5 as nk
+  if the nops is 0
+    do "lk.fail" with "a top level unit without ops" as z
+  do "uo.g" with the ob as op0
+  do "op.g" with the op0 and 3 as cls0
+  remember 0 as okc
+  if the cls0 is 6
+    remember 1 as okc
+  if the cls0 is 7
+    remember 1 as okc
+  if the okc is 0
+    do "lk.m0" with 0 as z
+    do "lk.mt" with "top level op " as z
+    do "op.g" with the op0 and 0 as nm
+    do "lk.mi" with the nm as z
+    do "lk.mt" with " is not linked here" as z
+    do "lk.die" with 0 as z
+  # a new frame
+  do "lk.g" with 18 as gen
+  calculate the gen plus 1 as gen
+  do "lk.s" with 18 and the gen as z
+  do "lk.s" with 13 and 0 as z
+  do "lk.s" with 14 and 0 as z
+  do "lk.s" with 15 and 0 as z
+  do "lk.s" with 16 and 0 as z
+  do "lk.s" with 17 and 0 as z
+  do "lk.s" with 31 and 0 as z
+  do "lk.s" with 32 and 0 as z
+  do "lk.s" with 33 and 0 as z
+  # the parameter names first: they are the first slots (do_with puts the arguments there in order)
+  remember 0 as name
+  remember 0 as cur
+  remember 0 as params
+  remember 0 as i
+  repeat while the i is less than the nops
+    calculate the ob plus the i as oi
+    do "uo.g" with the oi as op
+    do "op.g" with the op and 1 as nstr
+    do "op.g" with the op and 3 as cls
+    if the cls is 6
+      if the name is 0
+        do "lk.ustr" with the unit and the cur as name
+    if the cls is 8
+      do "lk.ustr" with the unit and the cur as pn
+      do "ir.s" with the pn, 5 and the gen as z
+      do "lk.slot" with the pn as z
+      calculate the params plus 1 as params
+    calculate the cur plus the nstr as cur
+    calculate the i plus 1 as i
+  if the nk is 0
+    do "lk.fail" with "a top level unit without a child" as z
+  do "kd.g" with the kb as body_unit
+  do "lk.color" with the body_unit as z
+  do "lk.pad" with 4 as z
+  do "lk.g" with 2 as entry
+  if the name is not 0
+    do "lk.phrset" with the name, the entry and the params as z
+  otherwise
+    do "lk.g" with 61 as sid
+    do "lk.phrset" with the sid, the entry and 4294967295 as z
+  remember 0 as cur
+  remember 0 as have_z
+  remember 0 as zs
+  remember 0 as zg
+  remember 0 as i
+  repeat while the i is less than the nops
+    calculate the ob plus the i as oi
+    do "uo.g" with the oi as op
+    do "op.g" with the op and 1 as nstr
+    do "lk.group" with the op, the unit and the cur as gs
+    do "lk.g" with 76 as grp
+    do "lk.hasplace" with the grp and 22 as hz
+    if the hz is 1
+      remember 1 as have_z
+      remember the gs as zs
+      remember the grp as zg
+    calculate the cur plus the nstr as cur
+    calculate the i plus 1 as i
+  do "lk.body" with the body_unit as z
+  do "lk.g" with 2 as eob
+  do "lk.g" with 73 as endg
+  do "lk.layg" with the endg, 0, 0 and 0 as z
+  do "lk.g" with 1 as target
+  remember 12 as jenc
+  if the target is 1
+    remember 13 as jenc
+  do "lk.g" with 26 as ne
+  remember 0 as i
+  repeat while the i is less than the ne
+    calculate the i plus 11884336 as w
+    do "lk.g" with the w as pos
+    do "lk.patchrel" with the pos, the jenc and the eob as z
+    calculate the i plus 1 as i
+  do "lk.s" with 26 and 0 as z
+  if the have_z is 0
+    do "lk.fail" with "the header of a phrase has no word for the size of its frame" as z
+  do "lk.fsize" with 0 as fs
+  do "lk.setv" with the zs, the zg, 22 and the fs as z
+  do "lk.pool" with 0 as z
+  give back 0
+
+# the offset of the number word of lo and hi in the pool of the current phrase (the stamp tells the entries of this pool): it is laid at the end of the blob if it is not there yet
+define "lk.nget" taking lo, hi and stamp
+  calculate the hi times 40503 as hx
+  calculate the lo xor bits the hx as hx
+  calculate the hx and bits 131071 as slot
+  remember 0 as pos
+  remember 1 as going
+  repeat while the going is 1
+    calculate the slot shifted left by 2 as w
+    calculate the w plus 9699328 as w
+    do "lk.g" with the w as st
+    if the st is not the stamp
+      do "lk.cbroom" with 16 as z
+      do "lk.g" with 2 as pos
+      do "lk.cs" with the pos and the lo as z
+      calculate the pos plus 4 as p4
+      do "lk.cs" with the p4 and the hi as z
+      calculate the pos plus 8 as e
+      do "lk.s" with 2 and the e as z
+      do "lk.s" with the w and the stamp as z
+      calculate the w plus 1 as w1
+      do "lk.s" with the w1 and the lo as z
+      calculate the w plus 2 as w2
+      do "lk.s" with the w2 and the hi as z
+      calculate the w plus 3 as w3
+      do "lk.s" with the w3 and the pos as z
+      remember 0 as going
+    otherwise
+      calculate the w plus 1 as w1
+      do "lk.g" with the w1 as elo
+      calculate the w plus 2 as w2
+      do "lk.g" with the w2 as ehi
+      if the elo is the lo
+        if the ehi is the hi
+          calculate the w plus 3 as w3
+          do "lk.g" with the w3 as pos
+          remember 0 as going
+      if the going is 1
+        calculate the slot plus 1 as slot
+        calculate the slot and bits 131071 as slot
+  give back the pos
+
+# the offset of the text (length word, then the bytes, padded to 8) in the pool of the current phrase; laid at the end of the blob if it is not there yet
+define "lk.tget" taking id and stamp
+  do "ir.g" with the id and 10 as st
+  if the st is the stamp
+    do "ir.g" with the id and 9 as p1
+    calculate the p1 minus 1 as pos
+    give back the pos
+  do "ir.g" with the id and 1 as len
+  do "ir.g" with the id and 0 as off
+  calculate the len plus 16 as need
+  do "lk.cbroom" with the need as z
+  do "lk.g" with 2 as pos
+  do "lk.cs" with the pos and the len as z
+  calculate the pos plus 8 as dst
+  calculate the off plus 4194304 as src
+  if the len is more than 0
+    copy the len bytes from the src of lk to the dst of lk_cb
+  calculate the dst plus the len as e
+  do "lk.s" with 2 and the e as z
+  do "lk.pad" with 8 as z
+  calculate the pos plus 1 as p1
+  do "ir.s" with the id, 9 and the p1 as z
+  do "ir.s" with the id, 10 and the stamp as z
+  give back the pos
+
+# the texts and number words that the phrase has just laid are put right after it (after its return, never run): the field that reaches them is 20 bits (1 MB), so they are near their phrase
+define "lk.pool" taking unused
+  do "lk.g" with 19 as mark
+  do "lk.g" with 34 as n
+  remember 0 as m
+  remember the mark as e
+  repeat while the e is less than the n
+    do "fx.g" with the e and 0 as kk
+    calculate the kk and bits 255 as k
+    remember 0 as mine
+    if the k is 1
+      remember 1 as mine
+    if the k is 2
+      remember 1 as mine
+    if the mine is 1
+      remember 0 as key
+      if the k is 1
+        do "fx.g" with the e and 2 as id
+        do "ir.g" with the id and 1 as key
+      if the m is at least 65000
+        do "lk.fail" with "too many texts and numbers in one phrase (65000)" as z
+      calculate the m shifted left by 1 as sw
+      calculate the sw plus 9437184 as sw
+      do "lk.s" with the sw and the key as z
+      calculate the sw plus 1 as sw1
+      do "lk.s" with the sw1 and the e as z
+      calculate the m plus 1 as m
+    calculate the e plus 1 as e
+  if the m is more than 0
+    do "lk.pad" with 8 as z
+    do "lk.sort" with the m as z
+    do "lk.g" with 27 as stamp
+    calculate the stamp plus 1 as stamp
+    do "lk.s" with 27 and the stamp as z
+    remember 0 as j
+    repeat while the j is less than the m
+      calculate the j shifted left by 1 as sw
+      calculate the sw plus 9437185 as sw
+      do "lk.g" with the sw as e
+      do "fx.g" with the e and 0 as kk
+      calculate the kk and bits 255 as k
+      if the k is 1
+        do "fx.g" with the e and 2 as id
+        do "lk.tget" with the id and the stamp as pos
+      if the k is 2
+        do "fx.g" with the e and 2 as lo
+        do "fx.g" with the e and 3 as hi
+        do "lk.nget" with the lo, the hi and the stamp as pos
+      calculate the j plus 1 as j
+    do "lk.s" with 75 and 1 as z
+    remember the mark as e
+    repeat while the e is less than the n
+      do "fx.g" with the e and 0 as kk
+      calculate the kk and bits 255 as k
+      calculate the kk shifted right by 8 as enc
+      do "fx.g" with the e and 1 as fpos
+      if the k is 1
+        do "fx.g" with the e and 2 as id
+        do "lk.tget" with the id and the stamp as put
+        do "lk.patchrel" with the fpos, the enc and the put as z
+      if the k is 2
+        do "fx.g" with the e and 2 as lo
+        do "fx.g" with the e and 3 as hi
+        do "lk.nget" with the lo, the hi and the stamp as put
+        do "lk.patchrel" with the fpos, the enc and the put as z
+      calculate the e plus 1 as e
+    do "lk.s" with 75 and 0 as z
+  # the other places stay (in their order), the texts and number words are gone from the list
+  remember the mark as w
+  remember the mark as e
+  repeat while the e is less than the n
+    do "fx.g" with the e and 0 as kk
+    calculate the kk and bits 255 as k
+    remember 1 as keep
+    if the k is 1
+      remember 0 as keep
+    if the k is 2
+      remember 0 as keep
+    if the keep is 1
+      if the w is not the e
+        do "fx.g" with the e and 1 as f1
+        do "fx.g" with the e and 2 as f2
+        do "fx.g" with the e and 3 as f3
+        do "fx.s" with the w, 0 and the kk as z
+        do "fx.s" with the w, 1 and the f1 as z
+        do "fx.s" with the w, 2 and the f2 as z
+        do "fx.s" with the w, 3 and the f3 as z
+      calculate the w plus 1 as w
+    calculate the e plus 1 as e
+  do "lk.s" with 34 and the w as z
+  do "lk.s" with 19 and the w as z
+  give back 0
+
+# 1 when the text of id a comes before the text of id b (by bytes)
+define "lk.before" taking av and b
+  do "ir.g" with the av and 0 as ao
+  do "ir.g" with the av and 1 as al
+  do "ir.g" with the b and 0 as bo
+  do "ir.g" with the b and 1 as bl
+  calculate the ao plus 4194304 as ao
+  calculate the bo plus 4194304 as bo
+  remember 0 as i
+  repeat while the i is less than the al
+    if the i is at least the bl
+      give back 0
+    calculate the ao plus the i as q1
+    calculate the bo plus the i as q2
+    remember the byte at the q1 of lk as c1
+    remember the byte at the q2 of lk as c2
+    if the c1 is less than the c2
+      give back 1
+    if the c1 is more than the c2
+      give back 0
+    calculate the i plus 1 as i
+  if the al is less than the bl
+    give back 1
+  give back 0
+
+# the end: phrase calls that name a phrase that is only called by the op's own name use that name; the blob gets its last padding; every distance is filled in
+define "lk.finish" taking unused
+  do "lk.g" with 34 as n
+  remember 0 as i
+  repeat while the i is less than the n
+    do "fx.g" with the i and 0 as kk
+    calculate the kk and bits 255 as k
+    if the k is 3
+      do "fx.g" with the i and 2 as w
+      do "ir.g" with the w and 6 as hv
+      if the hv is 0
+        do "ir.g" with the w and 8 as bk
+        if the bk is more than 0
+          do "ir.g" with the bk and 6 as bhave
+          if the bhave is more than 0
+            calculate the i shifted left by 2 as fw
+            calculate the fw plus 8388610 as fw
+            do "lk.s" with the fw and the bk as z
+    calculate the i plus 1 as i
+  do "lk.pad" with 8 as z
+  # unresolved phrase calls: the names, once each, in order of their bytes
+  do "lk.g" with 27 as stamp
+  calculate the stamp plus 1 as stamp
+  do "lk.s" with 27 and the stamp as z
+  remember 0 as nu
+  remember 0 as i
+  repeat while the i is less than the n
+    do "fx.g" with the i and 0 as kk
+    calculate the kk and bits 255 as k
+    if the k is 3
+      do "fx.g" with the i and 2 as w
+      do "ir.g" with the w and 6 as hv
+      if the hv is 0
+        do "ir.g" with the w and 10 as st
+        if the st is not the stamp
+          do "ir.s" with the w, 10 and the stamp as z
+          calculate the nu plus 9437184 as sw
+          do "lk.s" with the sw and the w as z
+          calculate the nu plus 1 as nu
+    calculate the i plus 1 as i
+  if the nu is more than 0
+    remember 1 as av
+    repeat while the av is less than the nu
+      calculate the av plus 9437184 as aw
+      do "lk.g" with the aw as x
+      remember the av as b
+      remember 1 as going
+      repeat while the going is 1
+        if the b is 0
+          remember 0 as going
+        otherwise
+          calculate the b minus 1 as b1
+          calculate the b1 plus 9437184 as bw
+          do "lk.g" with the bw as y
+          do "lk.before" with the x and the y as lt
+          if the lt is 1
+            calculate the b plus 9437184 as dw
+            do "lk.s" with the dw and the y as z
+            remember the b1 as b
+          otherwise
+            remember 0 as going
+      calculate the b plus 9437184 as dw
+      do "lk.s" with the dw and the x as z
+      calculate the av plus 1 as av
+    do "lk.m0" with 0 as z
+    do "lk.mt" with "unresolved phrase calls: " as z
+    remember 0 as av
+    repeat while the av is less than the nu
+      calculate the av plus 9437184 as aw
+      do "lk.g" with the aw as x
+      if the av is not 0
+        do "lk.mt" with ", " as z
+      do "lk.mi" with the x as z
+      calculate the av plus 1 as av
+    do "lk.die" with 0 as z
+  remember 0 as i
+  repeat while the i is less than the n
+    do "fx.g" with the i and 0 as kk
+    calculate the kk and bits 255 as k
+    calculate the kk shifted right by 8 as enc
+    do "fx.g" with the i and 1 as pos
+    do "fx.g" with the i and 2 as w
+    if the k is 4
+      do "lk.patchrel" with the pos, the enc and the w as z
+    if the k is 3
+      do "ir.g" with the w and 6 as e1
+      calculate the e1 minus 1 as target
+      do "lk.patchrel" with the pos, the enc and the target as z
+    calculate the i plus 1 as i
+  give back 0
+
+# ---------------------------------------------------------------- link(): the whole program
+# a new unit with room for nops ops, nstr strings and nk children (filled by the caller): its number
+define "lk.nu" taking nops, nstr and nk
+  do "lk.g" with 5 as u
+  if the u is at least 32768
+    do "lk.fail" with "too many units (32768)" as z
+  calculate the u plus 1 as u1
+  do "lk.s" with 5 and the u1 as z
+  do "lk.g" with 6 as ob
+  calculate the ob plus the nops as oe
+  if the oe is more than 1000000
+    do "lk.fail" with "the table of unit ops is full (1000000)" as z
+  do "lk.s" with 6 and the oe as z
+  do "lk.g" with 7 as sb
+  calculate the sb plus the nstr as se
+  if the se is more than 1000000
+    do "lk.fail" with "the table of unit strings is full (1000000)" as z
+  do "lk.s" with 7 and the se as z
+  do "lk.g" with 8 as kb
+  calculate the kb plus the nk as ke
+  if the ke is more than 262000
+    do "lk.fail" with "the table of child units is full (262000)" as z
+  do "lk.s" with 8 and the ke as z
+  do "un.s" with the u, 0 and the ob as z
+  do "un.s" with the u, 1 and the nops as z
+  do "un.s" with the u, 2 and the sb as z
+  do "un.s" with the u, 3 and the nstr as z
+  do "un.s" with the u, 4 and the kb as z
+  do "un.s" with the u, 5 and the nk as z
+  give back the u
+
+# the unit of a define that wraps a child unit: ops [d_define], strings [name], children [child]
+define "lk.wrap" taking name and child
+  do "lk.lit" with "d_define" as did
+  do "ir.g" with the did and 15 as o1
+  if the o1 is 0
+    do "lk.fail" with "the ops have no d_define" as z
+  calculate the o1 minus 1 as dop
+  do "lk.nu" with 1, 1 and 1 as u
+  do "un.g" with the u and 0 as ob
+  do "un.g" with the u and 2 as sb
+  do "un.g" with the u and 4 as kb
+  calculate the ob plus 6291456 as w
+  do "lk.s" with the w and the dop as z
+  calculate the sb plus 7340032 as w
+  do "lk.s" with the w and the name as z
+  calculate the kb plus 5505024 as w
+  do "lk.s" with the w and the child as z
+  give back the u
+
+# the pending handlers become phrases, in order
+define "lk.drain" taking unused
+  remember 1 as going
+  repeat while the going is 1
+    do "lk.g" with 20 as h
+    do "lk.g" with 21 as t
+    if the h is at least the t
+      remember 0 as going
+    otherwise
+      calculate the h times 2 as w
+      calculate the w plus 11534336 as w
+      do "lk.g" with the w as name
+      calculate the w plus 1 as w1
+      do "lk.g" with the w1 as child
+      calculate the h plus 1 as h
+      do "lk.s" with 20 and the h as z
+      do "lk.wrap" with the name and the child as u
+      do "lk.top" with the u as z
+  give back 0
+
+# the program level names of a unit and its children (d_remember and d_buffer, second string), and whether a handler is registered
+define "lk.scan" taking u
+  do "un.g" with the u and 0 as ob
+  do "un.g" with the u and 1 as nops
+  do "un.g" with the u and 4 as kb
+  do "un.g" with the u and 5 as nk
+  remember 0 as cur
+  remember 0 as i
+  repeat while the i is less than the nops
+    calculate the ob plus the i as oi
+    do "uo.g" with the oi as op
+    do "op.g" with the op and 1 as nstr
+    do "op.g" with the op and 3 as cls
+    if the cls is 9
+      calculate the cur plus 1 as ci
+      do "lk.ustr" with the u and the ci as nm
+      do "ir.g" with the nm and 2 as hv
+      if the hv is 0
+        do "lk.g" with 11 as gl
+        calculate the gl plus 1 as gl
+        do "lk.s" with 11 and the gl as z
+        do "ir.s" with the nm, 2 and the gl as z
+    if the cls is 2
+      do "lk.s" with 78 and 1 as z
+    calculate the cur plus the nstr as cur
+    calculate the i plus 1 as i
+  remember 0 as j
+  repeat while the j is less than the nk
+    calculate the kb plus the j as ki
+    do "kd.g" with the ki as child
+    do "lk.scan" with the child as z
+    calculate the j plus 1 as j
+  give back 0
+
+# the unit of block i of the program
+define "lk.block" taking i
+  calculate the i plus 11739136 as w
+  do "lk.g" with the w as u
+  give back the u
+
+# the class of the first op of a unit
+define "lk.cls0" taking u
+  do "un.g" with the u and 1 as nops
+  if the nops is 0
+    do "lk.fail" with "a unit without ops" as z
+  do "un.g" with the u and 0 as ob
+  do "uo.g" with the ob as op
+  do "op.g" with the op and 3 as cls
+  give back the cls
+
+# one number of the answer
+define "lk.tw" taking v
+  do "lk.g" with 79 as tp
+  calculate the tp plus 4 as te
+  if the te is more than 4000000
+    do "lk.fail" with "the answer is too big (4 MB)" as z
+  calculate the v and bits 255 as b
+  put the byte the b at the tp of lk_tr
+  calculate the v shifted right by 8 as v
+  calculate the v and bits 255 as b
+  calculate the tp plus 1 as q
+  put the byte the b at the q of lk_tr
+  calculate the v shifted right by 8 as v
+  calculate the v and bits 255 as b
+  calculate the tp plus 2 as q
+  put the byte the b at the q of lk_tr
+  calculate the v shifted right by 8 as v
+  calculate the v and bits 255 as b
+  calculate the tp plus 3 as q
+  put the byte the b at the q of lk_tr
+  do "lk.s" with 79 and the te as z
+  give back 0
+
+# a text of the answer: length, bytes
+define "lk.tt" taking id
+  do "ir.g" with the id and 0 as off
+  do "ir.g" with the id and 1 as len
+  do "lk.tw" with the len as z
+  do "lk.g" with 79 as tp
+  calculate the tp plus the len as te
+  if the te is more than 4000000
+    do "lk.fail" with "the answer is too big (4 MB)" as z
+  calculate the off plus 4194304 as src
+  if the len is more than 0
+    copy the len bytes from the src of lk to the tp of lk_tr
+  do "lk.s" with 79 and the te as z
+  give back 0
+
+# the answer after the blob: the phrases (offset, name), the handlers that were registered, the background names with their number of inputs
+define "lk.trailer" taking unused
+  do "lk.s" with 79 and 0 as z
+  do "lk.g" with 35 as np
+  do "lk.tw" with the np as z
+  remember 0 as i
+  repeat while the i is less than the np
+    calculate the i plus 11814336 as w
+    do "lk.g" with the w as id
+    do "ir.g" with the id and 6 as e1
+    calculate the e1 minus 1 as entry
+    do "lk.tw" with the entry as z
+    do "lk.tt" with the id as z
+    calculate the i plus 1 as i
+  do "lk.g" with 24 as nh
+  do "lk.tw" with the nh as z
+  remember 0 as i
+  repeat while the i is less than the nh
+    calculate the i shifted left by 2 as w
+    calculate the w plus 11665408 as w
+    do "lk.g" with the w as op
+    calculate the w plus 1 as w1
+    do "lk.g" with the w1 as num
+    calculate the w plus 2 as w2
+    do "lk.g" with the w2 as unit
+    calculate the w plus 3 as w3
+    do "lk.g" with the w3 as cur
+    do "op.g" with the op and 0 as opname
+    do "op.g" with the op and 1 as nstr
+    do "lk.tt" with the opname as z
+    do "lk.tw" with the num as z
+    do "lk.tw" with the nstr as z
+    remember 0 as k
+    repeat while the k is less than the nstr
+      calculate the cur plus the k as ci
+      do "lk.ustr" with the unit and the ci as sid
+      do "lk.tt" with the sid as z
+      calculate the k plus 1 as k
+    calculate the i plus 1 as i
+  do "lk.g" with 25 as nb
+  do "lk.tw" with the nb as z
+  remember 0 as i
+  repeat while the i is less than the nb
+    calculate the i plus 11730944 as w
+    do "lk.g" with the w as id
+    do "ir.g" with the id and 7 as a1
+    do "lk.tt" with the id as z
+    if the a1 is 0
+      do "lk.tw" with 4294967295 as z
+    otherwise
+      calculate the a1 minus 1 as ar
+      do "lk.tw" with the ar as z
+    calculate the i plus 1 as i
+  give back 0
+
+# the handlers that the dispatch phrases are made from must be there: every background name must be a phrase with at most 4 inputs (dispatch_source of link.py)
+define "lk.bgcheck" taking unused
+  do "lk.g" with 25 as nb
+  remember 0 as i
+  repeat while the i is less than the nb
+    calculate the i plus 11730944 as w
+    do "lk.g" with the w as id
+    do "ir.g" with the id and 7 as a1
+    if the a1 is 0
+      do "lk.m0" with 0 as z
+      do "lk.mt" with "start " as z
+      do "lk.mi" with the id as z
+      do "lk.mt" with " in the background: no such phrase" as z
+      do "lk.die" with 0 as z
+    if the a1 is more than 5
+      do "lk.m0" with 0 as z
+      do "lk.mt" with "start " as z
+      do "lk.mi" with the id as z
+      do "lk.mt" with " in the background: more than 4 arguments" as z
+      do "lk.die" with 0 as z
+    calculate the i plus 1 as i
+  give back 0
+
+define "lk.link" taking unused
+  do "lk.g" with 42 as nb
+  # the program level names
+  remember 0 as i
+  repeat while the i is less than the nb
+    do "lk.block" with the i as u
+    do "lk.scan" with the u as z
+    calculate the i plus 1 as i
+  do "lk.g" with 78 as seen
+  if the seen is 1
+    do "lk.g" with 62 as rt
+    do "ir.g" with the rt and 2 as hv
+    if the hv is 0
+      do "lk.g" with 11 as gl
+      calculate the gl plus 1 as gl
+      do "lk.s" with 11 and the gl as z
+      do "ir.s" with the rt, 2 and the gl as z
+  do "lk.g" with 11 as gl
+  # gb: the most inputs of a phrase, when there are program level names
+  remember 0 as gb
+  if the gl is more than 0
+    remember 0 as i
+    repeat while the i is less than the nb
+      do "lk.block" with the i as u
+      do "lk.cls0" with the u as c0
+      remember 0 as isph
+      if the c0 is 6
+        remember 1 as isph
+      if the c0 is 7
+        remember 1 as isph
+      if the isph is 1
+        do "un.g" with the u and 0 as ob
+        do "un.g" with the u and 1 as nops
+        remember 0 as np
+        remember 0 as j
+        repeat while the j is less than the nops
+          calculate the ob plus the j as oi
+          do "uo.g" with the oi as op
+          do "op.g" with the op and 3 as cls
+          if the cls is 8
+            calculate the np plus 1 as np
+          calculate the j plus 1 as j
+        if the np is more than the gb
+          remember the np as gb
+      calculate the i plus 1 as i
+  do "lk.s" with 12 and the gb as z
+  # the phrases, in the order of the blocks
+  remember 0 as start
+  remember 0 as hasrun
+  remember 0 as anyh
+  remember 0 as ninit
+  remember 0 as i
+  repeat while the i is less than the nb
+    do "lk.block" with the i as u
+    do "lk.cls0" with the u as c0
+    remember 0 as isph
+    if the c0 is 6
+      remember 1 as isph
+    if the c0 is 7
+      remember 1 as isph
+    if the isph is 1
+      do "lk.top" with the u as z
+      if the c0 is 7
+        remember 1 as start
+      if the c0 is 6
+        do "un.g" with the u and 3 as ns
+        if the ns is 0
+          do "lk.fail" with "a define without its name" as z
+        do "lk.ustr" with the u and 0 as s0
+        do "lk.g" with 64 as runid
+        if the s0 is the runid
+          remember 1 as hasrun
+    otherwise
+      calculate the ninit plus 1 as ninit
+      do "un.g" with the u and 0 as ob
+      do "un.g" with the u and 1 as nops
+      remember 0 as j
+      repeat while the j is less than the nops
+        calculate the ob plus the j as oi
+        do "uo.g" with the oi as op
+        do "op.g" with the op and 3 as cls
+        if the cls is 2
+          remember 1 as anyh
+        if the cls is 11
+          remember 1 as anyh
+        calculate the j plus 1 as j
+    calculate the i plus 1 as i
+  remember 0 as loop
+  if the hasrun is 1
+    if the anyh is 1
+      remember 1 as loop
+  # the lines that the program does not write itself are compiled source lines: the compiled tail that fits
+  remember 0 as tail
+  if the loop is 1
+    remember 1 as tail
+  if the start is 1
+    calculate the tail plus 2 as tail
+  remember 0 as tu
+  if the tail is not 0
+    calculate the tail minus 1 as tk
+    calculate the tk plus 36 as tw
+    do "lk.g" with the tw as tu1
+    if the tu1 is 0
+      do "lk.fail" with "the compiled main tail that this program needs is not in the input" as z
+    calculate the tu1 minus 1 as tu
+  remember 0 as tops
+  remember 0 as tstr
+  if the tail is not 0
+    do "un.g" with the tu and 1 as tops
+    do "un.g" with the tu and 3 as tstr
+  # the unit that runs the program level lines (and then the tail)
+  remember the tops as nops
+  remember the tstr as nstr
+  remember 0 as nk
+  remember 0 as i
+  repeat while the i is less than the nb
+    do "lk.block" with the i as u
+    do "lk.cls0" with the u as c0
+    remember 1 as isinit
+    if the c0 is 6
+      remember 0 as isinit
+    if the c0 is 7
+      remember 0 as isinit
+    if the isinit is 1
+      do "un.g" with the u and 1 as av
+      do "un.g" with the u and 3 as b
+      do "un.g" with the u and 5 as c
+      calculate the nops plus the av as nops
+      calculate the nstr plus the b as nstr
+      calculate the nk plus the c as nk
+    calculate the i plus 1 as i
+  if the nops is more than 0
+    do "lk.nu" with the nops, the nstr and the nk as mu
+    do "un.g" with the mu and 0 as mob
+    do "un.g" with the mu and 2 as msb
+    do "un.g" with the mu and 4 as mkb
+    remember 0 as po
+    remember 0 as ps
+    remember 0 as pk
+    remember 0 as i
+    repeat while the i is less than the nb
+      do "lk.block" with the i as u
+      do "lk.cls0" with the u as c0
+      remember 1 as isinit
+      if the c0 is 6
+        remember 0 as isinit
+      if the c0 is 7
+        remember 0 as isinit
+      if the isinit is 1
+        do "un.g" with the u and 0 as ob
+        do "un.g" with the u and 1 as av
+        do "un.g" with the u and 2 as sb
+        do "un.g" with the u and 3 as b
+        do "un.g" with the u and 4 as kb
+        do "un.g" with the u and 5 as c
+        remember 0 as j
+        repeat while the j is less than the av
+          calculate the ob plus the j as x
+          do "uo.g" with the x as op
+          calculate the mob plus the po as w
+          calculate the w plus 6291456 as w
+          do "lk.s" with the w and the op as z
+          calculate the po plus 1 as po
+          calculate the j plus 1 as j
+        remember 0 as j
+        repeat while the j is less than the b
+          calculate the sb plus the j as x
+          do "us.g" with the x as sid
+          calculate the msb plus the ps as w
+          calculate the w plus 7340032 as w
+          do "lk.s" with the w and the sid as z
+          calculate the ps plus 1 as ps
+          calculate the j plus 1 as j
+        remember 0 as j
+        repeat while the j is less than the c
+          calculate the kb plus the j as x
+          do "kd.g" with the x as kid
+          calculate the mkb plus the pk as w
+          calculate the w plus 5505024 as w
+          do "lk.s" with the w and the kid as z
+          calculate the pk plus 1 as pk
+          calculate the j plus 1 as j
+      calculate the i plus 1 as i
+    if the tail is not 0
+      do "un.g" with the tu and 0 as tob
+      do "un.g" with the tu and 2 as tsb
+      remember 0 as j
+      repeat while the j is less than the tops
+        calculate the tob plus the j as x
+        do "uo.g" with the x as op
+        calculate the mob plus the po as w
+        calculate the w plus 6291456 as w
+        do "lk.s" with the w and the op as z
+        calculate the po plus 1 as po
+        calculate the j plus 1 as j
+      remember 0 as j
+      repeat while the j is less than the tstr
+        calculate the tsb plus the j as x
+        do "us.g" with the x as sid
+        calculate the msb plus the ps as w
+        calculate the w plus 7340032 as w
+        do "lk.s" with the w and the sid as z
+        calculate the ps plus 1 as ps
+        calculate the j plus 1 as j
+    do "lk.g" with 60 as mainid
+    do "lk.wrap" with the mainid and the mu as wu
+    do "lk.top" with the wu as z
+  do "lk.drain" with 0 as z
+  # the dispatch phrases (compiled from the handlers that were registered)
+  do "lk.g" with 24 as nh
+  remember 0 as need
+  if the nh is more than 0
+    remember 1 as need
+  if the loop is 1
+    remember 1 as need
+  if the need is 1
+    do "lk.bgcheck" with 0 as z
+    do "lk.g" with 39 as nd
+    if the nd is 0
+      # the first run of the two: the request only (the answer has no blob and no phrases)
+      do "lk.s" with 2 and 0 as z
+      do "lk.s" with 35 and 0 as z
+      do "lk.dispatchwait" with 0 as z
+    remember 0 as i
+    repeat while the i is less than the nd
+      calculate the i plus 11804672 as w
+      do "lk.g" with the w as u
+      do "lk.top" with the u as z
+      calculate the i plus 1 as i
+    do "lk.drain" with 0 as z
+  do "lk.finish" with 0 as z
+  give back 0
+
+# the answer: the length of the blob, the blob, then the trailer
+define "lk.answer" taking status
+  do "lk.g" with 2 as len
+  do "lk.s" with 79 and 0 as z
+  do "lk.tw" with the len as z
+  do "lk.write" with 1, the lk_tr, 0 and 4 as z
+  do "lk.write" with 1, the lk_cb, 0 and the len as z
+  do "lk.trailer" with 0 as z
+  do "lk.g" with 79 as tp
+  do "lk.write" with 1, the lk_tr, 0 and the tp as z
+  ask the system for call 94 with the status as ended
+  give back 0
+
+# no dispatch units were given and the program needs them: the answer has the request (the handlers and background names) and the status is 3
+define "lk.dispatchwait" taking unused
+  do "lk.answer" with 3 as z
+  give back 0
+
+# reads the whole input into lk_in
+define "lk.read" taking unused
+  remember 0 as size
+  remember 1 as r
+  make a buffer of 65536 bytes as part_buf
+  repeat while the r is more than 0
+    ask the system for call 63 with 0, the part_buf and 65536 as r
+    if the r is more than 0
+      calculate the size plus the r as finish
+      if the finish is more than 8388000
+        do "lk.fail" with "input too long (8 MB)" as z
+      copy the r bytes from 0 of part_buf to the size of lk_in
+      remember the finish as size
+  do "lk.s" with 0 and the size as z
+  give back 0
+
+define "lk.run" taking unused
+  do "lk.read" with 0 as z
+  do "lk.load" with 0 as z
+  # the groups that every program needs
+  do "lk.lit" with "goto" as gid
+  do "ir.g" with the gid and 16 as g1
+  if the g1 is 0
+    do "lk.fail" with "the group table has no goto" as z
+  calculate the g1 minus 1 as g1
+  do "lk.s" with 72 and the g1 as z
+  do "lk.lit" with "end_of_body" as eid
+  do "ir.g" with the eid and 16 as e1
+  if the e1 is 0
+    do "lk.fail" with "the group table has no end_of_body" as z
+  calculate the e1 minus 1 as e1
+  do "lk.s" with 73 and the e1 as z
+  do "lk.link" with 0 as z
+  do "lk.answer" with 0 as z
+  give back 0
+
+when the program starts
+  do "lk.run" with 0 as z

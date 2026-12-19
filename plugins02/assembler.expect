@@ -1,0 +1,17 @@
+ok mov and add
+ok sub cmp cmn
+ok pairs
+ok loads stores
+ok branches
+ok flags
+ok arithmetic
+ok logic
+ok bit mask immediates
+ok system
+ok inst expression
+ok labels and align
+ok refuses an unknown mnemonic
+ok refuses a wide move
+ok refuses a bad register
+ok refuses an unknown label
+ok refuses a numbered label

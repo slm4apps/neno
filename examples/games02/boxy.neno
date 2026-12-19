@@ -1,0 +1,262 @@
+# Boxy: run through a data centre and jump over what is in the way. Keys: space or up jumps, q quits, r starts again
+use the terminal plugin
+
+make a buffer of 732 bytes as screen
+# 4 things can be on the way: bytes 0 to 3 hold their left columns (99: none), bytes 4 to 7 their kinds
+make a buffer of 8 bytes as track
+
+define "hero height" taking air
+  if the air is 0
+    give back 0
+  if the air is 1
+    give back 1
+  if the air is 2
+    give back 2
+  if the air is 3
+    give back 3
+  if the air is more than 3
+    if the air is less than 8
+      give back 4
+    otherwise
+      if the air is 8
+        give back 3
+      if the air is 9
+        give back 2
+      if the air is 10
+        give back 1
+      if the air is 11
+        give back 1
+      otherwise
+        give back 0
+
+define "level" taking score
+  if the score is at least 1200, give back 9
+  calculate the score remainder 150 as rem
+  calculate the score minus the rem as score
+  calculate the score divided by 150 as score
+  calculate the score plus 1 as score
+  give back the score
+
+define "wait time" taking level
+  calculate 5 times the level as step_1
+  calculate 70 minus the step_1 as temp
+  if the temp is less than 28
+    remember 28 as temp
+  give back the temp
+
+define "hit" taking height, left and kind
+  remember 2 as width
+  if the kind is 3, remember 4 as width
+  if the kind is 4, remember 3 as width
+  if the left is more than 8, give back 0
+  calculate the left plus the width as edge
+  if the edge is less than 7, give back 0
+  if the kind is 1
+    if the height is less than 1, give back 1
+    otherwise
+      give back 0
+  if the kind is 3
+    if the height is less than 1, give back 1
+    otherwise
+      give back 0
+  if the kind is 2
+    if the height is less than 2, give back 1
+    otherwise
+      give back 0
+  if the kind is 4
+    if the height is at least 2, give back 1
+    otherwise
+      give back 0
+  give back 0
+
+define "draw hero" taking score and height
+  calculate the height times 61 as rise
+  calculate 372 minus the rise as head_pos
+  calculate 433 minus the rise as body_pos
+  calculate 494 minus the rise as legs_pos
+  do "term.put" with the screen, the head_pos and "[o]" as z
+  calculate the score remainder 40 as forty
+  if the height is more than 0
+    do "term.put" with the screen, the body_pos and "\\#/" as z
+  otherwise
+    if the forty is less than 6
+      do "term.put" with the screen, the body_pos and "\\#/" as z
+    otherwise
+      do "term.put" with the screen, the body_pos and "/#\\" as z
+  if the height is more than 0
+    do "term.put" with the screen, the legs_pos and "/ /" as z
+  otherwise
+    calculate the score remainder 4 as four
+    if the four is 0
+      do "term.put" with the screen, the legs_pos and "/ \\" as z
+    otherwise
+      if the four is 1
+        do "term.put" with the screen, the legs_pos and "| \\" as z
+      otherwise
+        if the four is 2
+          do "term.put" with the screen, the legs_pos and " | " as z
+        otherwise
+          do "term.put" with the screen, the legs_pos and "/ |" as z
+  give back 1
+
+define "draw thing" taking left and kind
+  for each i from 0 to 3
+    calculate the left plus the i as x
+    if the x is at most 59
+      if the kind is 1
+        if the i is at most 1
+          calculate 488 plus the x as place
+          put the byte 35 at the place of screen
+      if the kind is 2
+        if the i is at most 1
+          calculate 488 plus the x as place
+          put the byte 35 at the place of screen
+          calculate 427 plus the x as place
+          put the byte 35 at the place of screen
+      if the kind is 3
+        calculate 488 plus the x as place
+        put the byte 126 at the place of screen
+      if the kind is 4
+        if the i is 0
+          calculate 244 plus the x as place
+          put the byte 60 at the place of screen
+        if the i is 1
+          calculate 244 plus the x as place
+          put the byte 61 at the place of screen
+        if the i is 2
+          calculate 244 plus the x as place
+          put the byte 62 at the place of screen
+  give back 1
+
+define "draw" taking score and height
+  do "term.fill" with the screen, 732 and 32 as z
+  for each row from 0 to 11
+    calculate the row times 61 as spot
+    calculate the spot plus 60 as spot
+    put the byte 10 at the spot of screen
+  do "term.put" with the screen, 0 and "SCORE " as z
+  do "term.number" with the screen, 6 and the score as z
+  do "term.put" with the screen, 50 and "LEVEL " as z
+  do "level" with the score as lv
+  calculate 48 plus the lv as digit
+  put the byte the digit at 56 of screen
+  for each spot from 549 to 608
+    put the byte 61 at the spot of screen
+  do "term.put" with the screen, 671 and "SPACE or UP: jump    Q: quit    R: restart" as z
+  do "draw hero" with the score and the height as z
+  for each i from 0 to 3
+    remember the i as spot
+    remember the byte at the spot of track as left
+    calculate the i plus 4 as spot
+    remember the byte at the spot of track as kind
+    if the left is less than 60
+      do "draw thing" with the left and the kind as z
+  do "term.show" with the screen and 732 as z
+  give back 1
+
+define "move things" taking unused
+  for each i from 0 to 3
+    remember the byte at the i of track as column
+    if the column is 99
+      put the byte the column at the i of track
+    otherwise
+      if the column is 0
+        put the byte 99 at the i of track
+      otherwise
+        calculate the column minus 1 as column
+        put the byte the column at the i of track
+  give back 1
+
+define "new thing" taking level
+  calculate the level plus 1 as kinds
+  if the kinds is more than 4, remember 4 as kinds
+  do "term.random" with the kinds as random
+  calculate the random plus 1 as kind
+  remember 0 as done
+  for each i from 0 to 3
+    if the done is 0
+      remember the byte at the i of track as occupied
+      if the occupied is 99
+        put the byte 59 at the i of track
+        calculate the i plus 4 as kind_spot
+        put the byte the kind at the kind_spot of track
+        remember 1 as done
+  calculate 2 times the level as delay_part
+  calculate 36 minus the delay_part as wait
+  do "term.random" with 14 as random
+  calculate the wait plus the random as wait
+  give back the wait
+
+when the program starts
+  do "term.open" with 0 as z
+  remember 1 as playing
+  remember 1 as fresh
+  remember 0 as score
+  remember 0 as air
+  remember 0 as height
+  remember 0 as dead
+  remember 10 as gap
+  repeat while the playing is 1
+    if the fresh is 1
+      do "term.clear" with 0 as z
+      remember 0 as score
+      remember 0 as air
+      remember 0 as height
+      remember 0 as dead
+      remember 10 as gap
+      remember 0 as fresh
+      for each i from 0 to 3
+        put the byte 99 at the i of track
+        calculate the i plus 4 as spot
+        put the byte 1 at the spot of track
+    do "draw" with the score and the height as z
+    do "term.key" with 0 as k
+    if the k is 113
+      remember 0 as playing
+    if the k is 114
+      remember 1 as fresh
+    if the air is more than 0
+      calculate the air plus 1 as air
+      if the air is at least 12
+        remember 0 as air
+    otherwise
+      if the k is 32
+        remember 1 as air
+      if the k is 65
+        remember 1 as air
+    do "hero height" with the air as height
+    do "level" with the score as lv
+    do "move things" with 0 as z
+    calculate the gap minus 1 as gap
+    if the gap is less than 1
+      do "new thing" with the lv as gap
+    calculate the score plus 1 as score
+    remember 0 as dead
+    for each i from 0 to 3
+      remember the byte at the i of track as left
+      calculate the i plus 4 as spot
+      remember the byte at the spot of track as kind
+      if the left is less than 60
+        do "hit" with the height, the left and the kind as h
+        if the h is 1
+          remember 1 as dead
+    if the dead is 1
+      if the fresh is 0
+        if the playing is 1
+          do "draw" with the score and the height as z
+          do "term.put" with the screen, 208 and "GAME OVER" as z
+          do "term.put" with the screen, 263 and "R: try again   Q: quit" as z
+          do "term.show" with the screen and 732 as z
+          remember 1 as waiting
+          repeat while the waiting is 1
+            do "term.wait" with 50 as z
+            do "term.key" with 0 as k
+            if the k is 113
+              remember 0 as waiting
+              remember 0 as playing
+            if the k is 114
+              remember 0 as waiting
+              remember 1 as fresh
+    do "wait time" with the lv as pause
+    do "term.wait" with the pause as z
+  do "term.close" with 0 as z

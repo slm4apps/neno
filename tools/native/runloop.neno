@@ -1,0 +1,1964 @@
+# runloop: the run loop and the frame operations of a Neno program that serves, written in Neno (no routine under a program). Linked in by tools/native/link.py when a program has
+# routes (or a port). The groups of the operations below are phrase calls (groups.py PHRASE_OPS and FRAME_OPS): each operation calls the phrase of its own name; the arguments are
+# the values the operation pops (in the order they were pushed) and then its texts and held values.
+# What the linker adds (link.py, `dispatch_source`): the phrases "route table", "before table", "error handler" and "run handler" taking n, written from the routes, `before` and `on error` the
+# program registered (a phrase cannot call a phrase it knows only by a held address). Around some operations the linker lays glue made of existing groups (link.py ENDS, HOLD):
+#   a reply ends the handler (it returns when rt_done is 1). An answer that is held (find, update) is given back by the phrase and the group of the end operation holds it (groups.py PAIR_END).
+# Program level names (every phrase sees them; numbers and literal texts only, the rest in buffers):
+#   rt_ppb  (rt_pplen bytes) the parameters of the route that matched: a tab, the name, a new line, the value, for each      rt_port  the port      rt_st  the status the handler set (0 = 200)
+#   rt_done 1 once a reply was made          rt_replyb (rt_rlen bytes) the whole reply text      rt_reqb rt_used  the request being answered      rt_hit  1 once a route fitted the method and the path
+#   rt_failed 1 when a store error was not a reply of its own (the 500 path, or the `on error` handler)      rt_none  1 when the last find found nothing      rt_newb (rt_newlen bytes) the row added last
+#   A text made inside a phrase lives only until the phrase returns, so texts that must outlive it (reply, path values, the new row) are copied into these buffers.
+
+use the server plugin
+use the store plugin
+use the json plugin
+use the reply plugin
+use the request plugin
+use the text plugin
+use the login plugin
+
+remember "0" as rt_pplen
+make a buffer of 65536 bytes as rt_condb
+remember 0 as rt_condlen
+remember 0 as rt_wmode
+make a buffer of 8192 bytes as rt_hdrb
+make a buffer of 64 bytes as rt_fnb
+make a buffer of 16 bytes as rt_pa
+make a buffer of 4 bytes as rt_pl
+make a buffer of 32 bytes as rt_cab
+remember 0 as rt_calen
+remember 0 as rt_hdrlen
+remember 0 as rt_orflag
+make a buffer of 1048576 bytes as rt_rowb
+remember 0 as rt_rowlen
+remember 0 as rt_rown
+make a buffer of 4194304 bytes as rt_taskb
+remember 0 as rt_taskhead
+remember 0 as rt_tasklen
+remember 0 as rt_taskarg
+make a buffer of 4096 bytes as rt_ppb
+make a buffer of 4194304 bytes as rt_replyb
+make a buffer of 1048576 bytes as rt_newb
+remember "0" as rt_rlen
+remember "0" as rt_newlen
+remember "8080" as rt_port
+remember "0" as rt_st
+remember "0" as rt_done
+remember "" as rt_reqb
+remember "0" as rt_used
+remember "0" as rt_hit
+remember "0" as rt_failed
+remember "0" as rt_none
+remember "" as rt_tab
+remember "" as rt_fn
+remember "" as rt_fl
+make a buffer of 8192 bytes as rt_decl
+make a buffer of 8 bytes as rt_pfd
+make a buffer of 16 bytes as rt_ts
+make a buffer of 8192 bytes as rt_defb
+make a buffer of 1024 bytes as rt_corsb
+make a buffer of 64 bytes as rt_secb
+make a buffer of 8192 bytes as rt_regb
+remember 0 as rt_conn
+remember "" as rt_newtab
+remember 0 as rt_reglen
+make a buffer of 16384 bytes as rt_envb
+remember 0 as rt_envlen
+remember 0 as rt_envdone
+remember 0 as rt_seclen
+make a buffer of 64 bytes as rt_bfnb
+remember 0 as rt_bfnlen
+make a buffer of 64 bytes as rt_hfnb
+remember 0 as rt_hfnlen
+make a buffer of 256 bytes as rt_houtb
+remember 0 as rt_houtlen
+remember 0 as rt_corslen
+make a buffer of 256 bytes as rt_filesb
+remember 0 as rt_fileslen
+remember 0 as rt_log
+remember 0 as rt_serving
+make a buffer of 256 bytes as rt_routeb
+remember 0 as rt_routelen
+make a buffer of 16 bytes as rt_lgb
+
+define "d_port" taking digits
+  remember the digits as rt_port
+  give back 1
+
+define "status" taking code
+  calculate the code plus 0 as rn
+  remember the rn as rt_st
+  give back 1
+
+# ---- tables: the declarations are put together as the schema text of store (`items:name,age#n;solo:name`; length at 0, text from 8)
+define "decl add" taking text
+  do "rk.get32" with the rt_decl and 0 as n
+  calculate the n plus 8 as spot
+  do "store.cat" with the rt_decl, the spot and the text as fin
+  calculate the fin minus 8 as n2
+  do "rk.put32" with the rt_decl, 0 and the n2 as z
+  give back 1
+
+define "d_table" taking name
+  do "rk.get32" with the rt_decl and 0 as n
+  if the n is more than 0
+    do "decl add" with ";" as z
+  do "decl add" with the name as z
+  do "decl add" with ":" as z
+  give back 1
+
+# `, kept in memory`: a table like d_table whose rows the store never writes to its file (store.memory); gone when the program ends
+define "d_table_memory" taking name
+  do "d_table" with the name as z
+  do "store.memory" with the name as m
+  give back 1
+
+define "decl field typed" taking name and suffix
+  do "rk.get32" with the rt_decl and 0 as n
+  calculate the n plus 7 as last
+  remember the byte at the last of rt_decl as c
+  if the c is not 58
+    do "decl add" with "," as z
+  do "decl add" with the name as z
+  do "decl add" with the suffix as z
+  give back 1
+
+define "d_field" taking name
+  do "decl field typed" with the name and "" as z
+  give back 1
+
+define "d_field_num" taking name
+  do "decl field typed" with the name and "#n" as z
+  give back 1
+
+define "d_field_flag" taking name
+  do "decl field typed" with the name and "#f" as z
+  give back 1
+
+define "d_field_time" taking name
+  do "decl field typed" with the name and "#d" as z
+  give back 1
+
+remember "0" as rt_opened
+
+define "store start"
+  if the rt_opened is 1, give back 1
+  remember "1" as rt_opened
+  do "secret check" as nzsc
+  do "rk.get32" with the rt_decl and 0 as n
+  if the n is 0, give back 1
+  calculate the n plus 8 as fin
+  remember the part of the rt_decl from 8 to the fin as sch
+  do "env of" with "NENO_DB" as nzdb
+  if the nzdb is missing, remember "store.log" as nzdb
+  do "store.open" with the nzdb and the sch as r
+  if the r is not 1
+    # a store that did not open leaves every table empty without a word: end loudly (the name must be relative to the work folder)
+    join "neno: the store file " and the nzdb as nzm1
+    join the nzm1 and " could not be opened (a relative name under the work folder is needed; code " as nzm2
+    join the nzm2 and the r as nzm3
+    join the nzm3 and ")\n" as nzm4
+    remember the length of the nzm4 as nzml
+    ask the system for call 64 with 2, the nzm4 and the nzml as nzw
+    ask the system for call 94 with 1 as nzx
+  give back the r
+
+# ---- waits: a wait is the system's ppoll (call 73) on the connection (or on nothing for seconds)
+define "wait_read" taking fd and secs
+  put the byte the fd at 0 of rt_pfd
+  put the byte 1 at 4 of rt_pfd
+  put the byte the secs at 0 of rt_ts
+  ask the system for call 73 with the rt_pfd, 1, the rt_ts, 0 and 8 as r
+  give back 1
+
+define "wait_write" taking fd and secs
+  put the byte the fd at 0 of rt_pfd
+  put the byte 4 at 4 of rt_pfd
+  put the byte the secs at 0 of rt_ts
+  ask the system for call 73 with the rt_pfd, 1, the rt_ts, 0 and 8 as r
+  give back 1
+
+define "wait_seconds" taking secs
+  put the byte the secs at 0 of rt_ts
+  ask the system for call 73 with 0, 0, the rt_ts, 0 and 8 as r
+  give back 1
+
+# ---- finding the route
+define "seg end" taking doc and start
+  remember the length of the doc as nzn
+  remember the start as nzk
+  repeat while the nzk is less than the nzn
+    remember the byte at the nzk of doc as nzb
+    if the nzb is 47, give back the nzk
+    calculate the nzk plus 1 as nzk
+  give back the nzk
+
+# 1 when the pattern matches the path: a :name part of the pattern takes the path up to the next /, its name and value are kept in rt_ppb
+define "route match" taking pat and subj
+  remember "" as nzpp
+  remember the length of the pat as nzpl
+  remember the length of the subj as nztl
+  remember 0 as nzi
+  remember 0 as nzj
+  remember 1 as nzgo
+  remember 1 as nzok
+  repeat while the nzgo is 1
+    if the nzi is at least the nzpl
+      remember 0 as nzgo
+    otherwise
+      if the nzj is at least the nztl
+        remember 0 as nzgo
+      otherwise
+        remember the byte at the nzi of pat as nzc
+        if the nzc is 58
+          calculate the nzi plus 1 as nzns
+          do "seg end" with the pat and the nzns as nzne
+          do "seg end" with the subj and the nzj as nzve
+          remember the part of the pat from the nzns to the nzne as nzname
+          remember the part of the subj from the nzj to the nzve as nzval
+          join the nzpp and "\t" as nzq
+          join the nzq and the nzname as nzq
+          join the nzq and "\n" as nzq
+          join the nzq and the nzval as nzpp
+          remember the nzne as nzi
+          remember the nzve as nzj
+        otherwise
+          remember the byte at the nzj of subj as nzd
+          if the nzc is not the nzd
+            remember 0 as nzgo
+            remember 0 as nzok
+          otherwise
+            calculate the nzi plus 1 as nzi
+            calculate the nzj plus 1 as nzj
+  if the nzok is 0, give back 0
+  if the nzi is less than the nzpl, give back 0
+  if the nzj is less than the nztl, give back 0
+  remember the length of the nzpp as nzpl2
+  if the nzpl2 is more than 4096, give back 0
+  copy the nzpl2 bytes from 0 of nzpp to 0 of rt_ppb
+  remember the nzpl2 as rt_pplen
+  give back 1
+
+# 1 when the path of a `before requests to PATH` is the start of the request path (up to a / or the end); trailing / of the pattern are ignored, / alone fits every path
+define "route under" taking pat and subj
+  remember the length of the pat as nzn
+  repeat while the nzn is more than 1
+    calculate the nzn minus 1 as nzl
+    remember the byte at the nzl of pat as nzc
+    if the nzc is 47
+      remember the nzl as nzn
+    otherwise
+      do "route under check" with the pat, the subj and the nzn as nzr
+      give back the nzr
+  do "route under check" with the pat, the subj and the nzn as nzr
+  give back the nzr
+
+define "route under check" taking pat, subj and n
+  if the n is 1
+    remember the byte at 0 of pat as nzf
+    if the nzf is 47, give back 1
+  remember the length of the subj as nzs
+  if the nzs is less than the n, give back 0
+  remember 0 as nzi
+  repeat while the nzi is less than the n
+    remember the byte at the nzi of pat as nza
+    remember the byte at the nzi of subj as nzb
+    if the nza is not the nzb, give back 0
+    calculate the nzi plus 1 as nzi
+  if the nzs is the n, give back 1
+  remember the byte at the n of subj as nzc
+  if the nzc is 47, give back 1
+  give back 0
+
+# the line number of the table text from position p: the text up to the next new line (the unset when there is none)
+define "table line" taking doc and begin
+  remember the position of "\n" in the doc from the begin as nze
+  if the nze is missing, give back the unset
+  remember the part of the doc from the begin to the nze as line
+  give back the line
+
+# the part of a line before the first space and the part after the last space
+define "line head" taking line
+  remember the position of " " in the line from 0 as nzs
+  remember the part of the line from 0 to the nzs as nzh
+  give back the nzh
+
+define "line tail" taking line
+  remember the length of the line as nzl
+  remember the nzl as nzk
+  repeat while the nzk is more than 0
+    calculate the nzk minus 1 as nzk
+    remember the byte at the nzk of line as nzc
+    if the nzc is 32
+      calculate the nzk plus 1 as nzk
+      remember the part of the line from the nzk to the nzl as nzt
+      give back the nzt
+  give back the line
+
+# the middle of a route line (METHOD PATTERN NUMBER): the pattern
+define "line middle" taking line
+  remember the position of " " in the line from 0 as nzs
+  calculate the nzs plus 1 as nzs
+  remember the length of the line as nzl
+  remember the nzl as nzk
+  repeat while the nzk is more than 0
+    calculate the nzk minus 1 as nzk
+    remember the byte at the nzk of line as nzc
+    if the nzc is 32
+      remember the part of the line from the nzs to the nzk as nzm
+      give back the nzm
+  give back ""
+
+# run the handler of a table line number; the handlers have no parameters
+define "run number" taking digits
+  calculate the digits plus 0 as nzn
+  do "run handler" with the nzn as nzr
+  give back 1
+
+# the `before` handlers, in the order they were written; a reply ends them
+define "run befores" taking target
+  do "before table" as nztab
+  remember the length of the nztab as nzlen
+  remember 0 as nzp
+  repeat while the nzp is less than the nzlen
+    do "table line" with the nztab and the nzp as nzline
+    if the nzline is missing
+      give back 0
+    remember the length of the nzline as nzll
+    calculate the nzp plus the nzll as nzp
+    calculate the nzp plus 1 as nzp
+    do "line head" with the nzline as nzh
+    do "line tail" with the nzline as nzn
+    remember 0 as nzrun
+    if the nzh is "*", remember 1 as nzrun
+    if the nzrun is 0
+      do "route under" with the nzh and the target as nzu
+      if the nzu is 1, remember 1 as nzrun
+    if the nzrun is 1
+      do "run number" with the nzn as nzx
+    if the rt_done is 1, give back 1
+  give back 0
+
+# the routes in the order they were written: one whose method and pattern fit runs its handler; the first reply ends it
+define "route dispatch" taking method and target
+  do "route table" as nztab
+  remember the length of the nztab as nzlen
+  remember 0 as nzp
+  repeat while the nzp is less than the nzlen
+    do "table line" with the nztab and the nzp as nzline
+    if the nzline is missing
+      give back 0
+    remember the length of the nzline as nzll
+    calculate the nzp plus the nzll as nzp
+    calculate the nzp plus 1 as nzp
+    do "line head" with the nzline as nzmeth
+    do "line middle" with the nzline as nzpat
+    do "line tail" with the nzline as nzn
+    if the nzmeth is the method
+      do "route match" with the nzpat and the target as nzhit
+      if the nzhit is 1
+        remember 1 as rt_hit
+        remember the length of the nzpat as nzpl
+        if the nzpl is more than 255, remember 255 as nzpl
+        copy the nzpl bytes from 0 of nzpat to 0 of rt_routeb
+        remember the nzpl as rt_routelen
+        do "run number" with the nzn as nzx
+        if the rt_done is 1, give back 1
+  give back 0
+
+# the C's try_405: no route had the method but a route of another method fits the path: the Allow header lists those methods, once each, in order
+define "try 405" taking method and target
+  do "route table" as nztab
+  remember the length of the nztab as nzlen
+  remember 0 as nzp
+  remember "" as nzallow
+  repeat while the nzp is less than the nzlen
+    do "table line" with the nztab and the nzp as nzline
+    if the nzline is missing
+      remember the nzlen as nzp
+    otherwise
+      remember the length of the nzline as nzll
+      calculate the nzp plus the nzll as nzp
+      calculate the nzp plus 1 as nzp
+      do "line head" with the nzline as nzmeth
+      do "line middle" with the nzline as nzpat
+      if the nzmeth is not the method
+        do "route match" with the nzpat and the target as nzhit
+        if the nzhit is 1
+          remember the position of the nzmeth in the nzallow from 0 as nzseen
+          if the nzseen is missing
+            if the nzallow is not ""
+              join the nzallow and ", " as nzallow
+            join the nzallow and the nzmeth as nzallow
+  if the nzallow is ""
+    give back the unset
+  join "Allow: " and the nzallow as nzh
+  do "reply.crlf" with 0 as nzcr
+  join the nzh and the nzcr as nzh
+  do "cors lines" as nzcl
+  join the nzh and the nzcl as nzh
+  do "reply.bytes" with 405, "text/plain; charset=utf-8", "method not allowed" and the nzh as nzr
+  give back the nzr
+
+# the phrase server calls for a good request: the reply text the handlers left, or the C's 405 / 500 / 404
+define "handle reply" taking reqb and used
+  remember the reqb as rt_reqb
+  remember the used as rt_used
+  remember 0 as rt_st
+  remember 0 as rt_done
+  remember 0 as rt_hit
+  remember 0 as rt_failed
+  remember 0 as rt_pplen
+  remember 0 as rt_rlen
+  remember 0 as rt_hdrlen
+  remember 0 as rt_hfnlen
+  remember 0 as rt_reglen
+  do "http.method" with the reqb and the used as nzm
+  do "http.target" with the reqb and the used as nzt
+  do "run befores" with the nzt as nzb
+  if the rt_done is 0
+    do "route dispatch" with the nzm and the nzt as nzd
+  if the rt_done is 0
+    if the rt_hit is 0
+      do "try options" with the nzm as nzo
+  if the rt_done is 0
+    if the rt_hit is 0
+      do "try files" with the nzm and the nzt as nzf
+  if the rt_done is 0
+    if the rt_hit is 0
+      do "try 405" with the nzm and the nzt as nz5
+      if the nz5 is missing
+        remember 0 as nzzz
+      otherwise
+        give back the nz5
+  if the rt_failed is 1
+    if the rt_done is 0
+      remember 0 as rt_st
+      do "error handler" as nzeh
+      if the nzeh is more than 0
+        do "run handler" with the nzeh as nzr
+  if the rt_failed is 1
+    if the rt_done is 0
+      do "cors lines" as nzcl
+      do "reply.bytes" with 500, "text/plain; charset=utf-8", "internal error" and the nzcl as nzr
+      give back the nzr
+  if the rt_done is 0
+    do "cors lines" as nzcl
+    do "reply.bytes" with 404, "text/plain; charset=utf-8", "not found" and the nzcl as nzr
+    give back the nzr
+  remember the part of the rt_replyb from 0 to the rt_rlen as nzout
+  give back the nzout
+
+# the microseconds of the monotonic clock (clock_gettime, call 113)
+define "clock us"
+  ask the system for call 113 with 1 and the rt_lgb as nzr
+  remember 0 as nzsec
+  remember 0 as nzns
+  for each nzi from 0 to 3
+    calculate 3 minus the nzi as nzj
+    calculate the nzsec times 256 as nzsec
+    remember the byte at the nzj of rt_lgb as nzb
+    calculate the nzsec plus the nzb as nzsec
+    calculate 11 minus the nzi as nzk
+    calculate the nzns times 256 as nzns
+    remember the byte at the nzk of rt_lgb as nzc
+    calculate the nzns plus the nzc as nzns
+  calculate the nzsec times 1000000 as nzus
+  calculate the nzns remainder 1000 as nzrm
+  calculate the nzns minus the nzrm as nzwh
+  calculate the nzwh divided by 1000 as nzfr
+  calculate the nzus plus the nzfr as nzus
+  give back the nzus
+
+# the phrase server calls: the reply of "handle reply"; with --log one line on standard output per request, `METHOD TARGET -> STATUS  route PATTERN  N us` (as 0.1.1 printed it)
+define "handle" taking reqb and used
+  if the rt_log is 0
+    do "handle reply" with the reqb and the used as nzr
+    give back the nzr
+  remember 0 as rt_routelen
+  do "clock us" as nzt0
+  do "handle reply" with the reqb and the used as nzr
+  do "clock us" as nzt1
+  calculate the nzt1 minus the nzt0 as nzus
+  do "http.method" with the reqb and the used as nzm
+  do "http.target" with the reqb and the used as nzt
+  if the nzr is missing
+    remember 0 as nzst
+  otherwise
+    remember the part of the nzr from 9 to 12 as nzst
+  remember "(none)" as nzrt
+  if the rt_routelen is more than 0
+    remember the part of the rt_routeb from 0 to the rt_routelen as nzrt
+  join the nzm and " " as nzl
+  join the nzl and the nzt as nzl
+  join the nzl and " -> " as nzl
+  join the nzl and the nzst as nzl
+  join the nzl and "  route " as nzl
+  join the nzl and the nzrt as nzl
+  join the nzl and "  " as nzl
+  join the nzl and the nzus as nzl
+  join the nzl and " us\n" as nzl
+  remember the length of the nzl as nzll
+  ask the system for call 64 with 1, the nzl and the nzll as nzw
+  give back the nzr
+
+# the command line of the program (the zero byte after each argument is in the text), from /proc/self/cmdline; the unset when it cannot be read
+define "cmdline text"
+  do "sys.cstring" with "/proc/self/cmdline" as nzz
+  calculate 0 minus 100 as nzhere
+  ask the system for call 56 with the nzhere, the nzz, 0 and 0 as nzfd
+  if the nzfd is less than 0, give back the unset
+  make a buffer of 65536 bytes as nzb
+  ask the system for call 63 with the nzfd, the nzb and 65536 as nzn
+  ask the system for call 57 with the nzfd as nzc
+  if the nzn is less than 1, give back the unset
+  remember the part of the nzb from 0 to the nzn as nzt
+  give back the nzt
+
+# the place where the argument that starts at BEGIN of the command line text ends (its zero byte, or the end of the text)
+define "arg end" taking cmd and begin
+  remember the length of the cmd as nzlen
+  remember the begin as nzp
+  remember 1 as nzin
+  repeat while the nzin is 1
+    if the nzp is at least the nzlen
+      remember 0 as nzin
+    otherwise
+      if the byte at the nzp of cmd is 0
+        remember 0 as nzin
+      otherwise
+        calculate the nzp plus 1 as nzp
+  give back the nzp
+
+# --log among the arguments before the first --: the loop then prints one line per request
+define "log flag"
+  do "cmdline text" as nzc
+  if the nzc is missing, give back 0
+  remember the length of the nzc as nzlen
+  remember 0 as nzp
+  repeat while the nzp is less than the nzlen
+    do "arg end" with the nzc and the nzp as nze
+    remember the part of the nzc from the nzp to the nze as nzarg
+    calculate the nze plus 1 as nzp
+    if the nzarg is "--"
+      remember the nzlen as nzp
+    otherwise
+      if the nzarg is "--log", remember 1 as rt_log
+  give back 1
+
+# `the argument N`: the Nth argument after the first -- of the command line (1 is the first), or the unset
+define "v_argument" taking n
+  if the n is missing, give back the unset
+  calculate the n plus 0 as nzi
+  if the nzi is missing, give back the unset
+  if the nzi is less than 1, give back the unset
+  do "cmdline text" as nzc
+  if the nzc is missing, give back the unset
+  remember the length of the nzc as nzlen
+  remember 0 as nzp
+  remember 0 as nzseen
+  remember 0 as nzcount
+  repeat while the nzp is less than the nzlen
+    do "arg end" with the nzc and the nzp as nze
+    remember the part of the nzc from the nzp to the nze as nzarg
+    calculate the nze plus 1 as nzp
+    if the nzseen is 1
+      calculate the nzcount plus 1 as nzcount
+      if the nzcount is the nzi, give back the nzarg
+    otherwise
+      if the nzarg is "--", remember 1 as nzseen
+  give back the unset
+
+# the loop: listen on the port (all addresses, as the C), wait, accept, serve the connection to its end, again
+define "run loop"
+  do "env of" with "NENO_PORT" as nzpe
+  if the nzpe is missing, remember the rt_port as nzpe
+  remember the nzpe as rt_port
+  do "env of" with "NENO_HOST" as nzhost
+  if the nzhost is missing, remember "0.0.0.0" as nzhost
+  do "serve.listen" with the nzhost and the rt_port as nzs
+  if the nzs is less than 0
+    join "neno: bind: could not listen on port " and the rt_port as nzm1
+    join the nzm1 and " (the system answered " as nzm2
+    join the nzm2 and the nzs as nzm3
+    join the nzm3 and ")\n" as nzm4
+    remember the length of the nzm4 as nzml
+    ask the system for call 64 with 2, the nzm4 and the nzml as nzw
+    ask the system for call 94 with 71 as nzx
+    give back the nzs
+  do "env capped" with "NENO_BACKLOG" and 128 and 1048576 as nzbl
+  if the nzbl is not 128
+    ask the system for call 201 with the nzs and the nzbl as nzlz
+  do "log flag" as nzlf
+  remember 1 as rt_serving
+  do "serve.put" with 0, 0 as z
+  do "serve.put" with 1, 0 as z
+  do "serve.put" with 2, 0 as z
+  do "serve.put" with 3, 0 as z
+  do "serve.put" with 4, 30 as z
+  remember 1 as going
+  repeat while the going is 1
+    do "wait_read" with the nzs and 1 as w
+    put the byte 16 at 0 of rt_pl
+    put the byte 0 at 1 of rt_pl
+    put the byte 0 at 2 of rt_pl
+    put the byte 0 at 3 of rt_pl
+    ask the system for call 242 with the nzs, the rt_pa, the rt_pl and 2048 as nzk
+    if the nzk is more than 2
+      remember the nzk as rt_conn
+      do "caller text" as nzz
+      do "serve.conn" with the nzk as z
+    do "run tasks" as z
+  give back 0
+
+# ---- background runs: `start NAME in the background [with ARGUMENTS]` queues the name and the arguments (as texts) at the end of rt_taskb:
+#      NAME new line, then for each argument LENGTH colon BYTES, then a semicolon. "run tasks" runs what is queued, in order, after each connection (and when the wait for one times out).
+#      "run task" (name and up to four arguments) is written by the linker from the phrases the program starts in the background.
+define "bg_begin" taking name
+  join the name and "\n" as nzl
+  remember the length of the nzl as nzn
+  copy the nzn bytes from 0 of nzl to the rt_tasklen of rt_taskb
+  calculate the rt_tasklen plus the nzn as rt_tasklen
+  give back 1
+
+define "bg_with" taking value
+  join "" and the value as nzt
+  remember the length of the nzt as nzn
+  do "text of number" with the nzn as nzd
+  join the nzd and ":" as nzl
+  join the nzl and the nzt as nzl
+  remember the length of the nzl as nzm
+  copy the nzm bytes from 0 of nzl to the rt_tasklen of rt_taskb
+  calculate the rt_tasklen plus the nzm as rt_tasklen
+  give back 1
+
+define "bg_end"
+  put the byte 59 at the rt_tasklen of rt_taskb
+  calculate the rt_tasklen plus 1 as rt_tasklen
+  give back 1
+
+define "run tasks"
+  repeat while the rt_taskhead is less than the rt_tasklen
+    remember the part of the rt_taskb from 0 to the rt_tasklen as nzq
+    remember the position of "\n" in the nzq from the rt_taskhead as nze
+    remember the part of the nzq from the rt_taskhead to the nze as nzname
+    calculate the nze plus 1 as nzp
+    remember 0 as nzk
+    remember "" as nza1
+    remember "" as nza2
+    remember "" as nza3
+    remember "" as nza4
+    remember the byte at the nzp of nzq as nzc
+    repeat while the nzc is not 59
+      remember the position of ":" in the nzq from the nzp as nzco
+      remember the part of the nzq from the nzp to the nzco as nzds
+      calculate the nzds plus 0 as nzlen
+      calculate the nzco plus 1 as nzs0
+      calculate the nzs0 plus the nzlen as nzs1
+      remember the part of the nzq from the nzs0 to the nzs1 as nzval
+      calculate the nzk plus 1 as nzk
+      if the nzk is 1, remember the nzval as nza1
+      if the nzk is 2, remember the nzval as nza2
+      if the nzk is 3, remember the nzval as nza3
+      if the nzk is 4, remember the nzval as nza4
+      remember the nzs1 as nzp
+      remember the byte at the nzp of nzq as nzc
+    calculate the nzp plus 1 as rt_taskhead
+    remember 0 as rt_done
+    remember 0 as rt_st
+    do "run task" with the nzname, the nza1, the nza2, the nza3 and the nza4 as nzz
+  give back 1
+
+# field defaults: the text of the defaults is `new line, table, tab, field, tab, value` for each default (length at 0, text from 8, like rt_decl); the table and the field are the last the declarations made
+define "defs add" taking text
+  do "rk.get32" with the rt_defb and 0 as nzn
+  calculate the nzn plus 8 as nzspot
+  do "store.cat" with the rt_defb, the nzspot and the text as nzfin
+  calculate the nzfin minus 8 as nzn2
+  do "rk.put32" with the rt_defb, 0 and the nzn2 as nzz
+  give back 1
+
+# the last field of the schema text so far, with its marks (`a:x,y#n;b:p,q#t`: q#t)
+define "decl last piece"
+  do "rk.get32" with the rt_decl and 0 as nzn
+  calculate the nzn plus 8 as nzfin
+  remember the part of the rt_decl from 8 to the nzfin as nzsch
+  remember 0 as nzfs
+  if the nzn is more than 0
+    calculate the nzn minus 1 as nzlast
+    for each nzi from 0 to the nzlast
+      remember the byte at the nzi of nzsch as nzc
+      calculate the nzi plus 1 as nznx
+      if the nzc is 44, remember the nznx as nzfs
+      if the nzc is 58, remember the nznx as nzfs
+      if the nzc is 59, remember the nznx as nzfs
+  remember the part of the nzsch from the nzfs to the nzn as nzpiece
+  give back the nzpiece
+
+# the name of the field and the name of the table the schema text ends with (`a:x,y#n;b:p,q#t`: the field q, the table b)
+define "decl last"
+  do "rk.get32" with the rt_decl and 0 as nzn
+  calculate the nzn plus 8 as nzfin
+  remember the part of the rt_decl from 8 to the nzfin as nzsch
+  remember 0 as nzfs
+  remember 0 as nzts
+  if the nzn is more than 0
+    calculate the nzn minus 1 as nzlast
+    for each nzi from 0 to the nzlast
+      remember the byte at the nzi of nzsch as nzc
+      calculate the nzi plus 1 as nznx
+      if the nzc is 44, remember the nznx as nzfs
+      if the nzc is 58, remember the nznx as nzfs
+      if the nzc is 59, remember the nznx as nzts
+  remember the part of the nzsch from the nzfs to the nzn as nzpiece
+  do "store.pname" with the nzpiece as nzfname
+  remember the position of ":" in the nzsch from the nzts as nzcolon
+  remember the part of the nzsch from the nzts to the nzcolon as nztname
+  join the nztname and "\t" as nzone
+  join the nzone and the nzfname as nzpair
+  give back the nzpair
+
+define "d_default" taking text
+  do "decl last" as nzpair
+  do "defs add" with "\n" as nzz
+  do "defs add" with the nzpair as nzz
+  do "defs add" with "\t" as nzz
+  do "defs add" with the text as nzz
+  give back 1
+
+# the default of a field of a table, or the unset
+define "default of" taking table and fname
+  do "rk.get32" with the rt_defb and 0 as nzn
+  if the nzn is 0, give back the unset
+  calculate the nzn plus 8 as nzfin
+  remember the part of the rt_defb from 8 to the nzfin as nzdefs
+  join "\n" and the table as nzk1
+  join the nzk1 and "\t" as nzk2
+  join the nzk2 and the fname as nzk3
+  join the nzk3 and "\t" as nzkey
+  remember the position of the nzkey in the nzdefs from 0 as nzpos
+  if the nzpos is missing, give back the unset
+  remember the length of the nzkey as nzkl
+  calculate the nzpos plus the nzkl as nzvs
+  remember the position of "\n" in the nzdefs from the nzvs as nzve
+  if the nzve is missing
+    remember the length of the nzdefs as nzve
+  remember the part of the nzdefs from the nzvs to the nzve as nzdv
+  give back the nzdv
+
+# the object text of a body with one more field, a text value (the store reads it by the type of the field); a body that is not an object becomes a new object
+define "with field" taking doc, fname and value
+  remember the length of the doc as nzlen
+  remember the unset as nzclose
+  remember the nzlen as nzp
+  remember 1 as nzgo
+  repeat while the nzgo is 1
+    if the nzp is 0
+      remember 0 as nzgo
+    otherwise
+      calculate the nzp minus 1 as nzp
+      remember the byte at the nzp of doc as nzc
+      if the nzc is 125
+        remember the nzp as nzclose
+        remember 0 as nzgo
+  remember the length of the fname as nzfl
+  remember the length of the value as nzvl
+  calculate the nzlen plus 32 as nzsize
+  calculate the nzfl times 2 as nzx
+  calculate the nzsize plus the nzx as nzsize
+  calculate the nzvl times 2 as nzx
+  calculate the nzsize plus the nzx as nzsize
+  make a buffer of the nzsize bytes as nzout
+  remember 0 as nzpos
+  remember 0 as nzcomma
+  if the nzclose is missing
+    do "store.cat1" with the nzout, the nzpos and 123 as nzpos
+  otherwise
+    copy the nzclose bytes from 0 of doc to 0 of nzout
+    remember the nzclose as nzpos
+    remember the nzclose as nzq
+    remember 1 as nzgo
+    repeat while the nzgo is 1
+      if the nzq is 0
+        remember 0 as nzgo
+      otherwise
+        calculate the nzq minus 1 as nzq
+        remember the byte at the nzq of doc as nzc
+        remember 0 as nzws
+        if the nzc is 32, remember 1 as nzws
+        if the nzc is 9, remember 1 as nzws
+        if the nzc is 10, remember 1 as nzws
+        if the nzc is 13, remember 1 as nzws
+        if the nzws is 0
+          remember 0 as nzgo
+          if the nzc is not 123, remember 1 as nzcomma
+  if the nzcomma is 1
+    do "store.cat1" with the nzout, the nzpos and 44 as nzpos
+  do "store.cats" with the nzout, the nzpos and the fname as nzpos
+  do "store.cat1" with the nzout, the nzpos and 58 as nzpos
+  do "store.cats" with the nzout, the nzpos and the value as nzpos
+  do "store.cat1" with the nzout, the nzpos and 125 as nzpos
+  remember the part of the nzout from 0 to the nzpos as nzres
+  give back the nzres
+
+# a row about to be added: the object of the fields of the table, each with the value of the body (the hash instead of the password when the field was hashed in this request), or the time (a time field)
+# or the default the table declared when the body has none
+define "add fill" taking table and value
+  do "store.spec" with the table as nzspec
+  if the nzspec is missing, give back the value
+  remember "{}" as nzcur
+  remember the part of the rt_hfnb from 0 to the rt_hfnlen as nzhf
+  remember 0 as nzi
+  remember 1 as nzgo
+  repeat while the nzgo is 1
+    do "store.piece" with the nzspec and the nzi as nzpiece
+    if the nzpiece is missing
+      remember 0 as nzgo
+    otherwise
+      do "store.pname" with the nzpiece as nznm
+      do "store.ptype" with the nzpiece as nzty
+      do "json.field" with the value and the nznm as nzv
+      if the rt_hfnlen is more than 0
+        if the nznm is the nzhf
+          if the nzv is missing
+            remember 0 as nzz
+          otherwise
+            remember the part of the rt_houtb from 0 to the rt_houtlen as nzv
+      if the nzv is missing
+        if the nzty is 100
+          do "v_now" as nzv
+        otherwise
+          do "default of" with the table and the nznm as nzv
+      if the nzv is missing
+        remember 0 as nzz
+      otherwise
+        do "with field" with the nzcur, the nznm and the nzv as nzcur
+      calculate the nzi plus 1 as nzi
+  give back the nzcur
+
+# the settings the C reads from the environment: the environment of the process is the file /proc/self/environ (NAME=VALUE, a zero byte after each)
+define "env load"
+  if the rt_envdone is 1, give back 1
+  remember 1 as rt_envdone
+  do "sys.cstring" with "/proc/self/environ" as nzz
+  calculate 0 minus 100 as nzhere
+  ask the system for call 56 with the nzhere, the nzz, 0 and 0 as nzfd
+  if the nzfd is less than 0, give back 0
+  ask the system for call 63 with the nzfd, the rt_envb and 16384 as nzn
+  ask the system for call 57 with the nzfd as nzc
+  if the nzn is less than 0, give back 0
+  remember the nzn as rt_envlen
+  give back 1
+
+# the value of an environment variable, or the unset
+define "env of" taking name
+  do "env load" as nzl
+  if the rt_envlen is 0, give back the unset
+  remember the part of the rt_envb from 0 to the rt_envlen as nzenv
+  join the name and "=" as nzneedle
+  remember the length of the nzneedle as nznl
+  remember 0 as nzfrom
+  remember 1 as nzgo
+  repeat while the nzgo is 1
+    remember the position of the nzneedle in the nzenv from the nzfrom as nzpos
+    if the nzpos is missing
+      give back the unset
+    remember 1 as nzok
+    if the nzpos is more than 0
+      calculate the nzpos minus 1 as nzb
+      if the byte at the nzb of nzenv is not 0, remember 0 as nzok
+    calculate the nzpos plus the nznl as nzvs
+    if the nzok is 1
+      remember the nzvs as nzve
+      remember 1 as nzin
+      repeat while the nzin is 1
+        if the nzve is at least the rt_envlen
+          remember 0 as nzin
+        otherwise
+          if the byte at the nzve of nzenv is 0
+            remember 0 as nzin
+          otherwise
+            calculate the nzve plus 1 as nzve
+      remember the part of the nzenv from the nzvs to the nzve as nzval
+      give back the nzval
+    remember the nzvs as nzfrom
+  give back the unset
+
+# the whole number setting NAME of the environment (when it is 1 or more), else the default
+define "env number" taking name and default
+  do "env of" with the name as nzv
+  if the nzv is missing, give back the default
+  calculate the nzv plus 0 as nzn
+  if the nzn is missing, give back the default
+  if the nzn is less than 1, give back the default
+  give back the nzn
+
+# the whole number setting NAME when it is 1 or more and at most LARGEST, else the default (as the C's cfg_num)
+define "env capped" taking name, default and largest
+  do "env number" with the name and the default as nzn
+  if the nzn is more than the largest, give back the default
+  give back the nzn
+
+# NENO_MAX_ROWS: the list of rows cut at the cap when the setting is there (no cap when it is not)
+define "rows capped" taking list
+  if the list is missing, give back the list
+  do "env capped" with "NENO_MAX_ROWS" and 0 and 1073741824 as nzcap
+  if the nzcap is 0, give back the list
+  do "rows.page" with the list, 1 and the nzcap as nzrows
+  give back the nzrows
+
+# at the start of a program that serves: a NENO_SECRET shorter than NENO_MIN_SECRET (16) ends it with exit 77 and the reason; one longer than 64 bytes is announced
+define "secret check"
+  do "env of" with "NENO_SECRET" as nzes
+  if the nzes is missing, give back 1
+  remember the length of the nzes as nzel
+  if the nzel is 0, give back 1
+  do "env capped" with "NENO_MIN_SECRET" and 16 and 1048576 as nzmin
+  if the nzel is less than the nzmin
+    join "neno: NENO_SECRET is only " and the nzel as nzm1
+    join the nzm1 and " bytes; at least " as nzm1
+    join the nzm1 and the nzmin as nzm1
+    join the nzm1 and " are needed, because a short secret can be guessed and whoever guesses it can sign tokens for anyone. Use a long random secret (for example 32 random bytes as hex), or lower NENO_MIN_SECRET to accept this one. Stopping.\n" as nzm1
+    remember the length of the nzm1 as nzml
+    ask the system for call 64 with 2, the nzm1 and the nzml as nzw
+    ask the system for call 94 with 77 as nzx
+  if the nzel is more than 64
+    join "neno: NENO_SECRET is " and the nzel as nzn1
+    join the nzn1 and " bytes and only the first 64 are used\n" as nzn1
+    remember the length of the nzn1 as nznl
+    ask the system for call 64 with 2, the nzn1 and the nznl as nzw
+  give back 1
+
+# the words that need the secret and the clock: the secret is NENO_SECRET (the first 64 bytes), else 32 random bytes for this run
+define "secret of"
+  if the rt_seclen is 0
+    do "env of" with "NENO_SECRET" as nzes
+    if the nzes is missing
+      ask the system for call 278 with the rt_secb, 32 and 0 as nzg
+      remember 32 as rt_seclen
+    otherwise
+      remember the length of the nzes as nzel
+      if the nzel is more than 64, remember 64 as nzel
+      if the nzel is 0
+        ask the system for call 278 with the rt_secb, 32 and 0 as nzg
+        remember 32 as rt_seclen
+      otherwise
+        copy the nzel bytes from 0 of nzes to 0 of rt_secb
+        remember the nzel as rt_seclen
+  remember the part of the rt_secb from 0 to the rt_seclen as nzs
+  give back the nzs
+
+# `read the token in T as NAME`: the subject, or none (what the C does: none is set until the token is good)
+define "token read" taking jwt
+  remember 1 as rt_none
+  if the jwt is missing, give back the unset
+  do "secret of" as nzsec
+  do "clock seconds" as nznow
+  do "read_token_as" with the jwt, the nzsec and the nznow as nzsub
+  if the nzsub is missing, give back the unset
+  remember 0 as rt_none
+  give back the nzsub
+
+define "token sign" taking subject
+  if the subject is missing, give back the unset
+  do "secret of" as nzsec
+  do "clock seconds" as nznow
+  do "env number" with "NENO_TOKEN_DAYS" and 30 as nzdays
+  do "sign_token_as" with the subject, the nzsec, the nznow and the nzdays as nztok
+  give back the nztok
+
+# `hash the F in the body as NAME`: a fresh salt, 10000 rounds; the field F is stored as the hash by the next add
+define "password hash" taking password
+  if the password is missing, give back the unset
+  join "" and the password as password
+  do "env capped" with "NENO_MAX_PASSWORD" and 1024 and 1048576 as nzmax
+  if the length of the password is more than the nzmax
+    remember 422 as rt_st
+    join "the password is too long (over " and the nzmax as nzpm
+    join the nzpm and " bytes)" as nzpm
+    do "reply send" with "text/plain; charset=utf-8" and the nzpm as nzx
+    give back the unset
+  make a buffer of 16 bytes as nzsalt
+  ask the system for call 278 with the nzsalt, 16 and 0 as nzg
+  do "hex of" with the nzsalt as nzhex
+  do "env number" with "NENO_PBKDF_ITERATIONS" and 10000 as nzrounds
+  do "pbkdf2_as" with the password, the nzhex and the nzrounds as nzh
+  remember the length of the nzh as nzhl
+  copy the nzhl bytes from 0 of nzh to 0 of rt_houtb
+  remember the nzhl as rt_houtlen
+  copy the rt_bfnlen bytes from 0 of rt_bfnb to 0 of rt_hfnb
+  remember the rt_bfnlen as rt_hfnlen
+  give back the nzh
+
+# `X matches H`: the password against the stored hash; the dummy hash of a missing or broken input has the rounds the setting gives
+define "password matches" taking password and stored
+  do "env capped" with "NENO_MAX_PASSWORD" and 1024 and 1048576 as nzmax
+  if the password is missing, remember 0 as nzz
+  otherwise
+    join "" and the password as password
+    if the length of the password is more than the nzmax, give back 0
+  do "env number" with "NENO_PBKDF_ITERATIONS" and 10000 as nzrounds
+  do "c_matches_rounds" with the password, the stored and the nzrounds as nzr
+  give back the nzr
+
+# `read the file P as NAME`: the file in the files folder (NENO_FILES, else the working folder), the bytes as a buffer, the unset when it cannot be read; a path with a leading slash, a // or a .. part ends the request with no reply (as the C)
+define "read_file_as" taking fpath
+  if the fpath is missing
+    remember 1 as rt_done
+    remember 0 as rt_rlen
+    give back the unset
+  do "sys.fpath ok" with the fpath as nzok
+  if the nzok is 0
+    remember 1 as rt_done
+    remember 0 as rt_rlen
+    give back the unset
+  do "env of" with "NENO_FILES" as nzbase
+  remember the fpath as nzfull
+  if the nzbase is missing
+    join "./" and the fpath as nzfull
+  otherwise
+    if the nzbase is not ""
+      join the nzbase and "/" as nzfull
+      join the nzfull and the fpath as nzfull
+    otherwise
+      join "./" and the fpath as nzfull
+  do "sys.cstring" with the nzfull as nzz
+  calculate 0 minus 100 as nzhere
+  ask the system for call 56 with the nzhere, the nzz, 0 and 0 as nzfd
+  if the nzfd is less than 0, give back the unset
+  do "env capped" with "NENO_MAX_BUFFER" and 67108864 and 2147483648 as nzmaxb
+  make a buffer of 0 bytes as nzdata
+  make a buffer of 65536 bytes as nzchunk
+  remember 0 as nzdone
+  remember 1 as nzgoing
+  repeat while the nzgoing is 1
+    ask the system for call 63 with the nzfd, the nzchunk and 65536 as nzn
+    if the nzn is less than 0
+      ask the system for call 57 with the nzfd as nzc
+      give back the unset
+    if the nzn is 0
+      remember 0 as nzgoing
+    if the nzn is more than 0
+      calculate the nzdone plus the nzn as nztotal
+      if the nztotal is more than the nzmaxb
+        ask the system for call 57 with the nzfd as nzc
+        give back the unset
+      make a buffer of the nztotal bytes as nzgrown
+      copy the nzdone bytes from 0 of nzdata to 0 of nzgrown
+      copy the nzn bytes from 0 of nzchunk to the nzdone of nzgrown
+      remember the nzgrown as nzdata
+      remember the nztotal as nzdone
+  ask the system for call 57 with the nzfd as nzc
+  give back the nzdata
+
+# `take over the connection as C`: the number of the connection, which is kept open (a copy of it is given, the loop closes its own); no reply is sent, the program writes to it and closes it
+define "take_over"
+  if the rt_done is 1, give back the unset
+  if the rt_conn is less than 3
+    remember 1 as rt_done
+    remember 0 as rt_rlen
+    give back the unset
+  ask the system for call 23 with the rt_conn as nzfd
+  if the nzfd is less than 0
+    remember 1 as rt_done
+    remember 0 as rt_rlen
+    give back the unset
+  remember 1 as rt_done
+  remember 0 as rt_rlen
+  give back the nzfd
+
+# the token of the header `Authorization: Bearer TOKEN` (the word Bearer in any case), or the unset
+define "v_bearer"
+  do "http.header value" with the rt_reqb, the rt_used and "authorization" as nzv
+  if the nzv is missing, give back the unset
+  if the length of the nzv is less than 7, give back the unset
+  remember the part of the nzv from 0 to 7 as nzh
+  do "lowercase_as" with the nzh as nzl
+  if the nzl is not "bearer ", give back the unset
+  remember the length of the nzv as nzn
+  remember the part of the nzv from 7 to the nzn as nzt
+  give back the nzt
+
+# `serve the files in "FOLDER"`: the C has the files of the folder built in; here a GET of a path that no route took is read from the folder (sys.read file refuses a path with .. in it or //)
+define "d_files" taking text
+  remember the length of the text as nzn
+  copy the nzn bytes from 0 of text to 0 of rt_filesb
+  remember the nzn as rt_fileslen
+  give back 1
+
+define "content type of" taking fpath
+  remember the length of the fpath as nzlen
+  remember 0 as nzs
+  if the nzlen is more than 0
+    calculate the nzlen minus 1 as nzlast
+    for each nzi from 0 to the nzlast
+      if the byte at the nzi of fpath is 46
+        calculate the nzi plus 1 as nzs
+  remember the part of the fpath from the nzs to the nzlen as nzext
+  if the nzext is "html", give back "text/html; charset=utf-8"
+  if the nzext is "css", give back "text/css; charset=utf-8"
+  if the nzext is "js", give back "text/javascript; charset=utf-8"
+  if the nzext is "json", give back "application/json"
+  if the nzext is "svg", give back "image/svg+xml"
+  if the nzext is "png", give back "image/png"
+  if the nzext is "jpg", give back "image/jpeg"
+  if the nzext is "jpeg", give back "image/jpeg"
+  if the nzext is "gif", give back "image/gif"
+  if the nzext is "ico", give back "image/x-icon"
+  if the nzext is "txt", give back "text/plain; charset=utf-8"
+  give back "application/octet-stream"
+
+define "try files" taking method and target
+  if the rt_fileslen is 0, give back 0
+  if the method is not "GET", give back 0
+  remember the target as nzp
+  if the target is "/", remember "/index.html" as nzp
+  remember the position of "/./" in the nzp from 0 as nzdot
+  if the nzdot is missing
+    remember 0 as nzz
+  otherwise
+    give back 0
+  remember the part of the rt_filesb from 0 to the rt_fileslen as nzdir
+  join the nzdir and the nzp as nzfp
+  do "sys.read file" with the nzfp as nzdata
+  if the nzdata is missing, give back 0
+  do "content type of" with the nzp as nzct
+  do "header_set" with "X-Content-Type-Options" and "nosniff" as nzz
+  do "env capped" with "NENO_STATIC_MAX_AGE" and 0 and 31536000 as nzage
+  if the nzage is 0
+    do "header_set" with "Cache-Control" and "no-cache" as nzz
+  otherwise
+    join "public, max-age=" and the nzage as nzcc
+    do "header_set" with "Cache-Control" and the nzcc as nzz
+  remember "(file)" as nzfl
+  copy 6 bytes from 0 of nzfl to 0 of rt_routeb
+  remember 6 as rt_routelen
+  do "reply send" with the nzct and the nzdata as nzx
+  give back 1
+
+# `allow requests from "ORIGIN"`: three header lines on every reply; a preflight (OPTIONS that no route took) is answered with 204
+define "d_cors" taking text
+  do "reply.crlf" with 0 as nzcr
+  join "Access-Control-Allow-Origin: " and the text as nzl
+  join the nzl and the nzcr as nzl
+  join the nzl and "Access-Control-Allow-Headers: Content-Type, Authorization" as nzl
+  join the nzl and the nzcr as nzl
+  join the nzl and "Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS" as nzl
+  join the nzl and the nzcr as nzl
+  remember the length of the nzl as nzn
+  if the nzn is more than 1024
+    join "neno: allow requests from: the origin is too long (the three header lines must fit in 1024 bytes)" and "\n" as nzm
+    remember the length of the nzm as nzml
+    ask the system for call 64 with 2, the nzm and the nzml as nzw
+    ask the system for call 94 with 1 as nzx
+  copy the nzn bytes from 0 of nzl to 0 of rt_corsb
+  remember the nzn as rt_corslen
+  give back 1
+
+define "cors lines"
+  remember the part of the rt_corsb from 0 to the rt_corslen as nzc
+  give back the nzc
+
+define "try options" taking method
+  if the rt_corslen is 0, give back 0
+  if the method is not "OPTIONS", give back 0
+  remember 204 as rt_st
+  do "reply send" with "text/plain" and "" as nzx
+  give back 1
+
+# a unique mark needs a type mark before it (the schema text is `name#t#u`)
+define "d_unique"
+  do "decl last piece" as nzpiece
+  remember the position of "#" in the nzpiece from 0 as nzh
+  if the nzh is missing
+    do "decl add" with "#t#u" as z
+  otherwise
+    do "decl add" with "#u" as z
+  give back 1
+
+# `the FIELD of NAME`: a field of a held row
+define "v_field" taking fname and row
+  if the row is missing, give back the unset
+  do "json.field" with the row and the fname as nzv
+  give back the nzv
+
+# 0.2 prim: the field name is a value taken at run time (as the C op_v_field_named: a name that is unset gives the unset; letters and digits only reach the field, the rest is _)
+define "v_field_named" taking fname and row
+  if the fname is missing, give back the unset
+  if the row is missing, give back the unset
+  remember the length of the fname as nzn
+  remember 0 as nzk
+  if the nzn is more than 47, remember 47 as nzn
+  repeat while the nzk is less than the nzn
+    remember the byte at the nzk of fname as nzc
+    remember 95 as nzo
+    if the nzc is more than 47
+      if the nzc is less than 58, remember the nzc as nzo
+    if the nzc is more than 64
+      if the nzc is less than 91, remember the nzc as nzo
+    if the nzc is more than 96
+      if the nzc is less than 123, remember the nzc as nzo
+    put the byte the nzo at the nzk of rt_fnb
+    calculate the nzk plus 1 as nzk
+  remember the part of the rt_fnb from 0 to the nzn as nzid
+  do "json.field" with the row and the nzid as nzv
+  give back the nzv
+
+# the caller address of the connection just taken (dotted, as the C inet_ntop), kept for `v_caller_address`: the unset for an address that is not IPv4
+define "caller text"
+  remember 0 as rt_calen
+  if the byte at 0 of rt_pa is 2
+    do "text of number" with the byte at 4 of rt_pa as nza
+    do "text of number" with the byte at 5 of rt_pa as nzb
+    do "text of number" with the byte at 6 of rt_pa as nzc
+    do "text of number" with the byte at 7 of rt_pa as nzd
+    join the nza and "." as nzt
+    join the nzt and the nzb as nzt
+    join the nzt and "." as nzt
+    join the nzt and the nzc as nzt
+    join the nzt and "." as nzt
+    join the nzt and the nzd as nzt
+    remember the length of the nzt as nzl
+    copy the nzl bytes from 0 of nzt to 0 of rt_cab
+    remember the nzl as rt_calen
+  give back 1
+
+define "v_caller_address"
+  if the rt_calen is 0, give back the unset
+  remember the part of the rt_cab from 0 to the rt_calen as nzt
+  give back the nzt
+
+define "c_starts" taking text and prefix
+  if the text is missing, give back 0
+  if the prefix is missing, give back 0
+  remember the length of the prefix as nzn
+  if the length of the text is less than the nzn, give back 0
+  remember the part of the text from 0 to the nzn as nzh
+  if the nzh is the prefix, give back 1
+  give back 0
+
+define "redirect" taking value
+  if the rt_done is 1, give back 1
+  if the rt_st is 0, remember 302 as rt_st
+  do "header_set" with "Location" and the value as nzz
+  do "reply send" with "text/plain; charset=utf-8" and "" as nzx
+  give back 1
+
+# an extra header of the reply (a line of rt_hdrb): header_set NAME VALUE
+define "header_set" taking name and value
+  join the name and ": " as nzl
+  join the nzl and the value as nzl
+  do "reply.crlf" with 0 as nzcr
+  join the nzl and the nzcr as nzl
+  remember the length of the nzl as nzn
+  calculate the rt_hdrlen plus the nzn as nzend
+  if the nzend is more than 8192, give back 0
+  copy the nzn bytes from 0 of nzl to the rt_hdrlen of rt_hdrb
+  calculate the rt_hdrlen plus the nzn as rt_hdrlen
+  give back 1
+
+# ---- replies: the status the handler set (0 = 200), the content type and the body; the reply ends the handler (the linker glue returns when rt_done is 1)
+define "reply send" taking kind and content
+  remember the part of the rt_hdrb from 0 to the rt_hdrlen as nzx
+  do "cors lines" as nzcl
+  join the nzx and the nzcl as nzx
+  do "reply.bytes" with the rt_st, the kind, the content and the nzx as nzr
+  remember the length of the nzr as nzrl
+  copy the nzrl bytes from 0 of nzr to 0 of rt_replyb
+  remember the nzrl as rt_rlen
+  remember 1 as rt_done
+  give back 1
+
+# the C words see a text as a C string: it ends at the first zero byte (a buffer made by the program is cut there)
+define "c text" taking value
+  if the value is missing, give back the value
+  remember the length of the value as nzn
+  if the nzn is 0, give back the value
+  calculate the nzn minus 1 as nzlast
+  for each nzi from 0 to the nzlast
+    if the byte at the nzi of value is 0
+      remember the part of the value from 0 to the nzi as nzcut
+      give back the nzcut
+  give back the value
+
+define "reply_text" taking value
+  if the rt_done is 1, give back 1
+  do "c text" with the value as value
+  if the value is missing, remember "" as value
+  do "reply send" with "text/plain; charset=utf-8" and the value as nzx
+  give back 1
+
+define "reply_empty"
+  if the rt_done is 1, give back 1
+  do "reply send" with "text/plain; charset=utf-8" and "" as nzx
+  give back 1
+
+# 1 when the text is ready made JSON: an object or a list that closes at its last byte
+define "is json" taking doc
+  remember the length of the doc as nzn
+  do "skip white" with the doc and 0 as nzp
+  if the nzp is at least the nzn, give back 0
+  remember the byte at the nzp of doc as nzc
+  if the nzc is not 123 and the nzc is not 91, give back 0
+  do "value end" with the doc and the nzp as nze
+  if the nze is missing, give back 0
+  do "skip white" with the doc and the nze as nzf
+  if the nzf is at least the nzn, give back 1
+  give back 0
+
+define "reply_json" taking value
+  if the rt_done is 1, give back 1
+  do "c text" with the value as value
+  if the value is missing
+    do "reply send" with "application/json" and "null" as nzx
+    give back 1
+  do "is json" with the value as nzraw
+  if the nzraw is 1
+    do "reply send" with "application/json" and the value as nzx
+    give back 1
+  do "reply.json" with the value as nzb
+  do "reply send" with "application/json" and the nzb as nzx
+  give back 1
+
+# `reply with V in "KEY"`: {"KEY": V}, a JSON value as it is, a number or true or false plain, else a string
+define "reply_json_in" taking value and key
+  if the rt_done is 1, give back 1
+  do "c text" with the value as value
+  if the value is missing
+    remember "null" as nzv
+  otherwise
+    do "is json" with the value as nzraw
+    if the nzraw is 1
+      remember the value as nzv
+    otherwise
+      do "reply.json in" with the value as nzv
+  do "reply.string" with the key as nzk
+  join "{" and the nzk as nzo
+  join the nzo and ":" as nzo
+  join the nzo and the nzv as nzo
+  join the nzo and "}" as nzo
+  do "reply send" with "application/json" and the nzo as nzx
+  give back 1
+
+define "reply_error" taking msg and fname
+  if the rt_done is 1, give back 1
+  do "reply.error" with the msg and the fname as nzb
+  do "reply send" with "application/json" and the nzb as nzx
+  give back 1
+
+# ---- request values
+define "v_path" taking name
+  remember the part of the rt_ppb from 0 to the rt_pplen as nzpp
+  join "\t" and the name as nzq
+  join the nzq and "\n" as nzq
+  remember the position of the nzq in the nzpp from 0 as nzp
+  if the nzp is missing, give back the unset
+  remember the length of the nzq as nzql
+  calculate the nzp plus the nzql as nzv
+  remember the position of "\t" in the nzpp from the nzv as nzt
+  if the nzt is missing, remember the length of the nzpp as nzt
+  remember the part of the nzpp from the nzv to the nzt as nzr
+  give back the nzr
+
+define "v_query" taking name
+  do "http.query value" with the rt_reqb, the rt_used and the name as nzr
+  give back the nzr
+
+define "v_header" taking name
+  do "http.header value" with the rt_reqb, the rt_used and the name as nzr
+  give back the nzr
+
+define "v_body"
+  do "http.body" with the rt_reqb and the rt_used as nzr
+  if the nzr is missing, give back the unset
+  remember the length of the nzr as nzl
+  if the nzl is 0, give back the unset
+  give back the nzr
+
+define "v_it"
+  do "http.body" with the rt_reqb and the rt_used as nzr
+  give back the nzr
+
+define "v_body_field" taking name
+  remember the length of the name as nzn
+  if the nzn is less than 64
+    copy the nzn bytes from 0 of name to 0 of rt_bfnb
+    remember the nzn as rt_bfnlen
+  do "http.body" with the rt_reqb and the rt_used as nzb
+  if the nzb is missing, give back the unset
+  do "json.field" with the nzb and the name as nzr
+  do "whole or text" with the nzr as nzr
+  give back the nzr
+
+# the C holds every value as a text that is also a number when it reads as one (`the byte at the cell of the board` with the cell 4 of a body): a text that is a whole number written the plain way
+# (no sign but the minus, no leading zero, at most 15 digits) is given as that number, the digits come back the same when it is shown, joined or sent
+define "whole or text" taking x
+  if the x is missing, give back the x
+  remember the length of the x as nzn
+  if the nzn is 0, give back the x
+  if the nzn is more than 15, give back the x
+  remember 0 as nzi
+  if the byte at 0 of x is 45
+    remember 1 as nzi
+  if the nzi is at least the nzn, give back the x
+  remember the byte at the nzi of x as nzc
+  if the nzc is 48
+    calculate the nzi plus 1 as nznext
+    if the nznext is less than the nzn, give back the x
+    if the nzi is 1, give back the x
+  do "to number" with the x and 2 as nzv
+  if the nzv is missing, give back the x
+  give back the nzv
+
+# a held row knows its table: the rows found, added or changed in this request are listed (each as `\nTABLE\tROW\n`), a row is looked up by its text
+define "reg add" taking row and table
+  if the row is missing, give back 0
+  remember the length of the row as nzrl
+  remember the length of the table as nztl
+  calculate the nzrl plus the nztl as nzneed
+  calculate the nzneed plus 3 as nzneed
+  calculate the rt_reglen plus the nzneed as nzend
+  if the nzend is more than 8192, give back 0
+  join "\n" and the table as nze
+  join the nze and "\t" as nze
+  join the nze and the row as nze
+  join the nze and "\n" as nze
+  copy the nzneed bytes from 0 of nze to the rt_reglen of rt_regb
+  remember the nzend as rt_reglen
+  give back 1
+
+define "table of row" taking row
+  if the row is missing, give back the rt_tab
+  if the rt_reglen is 0, give back the rt_tab
+  remember the part of the rt_regb from 0 to the rt_reglen as nzreg
+  join "\t" and the row as nzq
+  join the nzq and "\n" as nzq
+  remember the position of the nzq in the nzreg from 0 as nzp
+  if the nzp is missing, give back the rt_tab
+  remember the nzp as nzs
+  remember 1 as nzgo
+  repeat while the nzgo is 1
+    if the nzs is 0
+      remember 0 as nzgo
+    otherwise
+      calculate the nzs minus 1 as nzb
+      if the byte at the nzb of nzreg is 10
+        remember 0 as nzgo
+      otherwise
+        remember the nzb as nzs
+  remember the part of the nzreg from the nzs to the nzp as nzt
+  if the nzt is "", give back the rt_tab
+  give back the nzt
+
+# ---- rows: find, add, update, remove (the answers come back to the group of the operation: find_all and the ends of find and update hold them)
+define "find_all" taking table
+  remember the table as rt_tab
+  do "store.find all" with the table as nzr
+  do "rows capped" with the nzr as nzr
+  give back the nzr
+
+define "find_one_begin" taking name, table and fname
+  remember the table as rt_tab
+  remember the fname as rt_fn
+  remember 0 as rt_wmode
+  remember 0 as rt_orflag
+  remember 0 as rt_condlen
+  give back 1
+
+define "find_all_begin" taking name, table and fname
+  remember the table as rt_tab
+  remember the fname as rt_fn
+  remember 0 as rt_wmode
+  remember 0 as rt_orflag
+  remember 0 as rt_condlen
+  give back 1
+
+# the first test of the find may be less than, more than or contains instead of equals
+define "where_less"
+  remember 1 as rt_wmode
+  give back 1
+
+define "where_more"
+  remember 2 as rt_wmode
+  give back 1
+
+define "where_has"
+  remember 3 as rt_wmode
+  give back 1
+
+# a further test (and): its mode, field and value are kept as a line of rt_condb, MODE tab FIELD tab VALUE new line
+define "cond add" taking mode, fname and value
+  join the mode and "\t" as nzl
+  join the nzl and the fname as nzl
+  join the nzl and "\t" as nzl
+  if the value is missing, remember "" as value
+  join the nzl and the value as nzl
+  join the nzl and "\n" as nzl
+  remember the length of the nzl as nzn
+  copy the nzn bytes from 0 of nzl to the rt_condlen of rt_condb
+  calculate the rt_condlen plus the nzn as rt_condlen
+  give back 1
+
+define "where_also" taking value and fname
+  do "cond add" with "is", the fname and the value as nzz
+  give back 1
+
+define "where_also_less" taking value and fname
+  do "cond add" with "less", the fname and the value as nzz
+  give back 1
+
+define "where_also_more" taking value and fname
+  do "cond add" with "more", the fname and the value as nzz
+  give back 1
+
+define "where_also_has" taking value and fname
+  do "cond add" with "has", the fname and the value as nzz
+  give back 1
+
+define "where_or"
+  remember 1 as rt_orflag
+  give back 1
+
+# every further test, one after the other, over the list
+define "cond apply" taking list
+  remember the part of the rt_condb from 0 to the rt_condlen as nzc
+  remember the length of the nzc as nzcl
+  remember 0 as nzp
+  repeat while the nzp is less than the nzcl
+    remember the position of "\t" in the nzc from the nzp as nzt1
+    calculate the nzt1 plus 1 as nzf0
+    remember the position of "\t" in the nzc from the nzf0 as nzt2
+    calculate the nzt2 plus 1 as nzv0
+    remember the position of "\n" in the nzc from the nzv0 as nzn
+    remember the part of the nzc from the nzp to the nzt1 as nzmode
+    remember the part of the nzc from the nzf0 to the nzt2 as nzfn
+    remember the part of the nzc from the nzv0 to the nzn as nzv
+    if the nzmode is "is"
+      do "rows.where is" with the list, the nzfn and the nzv as list
+    if the nzmode is "less"
+      do "rows.where less" with the list, the nzfn and the nzv as list
+    if the nzmode is "more"
+      do "rows.where more" with the list, the nzfn and the nzv as list
+    if the nzmode is "has"
+      do "rows.where has" with the list, the nzfn and the nzv as list
+    calculate the nzn plus 1 as nzp
+  give back the list
+
+# one row against one test: the test is run on a list of that one row
+define "row passes" taking row, mode, fname and want
+  join "[" and the row as nzs
+  join the nzs and "]" as nzs
+  remember the nzs as nzr
+  if the mode is "is"
+    do "rows.where is" with the nzs, the fname and the want as nzr
+  if the mode is "less"
+    do "rows.where less" with the nzs, the fname and the want as nzr
+  if the mode is "more"
+    do "rows.where more" with the nzs, the fname and the want as nzr
+  if the mode is "has"
+    do "rows.where has" with the nzs, the fname and the want as nzr
+  if the nzr is "[]", give back 0
+  give back 1
+
+# every test joined by or: the rows of the table that pass any of them, in order
+define "find or" taking value
+  do "store.find all" with the rt_tab as nzall
+  remember "is" as nzmode
+  if the rt_wmode is 1, remember "less" as nzmode
+  if the rt_wmode is 2, remember "more" as nzmode
+  if the rt_wmode is 3, remember "has" as nzmode
+  remember the part of the rt_condb from 0 to the rt_condlen as nzc
+  remember the length of the nzc as nzcl
+  remember "" as nzout
+  remember 0 as nzpos
+  remember 1 as nzgo
+  repeat while the nzgo is 1
+    do "row after" with the nzall and the nzpos as nzen
+    if the nzen is 0
+      remember 0 as nzgo
+    otherwise
+      do "row at" with the nzall and the nzpos as nzrow
+      remember the nzen as nzpos
+      do "row passes" with the nzrow, the nzmode, the rt_fn and the value as nzhit
+      remember 0 as nzp
+      repeat while the nzp is less than the nzcl
+        remember the position of "\t" in the nzc from the nzp as nzt1
+        calculate the nzt1 plus 1 as nzf0
+        remember the position of "\t" in the nzc from the nzf0 as nzt2
+        calculate the nzt2 plus 1 as nzv0
+        remember the position of "\n" in the nzc from the nzv0 as nzn
+        remember the part of the nzc from the nzp to the nzt1 as nzm2
+        remember the part of the nzc from the nzf0 to the nzt2 as nzfn
+        remember the part of the nzc from the nzv0 to the nzn as nzv
+        do "row passes" with the nzrow, the nzm2, the nzfn and the nzv as nzh2
+        if the nzh2 is 1, remember 1 as nzhit
+        calculate the nzn plus 1 as nzp
+      if the nzhit is 1
+        if the nzout is not ""
+          join the nzout and "," as nzout
+        join the nzout and the nzrow as nzout
+  join "[" and the nzout as nzres
+  join the nzres and "]" as nzres
+  give back the nzres
+
+define "find list" taking value
+  if the rt_orflag is 1
+    do "find or" with the value as nzl
+    give back the nzl
+  remember "is" as nzmode
+  if the rt_wmode is 1, remember "less" as nzmode
+  if the rt_wmode is 2, remember "more" as nzmode
+  if the rt_wmode is 3, remember "has" as nzmode
+  do "store.find where" with the rt_tab, the nzmode, the rt_fn and the value as nzl
+  do "cond apply" with the nzl as nzl
+  give back the nzl
+
+define "find_all_end" taking value
+  do "find list" with the value as nzl
+  do "rows capped" with the nzl as nzl
+  remember 0 as rt_none
+  if the nzl is "[]", remember 1 as rt_none
+  give back the nzl
+
+define "find_one_end" taking value
+  remember 0 as rt_none
+  if the rt_wmode is 0
+    if the rt_condlen is 0
+      do "store.find" with the rt_tab, the rt_fn and the value as nzr
+      if the nzr is missing, remember 1 as rt_none
+      do "reg add" with the nzr and the rt_tab as nzz
+      give back the nzr
+  do "find list" with the value as nzl
+  if the nzl is "[]"
+    remember 1 as rt_none
+    give back the unset
+  do "row at" with the nzl and 0 as nzr
+  do "reg add" with the nzr and the rt_tab as nzz
+  give back the nzr
+
+define "c_none"
+  give back the rt_none
+
+# the C's answers for a store that said no: "already exists" 409, "invalid field: NAME" 400 (both text/plain), anything else 500 (the failed flag: the `on error` handler or "internal error")
+define "store fail"
+  do "store.error" as nzm
+  if the nzm is "already exists"
+    remember 409 as rt_st
+    do "reply send" with "text/plain; charset=utf-8" and the nzm as nzx
+    give back 1
+  remember the position of "invalid field: " in the nzm from 0 as nzq
+  if the nzq is 0
+    remember 400 as rt_st
+    do "reply send" with "text/plain; charset=utf-8" and the nzm as nzx
+    give back 1
+  remember 1 as rt_failed
+  give back 1
+
+define "add_to" taking value and table
+  if the rt_done is 1, give back the unset
+  if the value is missing, remember "" as value
+  remember the table as rt_tab
+  do "add fill" with the table and the value as value
+  do "store.add" with the table and the value as nzrow
+  if the nzrow is missing
+    do "store fail" as nzf
+    give back the unset
+  remember the length of the nzrow as nzrl
+  copy the nzrl bytes from 0 of nzrow to 0 of rt_newb
+  remember the nzrl as rt_newlen
+  do "reg add" with the nzrow and the table as nzz
+  remember the table as rt_newtab
+  give back the nzrow
+
+define "v_new" taking name
+  remember the part of the rt_newb from 0 to the rt_newlen as nzn
+  give back the nzn
+
+define "must_have_field" taking name
+  if the rt_done is 1, give back 1
+  do "http.body" with the rt_reqb and the rt_used as nzb
+  remember the unset as nzv
+  if the nzb is missing
+    remember the unset as nzv
+  otherwise
+    do "json.field" with the nzb and the name as nzv
+  if the nzv is missing
+    join "missing field: " and the name as nzm
+    remember 400 as rt_st
+    do "reply send" with "text/plain; charset=utf-8" and the nzm as nzx
+  give back 1
+
+# update: the held row (its table is the table of the last find), the body
+define "update_begin" taking row
+  remember the row as rt_fl
+  give back 1
+
+define "update_end" taking value
+  if the rt_done is 1, give back 1
+  if the rt_fl is missing, give back the unset
+  do "json.field" with the rt_fl and "id" as nzid
+  if the value is missing, remember "" as value
+  do "table of row" with the rt_fl as nztb
+  do "store.update" with the nztb, the nzid and the value as nzrow
+  if the nzrow is missing
+    do "store fail" as nzf
+    give back the unset
+  do "reg add" with the nzrow and the nztb as nzz
+  give back the nzrow
+
+# the held row changed in place: the new row comes back and the group holds it under the same name
+define "set_field" taking value, fname and row
+  if the rt_done is 1, give back the row
+  do "c text" with the value as value
+  if the row is missing, give back the row
+  do "json.field" with the row and "id" as nzid
+  do "table of row" with the row as nztb
+  do "store.set" with the nztb, the nzid, the fname and the value as nzrow
+  if the nzrow is missing
+    do "store fail" as nzf
+    give back the row
+  do "reg add" with the nzrow and the nztb as nzz
+  remember the part of the rt_newb from 0 to the rt_newlen as nzold
+  do "json.field" with the nzold and "id" as nzoid
+  if the nzoid is the nzid and the nztb is the rt_newtab
+    remember the length of the nzrow as nzrl
+    copy the nzrl bytes from 0 of nzrow to 0 of rt_newb
+    remember the nzrl as rt_newlen
+  give back the nzrow
+
+define "set_field_named" taking fname, value and row
+  if the fname is missing, give back the row
+  do "set_field" with the value, the fname and the row as nzrow
+  give back the nzrow
+
+define "field add" taking value, fname, row and sign
+  if the rt_done is 1, give back the row
+  if the row is missing, give back the row
+  do "store.num" with the value as nzv
+  if the nzv is missing
+    do "store.fail" with 2 and the fname as nzz
+    do "store fail" as nzf
+    give back the row
+  do "json.field" with the row and the fname as nzcur
+  remember 0 as nzc
+  if the nzcur is missing
+    remember 0 as nzc
+  otherwise
+    do "store.num" with the nzcur as nzc2
+    if the nzc2 is missing
+      remember 0 as nzc
+    otherwise
+      remember the nzc2 as nzc
+  calculate the nzc plus the nzv as nzsum
+  if the sign is 2
+    calculate the nzc minus the nzv as nzsum
+  do "text of number" with the nzsum as nztext
+  do "set_field" with the nztext, the fname and the row as nzrow
+  give back the nzrow
+
+define "increase" taking value, fname and row
+  do "field add" with the value, the fname, the row and 1 as nzrow
+  give back the nzrow
+
+define "decrease" taking value, fname and row
+  do "field add" with the value, the fname, the row and 2 as nzrow
+  give back the nzrow
+
+define "paginate" taking page, rows and per
+  if the rows is missing, give back the rows
+  do "store.num" with the per as nzper
+  do "rows.page" with the rows, the page and the nzper as nzrows
+  give back the nzrows
+
+define "sort_by" taking rows and fname
+  if the rows is missing, give back the rows
+  do "rows.sort" with the rows and the fname as nzrows
+  give back the nzrows
+
+define "sort_by_desc" taking rows and fname
+  if the rows is missing, give back the rows
+  do "rows.sort desc" with the rows and the fname as nzrows
+  give back the nzrows
+
+# the rows of the table whose field is one of the values of a field of the rows of a held list (in the order of the table)
+define "find_among" taking table, fname, sf and list
+  remember the table as rt_tab
+  remember "\t" as nzvals
+  remember 0 as nzpos
+  remember 1 as nzgo
+  repeat while the nzgo is 1
+    do "row after" with the list and the nzpos as nzen
+    if the nzen is 0
+      remember 0 as nzgo
+    otherwise
+      do "row at" with the list and the nzpos as nzrow
+      remember the nzen as nzpos
+      do "json.field" with the nzrow and the sf as nzv
+      if the nzv is missing
+        remember 0 as nzz
+      otherwise
+        join the nzvals and the nzv as nzvals
+        join the nzvals and "\t" as nzvals
+  do "store.find all" with the table as nzall
+  remember "" as nzout
+  remember 0 as nzpos
+  remember 1 as nzgo
+  repeat while the nzgo is 1
+    do "row after" with the nzall and the nzpos as nzen
+    if the nzen is 0
+      remember 0 as nzgo
+    otherwise
+      do "row at" with the nzall and the nzpos as nzrow
+      remember the nzen as nzpos
+      do "json.field" with the nzrow and the fname as nzf
+      if the nzf is missing
+        remember 0 as nzz
+      otherwise
+        join "\t" and the nzf as nzkey
+        join the nzkey and "\t" as nzkey
+        remember the position of the nzkey in the nzvals from 0 as nzq
+        if the nzq is missing
+          remember 0 as nzz
+        otherwise
+          if the nzout is not ""
+            join the nzout and "," as nzout
+          join the nzout and the nzrow as nzout
+  join "[" and the nzout as nzres
+  join the nzres and "]" as nzres
+  give back the nzres
+
+# a row made of fields, one after the other (row_begin, row_field, row_add), kept in rt_rowb
+define "row_begin"
+  remember 0 as rt_rowlen
+  remember 0 as rt_rown
+  give back 1
+
+define "row_field" taking value and name
+  do "c text" with the value as value
+  join "\"" and the name as nzl
+  join the nzl and "\":" as nzl
+  if the value is missing
+    join the nzl and "null" as nzl
+  otherwise
+    do "reply.string" with the value as nzq
+    join the nzl and the nzq as nzl
+  if the rt_rown is more than 0
+    join "," and the nzl as nzl
+  remember the length of the nzl as nzn
+  copy the nzn bytes from 0 of nzl to the rt_rowlen of rt_rowb
+  calculate the rt_rowlen plus the nzn as rt_rowlen
+  calculate the rt_rown plus 1 as rt_rown
+  give back 1
+
+define "row_add" taking table
+  if the rt_done is 1, give back the unset
+  remember the part of the rt_rowb from 0 to the rt_rowlen as nzf
+  join "{" and the nzf as nzj
+  join the nzj and "}" as nzj
+  do "add_to" with the nzj and the table as nzrow
+  give back the nzrow
+
+# remove: the row is deleted, the held name is left missing
+define "remove_held" taking row
+  if the row is missing, give back 1
+  do "json.field" with the row and "id" as nzid
+  do "table of row" with the row as nztb
+  do "store.remove" with the nztb and the nzid as nzr
+  give back 1
+
+# `remove everything from NAME`: every row of the table is deleted (a table that is not declared changes nothing)
+define "remove_all" taking table
+  if the rt_done is 1, give back 1
+  do "store.remove all" with the table as nzn
+  give back 1
+
+# `the setting "NAME"`: the environment variable, or the unset
+define "v_env" taking name
+  do "env of" with the name as nzv
+  give back the nzv
+
+# the words that write files end the way the C ends: the message on standard error; the start step stops with 1, a request ends with no reply
+define "file fail" taking message
+  join "neno: " and the message as nzm1
+  join the nzm1 and "\n" as nzm2
+  remember the length of the nzm2 as nzml
+  ask the system for call 64 with 2, the nzm2 and the nzml as nzw
+  if the rt_serving is 0
+    ask the system for call 94 with 1 as nzx
+  remember 1 as rt_done
+  remember 0 as rt_rlen
+  give back 1
+
+# the bytes of a value to the file P (in the files folder: NENO_FILES, else the working folder): the first LIMIT bytes, or all of them when LIMIT is -1
+define "write bytes" taking value, fpath and limit
+  if the rt_done is 1, give back 1
+  if the fpath is missing
+    do "file fail" with "write the file: the path must be inside the files folder (no leading / and no ..)" as nzx
+    give back 1
+  do "sys.fpath ok" with the fpath as nzok
+  if the nzok is 0
+    do "file fail" with "write the file: the path must be inside the files folder (no leading / and no ..)" as nzx
+    give back 1
+  remember the value as nzv
+  if the nzv is missing, remember "" as nzv
+  join the nzv and "" as nzv
+  remember the length of the nzv as nzn
+  if the limit is at least 0
+    if the limit is more than the nzn
+      do "file fail" with "write the first N bytes: N is more than the length" as nzx
+      give back 1
+    remember the limit as nzn
+  do "env of" with "NENO_FILES" as nzbase
+  remember the fpath as nzfull
+  if the nzbase is missing
+    join "./" and the fpath as nzfull
+  otherwise
+    if the nzbase is not ""
+      join the nzbase and "/" as nzfull
+      join the nzfull and the fpath as nzfull
+    otherwise
+      join "./" and the fpath as nzfull
+  do "sys.cstring" with the nzfull as nzz
+  calculate 0 minus 100 as nzhere
+  ask the system for call 56 with the nzhere, the nzz, 577 and 420 as nzfd
+  if the nzfd is less than 0
+    do "file fail" with "write the file: it could not be written" as nzx
+    give back 1
+  remember 0 as nzdone
+  remember 0 as nzbad
+  repeat while the nzdone is less than the nzn
+    remember the part of the nzv from the nzdone to the nzn as nzrest
+    calculate the nzn minus the nzdone as nzwant
+    ask the system for call 64 with the nzfd, the nzrest and the nzwant as nzw
+    if the nzw is less than 1
+      remember 1 as nzbad
+      remember the nzn as nzdone
+    otherwise
+      calculate the nzdone plus the nzw as nzdone
+  ask the system for call 57 with the nzfd as nzc
+  if the nzbad is 1
+    do "file fail" with "write the file: it could not be written" as nzx
+  give back 1
+
+# `write V to the file P` (V was pushed first, then P)
+define "write_file" taking value and fpath
+  calculate 0 minus 1 as nzall
+  do "write bytes" with the value, the fpath and the nzall as nzr
+  give back 1
+
+# `write the first N bytes of V to the file P` (N, V, P in that order)
+define "write_file_part" taking count, value and fpath
+  if the rt_done is 1, give back 1
+  if the count is missing
+    do "file fail" with "write the first N bytes: N is not a whole number" as nzx
+    give back 1
+  calculate the count plus 0 as nzk
+  if the nzk is missing
+    do "file fail" with "write the first N bytes: N is not a whole number" as nzx
+    give back 1
+  if the nzk is less than 0
+    do "file fail" with "write the first N bytes: N is not a whole number" as nzx
+    give back 1
+  do "write bytes" with the value, the fpath and the nzk as nzr
+  give back 1

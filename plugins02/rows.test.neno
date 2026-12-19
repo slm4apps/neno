@@ -1,0 +1,316 @@
+# Test of the rows plugin: every line prints a result list. Compare with rows.expect (made from the built in words: `find all ... whose` for rows.where *, `sort the LIST by`
+# and `show page of LIST with N per page` for rows.sort, rows.sort desc and rows.page, see CHECKS in run.py). The where cases read the rows of tables (`find all the NAME_rows in NAME`
+# is the list the plugin gets). A text cannot hold a quote or a backslash, so "mk" builds a list with ' for a quote, ^ for a backslash, ~ for a new line.
+use the rows plugin
+
+there is a table items with name, age as a number, city and score
+there is a table nobody with name and age as a number
+there is a table solo with name and age as a number
+
+
+define "mk" taking src
+  remember the length of the src as len
+  make a buffer of the len bytes as out
+  calculate the len minus 1 as last
+  for each i from 0 to the last
+    remember the byte at the i of src as c
+    if the c is 39
+      remember 34 as c
+    if the c is 94
+      remember 92 as c
+    if the c is 126
+      remember 10 as c
+    if the c is 124
+      remember 9 as c
+    put the byte the c at the i of out
+  give back the out
+
+
+when the program starts
+  add a row to items with name as "Ada", age as 36, city as "Lagos", score as "10"
+  add a row to items with name as "Bob", age as 28, city as "London", score as "9"
+  add a row to items with name as "Cy", age as 36, city as "Lagos", score as "100"
+  add a row to items with name as "Dee", city as "Paris", score as "abc"
+  add a row to items with name as "Eli", age as 5, city as "", score as "-3"
+  add a row to items with name as "Fay", age as "36.5", city as "Lagos", score as "9.5"
+  add a row to items with name as "Gus", age as 0, score as "09"
+  add a row to items with name as "Hal", age as 28, city as "Lagos City", score as "1.50"
+  add a row to solo with name as "One", age as 7
+  find all the items_rows in items
+  find all the nobody_rows in nobody
+  find all the solo_rows in solo
+
+  do "rows.where is" with the items_rows, "city" and "Lagos" as out
+  log the out
+  do "rows.where is" with the items_rows, "age" and 36 as out
+  log the out
+  do "rows.where is" with the items_rows, "age" and "28" as out
+  log the out
+  do "rows.where is" with the items_rows, "name" and "Ada" as out
+  log the out
+  do "rows.where is" with the items_rows, "city" and "" as out
+  log the out
+  do "rows.where is" with the items_rows, "city" and "nowhere" as out
+  log the out
+  do "rows.where is" with the items_rows, "score" and "10" as out
+  log the out
+  do "rows.where is" with the items_rows, "score" and "9" as out
+  log the out
+  do "rows.where is" with the items_rows, "age" and "36.5" as out
+  log the out
+  do "rows.where less" with the items_rows, "age" and 30 as out
+  log the out
+  do "rows.where less" with the items_rows, "age" and 36 as out
+  log the out
+  do "rows.where less" with the items_rows, "age" and "abc" as out
+  log the out
+  do "rows.where less" with the items_rows, "score" and 50 as out
+  log the out
+  do "rows.where less" with the items_rows, "score" and "-3" as out
+  log the out
+  do "rows.where less" with the items_rows, "score" and "9.5" as out
+  log the out
+  do "rows.where less" with the items_rows, "name" and 5 as out
+  log the out
+  do "rows.where less" with the items_rows, "age" and "-1.5" as out
+  log the out
+  do "rows.where more" with the items_rows, "age" and 28 as out
+  log the out
+  do "rows.where more" with the items_rows, "age" and "-1" as out
+  log the out
+  do "rows.where more" with the items_rows, "score" and 9 as out
+  log the out
+  do "rows.where more" with the items_rows, "score" and "1.5" as out
+  log the out
+  do "rows.where more" with the items_rows, "age" and 100 as out
+  log the out
+  do "rows.where more" with the items_rows, "name" and "A" as out
+  log the out
+  do "rows.where has" with the items_rows, "name" and "a" as out
+  log the out
+  do "rows.where has" with the items_rows, "city" and "on" as out
+  log the out
+  do "rows.where has" with the items_rows, "city" and "" as out
+  log the out
+  do "rows.where has" with the items_rows, "city" and "Lagos" as out
+  log the out
+  do "rows.where has" with the items_rows, "score" and "." as out
+  log the out
+  do "rows.where has" with the items_rows, "age" and "6" as out
+  log the out
+  do "rows.where has" with the items_rows, "nofield" and "x" as out
+  log the out
+  do "rows.where is" with the nobody_rows, "name" and "x" as out
+  log the out
+  do "rows.where less" with the nobody_rows, "age" and 5 as out
+  log the out
+  do "rows.where more" with the nobody_rows, "age" and 5 as out
+  log the out
+  do "rows.where has" with the nobody_rows, "name" and "x" as out
+  log the out
+  do "rows.where is" with the solo_rows, "name" and "One" as out
+  log the out
+  do "rows.where is" with the solo_rows, "name" and "Two" as out
+  log the out
+  do "rows.where less" with the solo_rows, "age" and 8 as out
+  log the out
+  do "rows.where more" with the solo_rows, "age" and 8 as out
+  log the out
+  do "rows.where has" with the solo_rows, "name" and "n" as out
+  log the out
+
+  # a held value as the wanted value
+  remember "Lagos" as want
+  do "rows.where is" with the items_rows, "city" and the want as out
+  log the out
+  remember 30 as lim
+  do "rows.where more" with the items_rows, "age" and the lim as out
+  log the out
+
+  do "mk" with "[{'k':3,'n':'a'},{'k':1,'n':'b'},{'k':3,'n':'c'},{'k':2,'n':'d'},{'k':1,'n':'e'}]" as m0
+  join "" and the m0 as l0
+  do "rows.sort" with the l0 and "k" as a0
+  log the a0
+  do "rows.sort desc" with the l0 and "k" as d0
+  log the d0
+  do "mk" with "[{'k':3,'n':'a'},{'k':1,'n':'b'},{'k':3,'n':'c'},{'k':2,'n':'d'},{'k':1,'n':'e'}]" as m1
+  join "" and the m1 as l1
+  do "rows.sort" with the l1 and "n" as a1
+  log the a1
+  do "rows.sort desc" with the l1 and "n" as d1
+  log the d1
+  do "mk" with "[{'k':10,'n':1},{'k':'9','n':2},{'k':9.5,'n':3},{'k':'abc','n':4},{'k':'Abc','n':5},{'k':'','n':6},{'n':7},{'k':null,'n':8},{'k':true,'n':9},{'k':'-2','n':10},{'k':-0.5,'n':11},{'k':'abc ','n':12},{'k':'1.0','n':13},{'k':1,'n':14},{'k':'010','n':15},{'k':'1e3','n':16},{'k':'.5','n':17},{'k':'5.','n':18}]" as m2
+  join "" and the m2 as l2
+  do "rows.sort" with the l2 and "k" as a2
+  log the a2
+  do "rows.sort desc" with the l2 and "k" as d2
+  log the d2
+  do "mk" with "[{'k':10,'n':1},{'k':'9','n':2},{'k':9.5,'n':3},{'k':'abc','n':4},{'k':'Abc','n':5},{'k':'','n':6},{'n':7},{'k':null,'n':8},{'k':true,'n':9},{'k':'-2','n':10},{'k':-0.5,'n':11},{'k':'abc ','n':12},{'k':'1.0','n':13},{'k':1,'n':14},{'k':'010','n':15},{'k':'1e3','n':16},{'k':'.5','n':17},{'k':'5.','n':18}]" as m3
+  join "" and the m3 as l3
+  do "rows.sort" with the l3 and "nofield" as a3
+  log the a3
+  do "rows.sort desc" with the l3 and "nofield" as d3
+  log the d3
+  do "mk" with "[]" as m4
+  join "" and the m4 as l4
+  do "rows.sort" with the l4 and "k" as a4
+  log the a4
+  do "rows.sort desc" with the l4 and "k" as d4
+  log the d4
+  do "mk" with "[  ]" as m5
+  join "" and the m5 as l5
+  do "rows.sort" with the l5 and "k" as a5
+  log the a5
+  do "rows.sort desc" with the l5 and "k" as d5
+  log the d5
+  do "mk" with "[{'k':1}]" as m6
+  join "" and the m6 as l6
+  do "rows.sort" with the l6 and "k" as a6
+  log the a6
+  do "rows.sort desc" with the l6 and "k" as d6
+  log the d6
+  do "mk" with "[{'k':1}]" as m7
+  join "" and the m7 as l7
+  do "rows.sort" with the l7 and "z" as a7
+  log the a7
+  do "rows.sort desc" with the l7 and "z" as d7
+  log the d7
+  do "mk" with "[{},{}]" as m8
+  join "" and the m8 as l8
+  do "rows.sort" with the l8 and "k" as a8
+  log the a8
+  do "rows.sort desc" with the l8 and "k" as d8
+  log the d8
+  do "mk" with "[{'k':{'a':1},'n':1},{'k':[1,2],'n':2},{'k':'x','n':3},{'k':{'a':0},'n':4}]" as m9
+  join "" and the m9 as l9
+  do "rows.sort" with the l9 and "k" as a9
+  log the a9
+  do "rows.sort desc" with the l9 and "k" as d9
+  log the d9
+  do "mk" with "[{'k':'a^nb','n':1},{'k':'a^tb','n':2},{'k':'a b','n':3},{'k':'^u00e9','n':4},{'k':'e','n':5},{'k':'^u0041','n':6},{'k':'^'q','n':7}]" as m10
+  join "" and the m10 as l10
+  do "rows.sort" with the l10 and "k" as a10
+  log the a10
+  do "rows.sort desc" with the l10 and "k" as d10
+  log the d10
+  do "mk" with "[1,{'k':2},'x',{'k':1} , 3,{'k':0}]" as m11
+  join "" and the m11 as l11
+  do "rows.sort" with the l11 and "k" as a11
+  log the a11
+  do "rows.sort desc" with the l11 and "k" as d11
+  log the d11
+  do "mk" with "  [ {'k':2} ,{'k':1} ]  " as m12
+  join "" and the m12 as l12
+  do "rows.sort" with the l12 and "k" as a12
+  log the a12
+  do "rows.sort desc" with the l12 and "k" as d12
+  log the d12
+  do "mk" with "[{'k':2},{'k':1}," as m13
+  join "" and the m13 as l13
+  do "rows.sort" with the l13 and "k" as a13
+  log the a13
+  do "rows.sort desc" with the l13 and "k" as d13
+  log the d13
+  do "mk" with "hello" as m14
+  join "" and the m14 as l14
+  do "rows.sort" with the l14 and "k" as a14
+  log the a14
+  do "rows.sort desc" with the l14 and "k" as d14
+  log the d14
+  do "mk" with "{'k':1}" as m15
+  join "" and the m15 as l15
+  do "rows.sort" with the l15 and "k" as a15
+  log the a15
+  do "rows.sort desc" with the l15 and "k" as d15
+  log the d15
+  do "mk" with "['{x}',{'k':2},{'k':1}]" as m16
+  join "" and the m16 as l16
+  do "rows.sort" with the l16 and "k" as a16
+  log the a16
+  do "rows.sort desc" with the l16 and "k" as d16
+  log the d16
+  do "mk" with "[{'k':2},{'k':1}]" as m17
+  join "" and the m17 as l17
+  do "rows.sort" with the l17 and "k_k" as a17
+  log the a17
+  do "rows.sort desc" with the l17 and "k_k" as d17
+  log the d17
+  do "mk" with "[{'k':2,'k':1,'n':1},{'k':5,'n':2}]" as m18
+  join "" and the m18 as l18
+  do "rows.sort" with the l18 and "k" as a18
+  log the a18
+  do "rows.sort desc" with the l18 and "k" as d18
+  log the d18
+
+  do "mk" with "[{'k':1},{'k':2},{'k':3},{'k':4},{'k':5},{'k':6},{'k':7}]" as pm
+  join "" and the pm as pl
+  join "" and "[]" as pe
+  join "" and "hello" as pn
+
+  do "rows.page" with the pl, 1 and 3 as out
+  log the out
+  do "rows.page" with the pl, 2 and 3 as out
+  log the out
+  do "rows.page" with the pl, 3 and 3 as out
+  log the out
+  do "rows.page" with the pl, 4 and 3 as out
+  log the out
+  do "rows.page" with the pl, 0 and 3 as out
+  log the out
+  do "rows.page" with the pl, "-1" and 3 as out
+  log the out
+  do "rows.page" with the pl, "1.9" and 3 as out
+  log the out
+  do "rows.page" with the pl, "2.5" and 2 as out
+  log the out
+  do "rows.page" with the pl, "abc" and 3 as out
+  log the out
+  do "rows.page" with the pl, 1 and 1 as out
+  log the out
+  do "rows.page" with the pl, 7 and 1 as out
+  log the out
+  do "rows.page" with the pl, 8 and 1 as out
+  log the out
+  do "rows.page" with the pl, 1 and 0 as out
+  log the out
+  do "rows.page" with the pl, 2 and 10 as out
+  log the out
+  do "rows.page" with the pl, 1 and 100 as out
+  log the out
+  do "rows.page" with the pe, 1 and 3 as out
+  log the out
+  do "rows.page" with the pe, 2 and 3 as out
+  log the out
+  do "rows.page" with the pn, 1 and 3 as out
+  log the out
+  do "rows.page" with the pl, "1e1" and 3 as out
+  log the out
+  do "rows.page" with the pl, "0.5" and 3 as out
+  log the out
+  do "rows.page" with the pl, "02" and 3 as out
+  log the out
+
+  # 200 rows
+  join "" and "[" as big
+  remember 0 as bi
+  repeat while the bi is less than 200
+    calculate the bi times 7919 as bk
+    calculate the bk remainder 1000 as bk
+    join "{'k':" and the bk as bpart
+    join the bpart and ",'n':'row number " as bpart
+    join the bpart and the bi as bpart
+    join the bpart and "'}" as bpart
+    if the bi is more than 0
+      join the big and "," as big
+    join the big and the bpart as big
+    calculate the bi plus 1 as bi
+  join the big and "]" as big
+  do "mk" with the big as bigm
+  join "" and the bigm as bigl
+  do "rows.sort" with the bigl and "k" as bs
+  log the bs
+  do "rows.sort desc" with the bigl and "n" as bs
+  log the bs
+  do "rows.page" with the bigl, 3 and 25 as bp
+  log the bp
+

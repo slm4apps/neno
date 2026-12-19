@@ -1,0 +1,101 @@
+# tests for each loops, repeat while loops, nested loops, buffer iteration and a loop inside a phrase
+# checks included endpoints, pass counts, zero-pass loops and loops ending by changing their condition variable
+use the test plugin
+
+make a buffer of 4 bytes as data
+
+define "loop total" taking limit
+  remember 0 as total
+  remember 1 as step
+  repeat while the step is at most the limit
+    calculate the total plus the step as total
+    calculate the step plus 1 as step
+  give back the total
+
+when the program starts
+  remember 0 as total
+  remember 0 as passes
+  remember 0 as saw_zero
+  remember 0 as saw_nine
+  for each i from 0 to 9
+    calculate the total plus the i as total
+    calculate the passes plus 1 as passes
+    if the i is 0
+      remember 1 as saw_zero
+    if the i is 9
+      remember 1 as saw_nine
+  do "test.same" with "range zero to nine sum", the total and 45 as x
+  do "test.same" with "range zero to nine pass count", the passes and 10 as x
+  do "test.same" with "range includes zero", the saw_zero and 1 as x
+  do "test.same" with "range includes nine", the saw_nine and 1 as x
+
+  remember 0 as single_sum
+  remember 0 as single_passes
+  for each single from 5 to 5
+    calculate the single_sum plus the single as single_sum
+    calculate the single_passes plus 1 as single_passes
+  do "test.same" with "single value range runs once", the single_passes and 1 as x
+  do "test.same" with "single value range sums five", the single_sum and 5 as x
+
+  remember 1 as i
+  remember 0 as while_sum
+  remember 0 as while_passes
+  repeat while the i is at most 5
+    calculate the while_sum plus the i as while_sum
+    calculate the while_passes plus 1 as while_passes
+    calculate the i plus 1 as i
+  do "test.same" with "while one to five sum", the while_sum and 15 as x
+  do "test.same" with "while one to five pass count", the while_passes and 5 as x
+  do "test.same" with "while ends after five", the i and 6 as x
+
+  remember 6 as i
+  remember 0 as no_passes
+  repeat while the i is at most 5
+    calculate the no_passes plus 1 as no_passes
+    calculate the i plus 1 as i
+  do "test.same" with "false at start runs zero times", the no_passes and 0 as x
+  do "test.same" with "false loop leaves condition value", the i and 6 as x
+
+  remember 0 as nested_passes
+  remember 0 as outer_passes
+  for each outer from 0 to 2
+    calculate the outer_passes plus 1 as outer_passes
+    for each inner from 0 to 3
+      calculate the nested_passes plus 1 as nested_passes
+  do "test.same" with "nested three by four pass count", the nested_passes and 12 as x
+  do "test.same" with "nested outer pass count", the outer_passes and 3 as x
+
+  remember 0 as inner_total
+  remember 0 as inner_passes
+  remember 0 as repeat_outer_passes
+  for each outer from 1 to 3
+    calculate the repeat_outer_passes plus 1 as repeat_outer_passes
+    remember 0 as j
+    repeat while the j is at most 1
+      calculate the inner_total plus 1 as inner_total
+      calculate the inner_passes plus 1 as inner_passes
+      calculate the j plus 1 as j
+  do "test.same" with "repeat inside each total", the inner_total and 6 as x
+  do "test.same" with "repeat inside each pass count", the inner_passes and 6 as x
+  do "test.same" with "each around repeat pass count", the repeat_outer_passes and 3 as x
+
+  put the byte 1 at 0 of data
+  put the byte 2 at 1 of data
+  put the byte 3 at 2 of data
+  put the byte 4 at 3 of data
+  remember 0 as byte_sum
+  remember 0 as byte_passes
+  for each b in the data
+    calculate the byte_sum plus the b as byte_sum
+    calculate the byte_passes plus 1 as byte_passes
+  do "test.same" with "buffer byte sum", the byte_sum and 10 as x
+  do "test.same" with "buffer byte pass count", the byte_passes and 4 as x
+
+  do "loop total" with 5 as phrase_total
+  do "test.same" with "phrase loop total five", the phrase_total and 15 as x
+  do "loop total" with 3 as phrase_small
+  do "test.same" with "phrase loop total three", the phrase_small and 6 as x
+  do "loop total" with 0 as phrase_zero
+  do "test.same" with "phrase loop with false condition", the phrase_zero and 0 as x
+
+  do "test.done" as x

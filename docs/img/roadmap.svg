@@ -1,37 +1,53 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 250" width="800" height="250" role="img" aria-labelledby="t d">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 418" width="800" height="418" role="img" aria-labelledby="t d">
 <title id="t">Neno roadmap</title>
-<desc id="d">Four steps on a line: 0.1 released, 0.1.1 released with tools written in Neno, 0.2 the model writes the whole program, then x86-64 and the tool in Neno.</desc>
-<rect width="800" height="250" rx="16" fill="#14161b"/>
-<line x1="100" y1="78" x2="700" y2="78" stroke="#3a3f4b" stroke-width="3"/>
-<line x1="100" y1="78" x2="300" y2="78" stroke="#5ad07a" stroke-width="3"/>
-<g font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif" text-anchor="middle">
-<circle cx="100" cy="78" r="13" fill="#5ad07a"/>
-<path d="M93.500 78.500 L98.500 83.500 L107 73.500" fill="none" stroke="#14161b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-<circle cx="300" cy="78" r="13" fill="#5ad07a"/>
-<path d="M293.500 78.500 L298.500 83.500 L307 73.500" fill="none" stroke="#14161b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-<circle cx="500" cy="78" r="13" fill="#14161b" stroke="#7aa7ff" stroke-width="3"/>
-<circle cx="700" cy="78" r="13" fill="#14161b" stroke="#8b92a3" stroke-width="3"/>
-<text x="100" y="44" font-size="20" font-weight="700" fill="#f2f4f8">0.1</text>
-<text x="300" y="44" font-size="20" font-weight="700" fill="#f2f4f8">0.1.1</text>
-<text x="500" y="44" font-size="20" font-weight="700" fill="#f2f4f8">0.2</text>
-<text x="700" y="44" font-size="20" font-weight="700" fill="#f2f4f8">Next</text>
-<text x="100" y="122" font-size="13" font-weight="600" fill="#5ad07a">Released</text>
-<text x="300" y="122" font-size="13" font-weight="600" fill="#5ad07a">Released</text>
-<text x="500" y="122" font-size="13" font-weight="600" fill="#7aa7ff">Model only</text>
-<text x="700" y="122" font-size="13" font-weight="600" fill="#8b92a3">More chips</text>
-<g font-size="13" fill="#c3c8d4">
-<text x="100" y="150">English to a server</text>
-<text x="100" y="170">2 MB model</text>
-<text x="100" y="190">Mac, Linux, Windows</text>
-<text x="300" y="150">Variables, lists</text>
-<text x="300" y="170">Bytes and files</text>
-<text x="300" y="190">x86-64 translator</text>
-<text x="500" y="150">Model writes it all</text>
-<text x="500" y="170">Own store, decimals</text>
-<text x="500" y="190">Plugins, keep-alive</text>
-<text x="700" y="150">x86-64 programs</text>
-<text x="700" y="170">The tool in Neno</text>
-<text x="700" y="190">More plugins</text>
-</g>
-</g>
+<desc id="d">Three steps on a line. 0.2 is out: the model writes all the code, with no C. 0.2.1 next: a Mac runtime layer, a tool for AI agents (neno_build), an x86-64 model, more of the tool in Neno. 0.3 planned: the model reads a small program's text and attaches the lines under each line, a GGUF file that llama.cpp runs, and a thin layer of naming, checks and linking written in Neno.</desc>
+<rect x="0" y="0" width="800" height="418" rx="16" fill="#14161b"/>
+<text x="28" y="38" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="19" fill="#ece9e4" font-weight="bold">Where Neno goes</text>
+<line x1="147.0" y1="112" x2="653.0" y2="112" stroke="#3a3f4b" stroke-width="3"/>
+<line x1="147.0" y1="112" x2="147.0" y2="112" stroke="#5ad07a" stroke-width="3"/>
+<circle cx="147.0" cy="112" r="13" fill="#5ad07a"/><path d="M140.5 112.5 L145.5 117.5 L154.0 107.5" fill="none" stroke="#14161b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="147.0" y="86" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="20" fill="#f2f4f8" font-weight="bold" text-anchor="middle">0.2</text>
+<rect x="28" y="142" width="238" height="226" rx="10" fill="#1e2128" stroke="#323744" stroke-width="1"/>
+<text x="44" y="168" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#5ad07a" font-weight="bold" letter-spacing="1">Now</text>
+<circle cx="48" cy="190" r="2.5" fill="#5ad07a"/>
+<text x="60" y="194" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#c3c8d4">The model writes all the code</text>
+<circle cx="48" cy="216" r="2.5" fill="#5ad07a"/>
+<text x="60" y="220" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#c3c8d4">No C runtime, no C compiler</text>
+<circle cx="48" cy="242" r="2.5" fill="#5ad07a"/>
+<text x="60" y="246" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#c3c8d4">Loops, variables, your own</text>
+<text x="60" y="264" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#c3c8d4">phrases</text>
+<circle cx="48" cy="286" r="2.5" fill="#5ad07a"/>
+<text x="60" y="290" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#c3c8d4">Plugins written in Neno</text>
+<circle cx="48" cy="312" r="2.5" fill="#5ad07a"/>
+<text x="60" y="316" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#c3c8d4">Linux arm64 and x86-64</text>
+<circle cx="400.0" cy="112" r="13" fill="#14161b" stroke="#5eb4ea" stroke-width="3"/>
+<text x="400.0" y="86" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="20" fill="#f2f4f8" font-weight="bold" text-anchor="middle">0.2.1</text>
+<rect x="281" y="142" width="238" height="226" rx="10" fill="#1e2128" stroke="#323744" stroke-width="1"/>
+<text x="297" y="168" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#5eb4ea" font-weight="bold" letter-spacing="1">Next</text>
+<circle cx="301" cy="190" r="2.5" fill="#5eb4ea"/>
+<text x="313" y="194" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#c3c8d4">Mac runtime layer: programs for</text>
+<text x="313" y="212" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#c3c8d4">the Mac</text>
+<circle cx="301" cy="234" r="2.5" fill="#5eb4ea"/>
+<text x="313" y="238" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#c3c8d4">A tool for AI agents:</text>
+<text x="313" y="256" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#c3c8d4">neno_build</text>
+<circle cx="301" cy="278" r="2.5" fill="#5eb4ea"/>
+<text x="313" y="282" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#c3c8d4">A dedicated x86-64 model</text>
+<circle cx="301" cy="304" r="2.5" fill="#5eb4ea"/>
+<text x="313" y="308" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#c3c8d4">More of the tool written in</text>
+<text x="313" y="326" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#c3c8d4">Neno</text>
+<circle cx="653.0" cy="112" r="13" fill="#14161b" stroke="#ff8a3d" stroke-width="3"/>
+<text x="653.0" y="86" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="20" fill="#f2f4f8" font-weight="bold" text-anchor="middle">0.3</text>
+<rect x="534" y="142" width="238" height="226" rx="10" fill="#1e2128" stroke="#323744" stroke-width="1"/>
+<text x="550" y="168" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#ff8a3d" font-weight="bold" letter-spacing="1">Planned</text>
+<circle cx="554" cy="190" r="2.5" fill="#ff8a3d"/>
+<text x="566" y="194" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#c3c8d4">The model reads a small</text>
+<text x="566" y="212" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#c3c8d4">program's text and attaches the</text>
+<text x="566" y="230" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#c3c8d4">lines under each line itself</text>
+<circle cx="554" cy="252" r="2.5" fill="#ff8a3d"/>
+<text x="566" y="256" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#c3c8d4">A standard model file (GGUF)</text>
+<text x="566" y="274" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#c3c8d4">that llama.cpp runs</text>
+<circle cx="554" cy="296" r="2.5" fill="#ff8a3d"/>
+<text x="566" y="300" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#c3c8d4">Naming, checks and linking stay</text>
+<text x="566" y="318" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#c3c8d4">a thin layer, written in Neno</text>
+<text x="28" y="398" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" fill="#a3a9b4">The language is extended, never changed: a program that builds today builds on every later version.</text>
 </svg>

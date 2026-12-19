@@ -1,17 +1,18 @@
 # Language guide
 
-A tour of Neno, one idea at a time: servers first, then (from "Values and `calculate`" on) the sentences for programs that run once. Every code block on this page is copied from a file in
-`examples/`, and the name of the file is written above it. They were built with the model this
+A tour of Neno, one idea at a time. The server examples on this page are copied from files in
+`examples/`, and the name of the file is written with them. They were built with the model this
 guide was checked against, so you can type along (one of them asks you to confirm a line, see
-"Accounts and tokens"). The tool is in
+"Accounts and tokens"). The sentences for values, loops and phrases are in `examples/` too, or in
+the tests that ship with the release. The tool is in
 `docs/reference.md`, and every setting and its default is in `docs/settings.md`.
 
 Contents: [the shape of a file](#the-shape-of-a-file), [routes and replies](#routes-and-replies),
 [checking what arrives](#checking-what-arrives), [tables](#tables), [rows and JSON](#rows-and-json),
 [before every request](#before-every-request), [accounts and tokens](#accounts-and-tokens),
-[a few more sentences](#a-few-more-sentences), [serving a web page](#serving-a-web-page), [values and `calculate`](#values-and-calculate),
-[loops](#loops), [bytes and files](#bytes-and-files), [programs that run once](#programs-that-run-once),
-[your own phrases and plugins](#your-own-phrases-and-plugins), [words that cannot be names](#words-that-cannot-be-names),
+[a few more sentences](#a-few-more-sentences), [serving a web page](#serving-a-web-page),
+[values, loops and your own phrases](#values-loops-and-your-own-phrases), [files, settings and arguments](#files-settings-and-arguments), [numbers](#numbers),
+[plugins](#plugins), [programs that are not servers](#programs-that-are-not-servers),
 [how a line is read](#how-a-line-is-read), [habits that help](#habits-that-help).
 
 ## The shape of a file
@@ -49,9 +50,9 @@ method and path arrives, and its indented lines run in order. Build and run it:
 neno run --time 15 examples/hello.neno
 ```
 
-The program is sandboxed and stops after 15 seconds. `neno build examples/hello.neno` writes a
+`neno run` builds the program, runs it and stops it after 15 seconds. `neno build examples/hello.neno` writes a
 program called `hello` into the folder you are in, and you start that with `./hello`. By default a
-built program listens on every network interface. Put `NENO_BIND=127.0.0.1` in front of it to keep
+built program listens on every network interface. Put `NENO_HOST=127.0.0.1` in front of it to keep
 it to this machine while you try things.
 
 A build of a file prints one line for each source line. This is `examples/hello.neno`:
@@ -163,11 +164,11 @@ when someone DELETEs /users/:id
 ```
 
 - `there is a table users with name and email` declares a table. Every table also gets an `id`
-  that the runtime makes (1, 2, 3, never reused). Data is stored in SQLite, in the file named by
-  `NENO_DB` (default `neno.db` in the folder the program starts in).
+  that the program makes (1, 2, 3, never reused). Data is stored in an append-only file, named by
+  `NENO_DB` (default `store.log` in the folder the program starts in). The program keeps the rows in
+  memory and writes each add, change and delete at the end of the file.
 - `find all the users in users` holds every row under the name `the users`. `find the user in users
   whose id is the id in the path` holds one row under `the user`, or holds none.
-- A `whose` filter that compares with `true`, `false` or a number (for example `whose done is false`) is refused by the checks: the build stops with a message and nothing wrong is built. Write the value as text or rephrase the line. A later version fixes this.
 - `if there is none` is true after a `find` found nothing.
 - `it` is the request body. `add it to users` inserts the declared fields found in the body, and
   `the new user` is the row that was just added.
@@ -219,8 +220,9 @@ when someone POSTs /api/pets
   `if` in the same block did not.
 - `reply 422 with the error "..." for "status"` answers
   `{"errors":{"status":["must be available, pending or sold"]}}`.
-- Conditions can be joined with `and` and `or`. The build reads a long chain one condition at a
-  time and says so (`a chain of 3 conditions is read one condition at a time`).
+- Conditions can be joined with `and` and `or`.
+- `find ... whose` also takes `is less than`, `is more than` and `contains`, and several tests joined by all `and` or all `or`:
+  `find all the pets in pets whose price is less than 10 and status is "sold"`.
 
 The blog example (`examples/conduit-ui/conduit.neno`) wraps a reply under a key:
 
@@ -388,163 +390,140 @@ Four of the examples hold a web page next to the source file, in a folder called
 serve the files in "public"
 ```
 
-The build puts every file in that folder inside the program, so one executable answers the page and
-the API. `/` serves `index.html`. The folder must be inside the folder of the source file. Files
-whose names start with a dot, and links, are left out. Each example folder
+The build writes every file of that folder next to the program, under the same folder name, so the
+program answers the page and the API. Start the program from the folder that holds `public`. `/` serves
+`index.html`. The folder must be inside the folder of the source file. Files whose names start with a
+dot, and links, are left out. Files answer `GET` only, as in 0.1.1: a `HEAD` request for a file (`curl -I`) answers 404,
+like any path with no route for that method. Each example folder
 (`examples/todo-ui/`, `examples/notes-ui/`, `examples/shortener-ui/`, `examples/petstore-ui/`,
 `examples/conduit-ui/`) has a ready made page you can run.
 
-## Values and `calculate`
+## Values, loops and your own phrases
 
-`remember` holds a value under a name, and `calculate` works with held values. From `examples/games/life.neno`:
+Neno is Turing complete. These are the sentences. Each is taken from a file in `examples/` or from the
+tests of the release.
 
-```
-remember 16 as wide
-remember 12 as high
-```
+`remember` holds a value under a name. Write `the NAME` when you use it:
 
 ```
-calculate the y times the wide as spot
-calculate the spot plus the x as spot
+remember 0 as total
+remember "hello" as greeting
+calculate the total plus 5 as total
 ```
 
-The words are `plus`, `minus`, `times`, `divided by`, `remainder`, `and bits`, `or bits`, `xor bits`, `shifted left by` and
-`shifted right by`. Numbers can be written in hex (`0xFF`).
+- A `remember` at the top of the file (not under a `when` or a `define`) is a value that lives for the whole
+  program and is seen by every handler and phrase. A `remember` inside a phrase belongs to that phrase.
+- `calculate A plus B as NAME`, and `minus`, `times`, `divided by` and `remainder`, one operation per line.
+- `join A and B as NAME` joins two texts.
 
-- `divided by` gives a fraction: 7 divided by 2 is 3.5. A whole result comes from `shifted right by`, or from taking the
-  `remainder` away first.
-- Dividing by zero, a remainder by zero and a shift by more than 63 give none, not an error.
-- A text has no escape sequences: `"\n"` is two characters.
-
-## Loops
-
-Every loop has its bound written. From `examples/tools/sum-bytes.neno`:
+`repeat while` runs its lines for as long as the condition holds. `for each` walks a list or a range
+(`examples/games02/life.neno`, `examples/tools/sum-bytes.neno`):
 
 ```
+remember 1 as i
+repeat while the i is at most 5
+  calculate the i plus 1 as i
+
+for each y from 0 to 11
+  log the y
+
 for each b in the data
   calculate the total plus the b as total
 ```
 
-`for each X in V` walks a held list or a buffer (one number per byte). From `examples/games/life.neno`:
+- `from A to B` includes both ends.
+- `for each X in the LIST` walks a held list, or each byte of a buffer.
+- There is no `break`: change the value the `repeat while` condition looks at.
+- Tests are `is`, `is not`, `is more than`, `is less than`, `is at least` and `is at most`.
+
+`define` gives a sentence of your own a name. `give back` is what it answers, and `do` calls it:
 
 ```
-for each y from 0 to 11
-  for each x from 0 to 15
-    do "neighbours" with the x and the y as n
+define "double" taking n
+  calculate the n times 2 as n
+  give back the n
+
+do "double" with 21 as answer
 ```
 
-`for each X from A to B` includes both ends, and the body does not run when A is above B. A loop stops with a message when it
-would run more than `NENO_MAX_LOOP` passes (16,777,216 by default). Over a text, `for each ... in` runs zero times: walk a text
-with a counted loop and `the byte at`. There is no open-ended loop.
+- `taking x and y` (or `taking x, y and z`) names the values it takes.
+- A phrase has its own values. It can use the buffers and the `remember` lines made at the top of the file.
+- `do "NAME" with A and B as R` calls it. Write `as R` even when you do not need the answer.
 
-## Bytes and files
+A buffer is a row of bytes, counted from 0: `make a buffer of 100 bytes as board`,
+`put the byte 35 at 7 of board`, `the byte at 7 of board`, `the length of the text`,
+`the part of the text from 2 to 5`. `docs/terminal.md` has the full list for programs that are not servers.
 
-A buffer is a fixed number of bytes, each a whole number from 0 to 255. From `examples/games/life.neno`:
-
-```
-make a buffer of 192 bytes as board
-```
-
-```
-put the byte 1 at 18 of board
-```
+A table can be kept in memory only. Its rows are not written to the data file and are gone when the
+program stops (`examples/kept-in-memory.neno`):
 
 ```
-give back the byte at the spot of board
+there is a table hits with key and count as a number, kept in memory
 ```
 
-`the length of V` is the size of a buffer, or the number of bytes of a text before its first zero. A byte outside 0 to 255 fails
-the run with a message. Reading past the end of a buffer gives none, and writing past the end fails. A buffer is at most
-`NENO_MAX_BUFFER` bytes (64 MiB by default).
+## Files, settings and arguments
 
-Files are read and written inside the folder `NENO_FILES` names (the folder the program starts in by default). A path that starts
-with `/` or has a `..` part is refused. A missing file, or one bigger than `NENO_MAX_BUFFER`, is read as none. The sentences are
-`read the bytes of the file V as NAME`, `write V to the file P` and `write the first N bytes of V to the file P`.
+These sentences work in a start step and in a request (`examples/tools/sum-bytes.neno` uses the first two):
 
-## Programs that run once
+- `read the bytes of the file "input.bin" as data` and `write V to the file "out.txt"` read and write a file.
+  `write the first 5 bytes of V to the file "out.txt"` writes only the start of V.
+  The path is inside the files folder (`NENO_FILES`, else the folder you start the program in): no leading `/`, no `..`.
+  A path that is not, a file that cannot be written, or an N that is more than the length of V writes a message
+  on standard error; a start step then stops with exit 1, a request ends with no reply.
+- `the setting "NAME"` is the environment variable NAME, and has no value when it is not set.
+- `the argument 1` is the first word after `--` on the command line (`./app -- in.bin out.bin`), `the argument 2`
+  the next, and so on. It has no value when there is no such word.
+- `remove everything from NAME` deletes every row of the table NAME.
 
-A program with a `when the program starts` block needs no `serve on port`. It runs the block and exits 0, or 1 when a step fails.
-`stop with the error "text" and 3` ends it with exit 3. The whole of `examples/tools/sum-bytes.neno`:
+## Numbers
 
-```
-when the program starts
-  read the bytes of the file "input.bin" as data
-  remember 0 as total
-  for each b in the data
-    calculate the total plus the b as total
-  write the total to the file "sum.txt"
-```
+A number written in a line is a whole number (`25`, `-3`, `0x1f`). A decimal is held as a text of digits and a point and
+is exact: there is no floating point rounding. Write a decimal in quotes (`remember "2.5" as d`) or get one from
+`divided by` (`calculate 25 divided by 10 as d`); `calculate`, `round` and the comparisons read both as numbers.
+A bare `2.5` in a line stops the build with a "did you mean" that suggests these two forms; `neno lint FILE --write` puts every bare decimal in quotes (without `--write` it only shows the change).
 
-From `examples/games/life.neno`, with the command line (`life -- 5`; what follows `--` is for `the argument N`, counted from 1):
+- `calculate A divided by B as NAME` gives no value when B is 0, and so does `remainder`.
+- `round V to N decimals as NAME` rounds half away from zero and holds the number with exactly N places
+  (`to 1 decimal` is the same sentence for one place).
+- `is less than`, `is more than`, `is at least` and `is at most` compare numbers.
 
-```
-when the program starts
-  remember the argument 1 as rounds
-  if the rounds is missing, remember 4 as rounds
-```
+## Plugins
 
-A program with both a start block and a `serve on port` sentence runs the block first, then serves. A name made at program level
-(outside every block), a `remember` or a `make a buffer`, is shared by every handler and phrase; for a server it starts fresh on
-every request, so a count that must survive between requests goes in a table.
-
-## Your own phrases and plugins
-
-`define` names a phrase with at least one parameter, `give back` gives its result and `do` calls it. From
-`examples/games/life.neno`:
+A plugin is a file of Neno sentences (`define` blocks and the values they use) that you put in with one line:
 
 ```
-define "cell" taking x and y
-  # the cell at x, y with both wrapped onto the board
-  calculate the x plus the wide as x
-  calculate the x remainder the wide as x
-  calculate the y plus the high as y
-  calculate the y remainder the high as y
-  calculate the y times the wide as spot
-  calculate the spot plus the x as spot
-  give back the byte at the spot of board
+use the NAME plugin
 ```
 
-```
-do "cell" with the cx and the cy as alive
-```
+- The shell looks for `NAME.neno` in the folder of `--plugins` (or `NENO_PLUGINS`), then in `plugins/` beside your
+  source, then in `~/.neno/plugins`.
+- Its sha256 is written to the lock file the first time, and a plugin that has changed is refused.
+- You call its phrases with `do "PHRASE" with A and B as R`, using the phrase names the plugin file defines.
+- The default plugins (store, json, crypto, text, bytes, request, reply, rows, login and system) are Neno source built
+  into every program: you do not write a `use` line for them. The storage is one of them, and `NENO_DB` names its file.
 
-- A phrase cannot call itself, directly or through another. Calls nest at most 64 deep, and a program has at most 256 phrases.
-- Names a phrase sets belong to that call; the caller's name of the same spelling is unchanged. A buffer passed to a phrase is the
-  same buffer, so bytes the phrase puts into it stay.
-- A phrase that ends without `give back` gives none.
+## Programs that are not servers
 
-`use the NAME plugin` puts the blocks of a plain Neno file in place of the line. The file is `plugins/NAME.neno` next to the
-program, or in `~/.neno/plugins/`. It holds `define` and `when the program starts` blocks only, and plugins do not use other
-plugins. The lock file pins its sha256: when the plugin changes, the build stops until you accept the change
-(`docs/compatibility.md`, `docs/errors.md`).
+A program with no `serve on port` line is a program for a terminal: `when the program starts` and the sentences
+above. Games and tools like this are in `examples/games02/` and `examples/tools/`; `docs/terminal.md` explains them.
 
-The sentence `add a row to T with F as V and G as W` adds a row from held values. From `examples/games/tictactoe.neno`:
-
-```
-add a row to games with cells as "---------", status as "playing" and moves as 0
-```
-
-## Words that cannot be names
-
-The words of the language cannot be the name of a table, a field, a held value or a parameter. The list is in
-`docs/reference.md`.
+A test is a program too: `neno test` runs every file that ends in `.test.neno` (`docs/testing.md`).
 
 ## How a line is read
 
-In Neno 0.1 (the model + runtime edition) the compiler is a small model that reads one line at a
-time and writes the short piece of machine code that calls Neno's runtime for that line, in the right
-order. The runtime (HTTP, JSON, database, passwords, settings) is C and is the same in every
-program, and the shell links it in with your C compiler. The shell around the model splits your file,
-names your text for the model so it never has to copy a string, and checks every answer before it
-places the pieces and links them. A long condition chain or a wide table is read in pieces, and the shell adds the small joining chunks between them.
+The compiler is a small model. It reads one line at a time and writes the machine code of that line,
+and it writes the routines underneath your lines too: the server, JSON, storage, passwords and tokens are
+Neno programs that the model wrote, built together with yours. There is no C runtime and no C compiler in the
+build. The shell around the model splits your file, names your text for the model so it never has to copy a
+string, checks every answer, and places the pieces and links them into one program file.
 
 Each line is its own unit, so a block or a string can be as long as you need. A line that is too long
 for the model's reading window gets a message that offers to split it.
 
-What the runtime adds to every program, so you do not write it: each table gets an `id` column
-(1, 2, 3, never reused), and every reply carries `Content-Length` and `Connection: close`, plus a
-`Content-Type` except on 204 and 304. A served file also carries `X-Content-Type-Options: nosniff` and
-a `Cache-Control` header.
+What every program adds, so you do not write it: each table gets an `id` column (1, 2, 3, never
+reused), and every reply carries `Content-Length` and a `Content-Type` except on 204 and 304. A served file
+also carries `X-Content-Type-Options: nosniff` and `Cache-Control: no-cache`. An HTTP/1.1 connection stays
+open for the next request unless the client sends `Connection: close`.
 
 - A line the model is not sure about is shown back to you with "did you mean". Nothing is guessed
   quietly. `neno build FILE --yes` accepts such readings and writes them to a file called `FILE.lock`

@@ -1,0 +1,275 @@
+# Test of the store plugin (a log file under the work folder) against the built in table sentences (SQLite): the same sequence, the same rows, ids and counts.
+# store.open on the built in side does nothing: the table stays in the one database, which is the same as the plugin replaying its log file. A text cannot hold a quote, so "mk" makes ' into a quote.
+use the store plugin
+use the system plugin
+use the json plugin
+
+there is a table items with name, age as a number, ok as true or false, note
+there is a table solo with name
+there is a table users with email as unique, name, score as a number
+
+define "check" taking name and flag
+  join "ok " and the name as okline
+  join "bad " and the name as badline
+  if the flag is 1
+    log the okline
+  otherwise
+    log the badline
+  give back 1
+
+define "mk" taking src
+  remember the length of the src as len
+  make a buffer of the len bytes as out
+  calculate the len minus 1 as last
+  for each i from 0 to the last
+    remember the byte at the i of src as c
+    if the c is 39
+      remember 34 as c
+    if the c is 94
+      remember 92 as c
+    if the c is 126
+      remember 10 as c
+    put the byte the c at the i of out
+  give back the out
+
+when the program starts
+  do "store.open" with "ks.log" and "items:name,age#n,ok#f,note;solo:name;users:email#t#u,name,score#n" as o
+  log the o
+  do "mk" with "{'name':'Ada','age':36,'ok':true,'note':'hi'}" as b1
+  do "mk" with "{'name':'Bob','age':'2.50'}" as b2
+  do "mk" with "{'name':'Cy','age':'007','note':'a^'q~line'}" as b3
+  do "mk" with "{'name':'Dee','age':7.0,'ok':false}" as b4
+  #= name as "Ada", age as 36, ok as true, note as "hi"
+  do "store.add" with "items" and the b1 as r1
+  log the r1
+  #= name as "Bob", age as "2.50"
+  do "store.add" with "items" and the b2 as r2
+  log the r2
+  do "mk" with "a'q~line" as qn
+  #= name as "Cy", age as "007", note as the qn
+  do "store.add" with "items" and the b3 as r3
+  log the r3
+  #= name as "Dee", age as "7.0", ok as false
+  do "store.add" with "items" and the b4 as r4
+  log the r4
+  do "store.count" with "items" as c
+  log the c
+  do "store.count" with "solo" as c
+  log the c
+  do "store.find all" with "items" as every
+  log the every
+  do "store.find all" with "solo" as every
+  log the every
+  do "store.find" with "items", "id" and 3 as f
+  log the f
+  do "store.find" with "items", "name" and "Bob" as f
+  log the f
+  do "store.find" with "items", "name" and "bob" as f
+  log the f
+  do "store.find" with "items", "age" and "7" as f
+  log the f
+  do "store.find" with "items", "age" and "2.5" as f
+  log the f
+  do "store.find" with "items", "id" and 9 as f
+  log the f
+  # ids after a delete (the highest id is not given again), after remove everything, and after reopening the file
+  do "store.remove" with "items" and 4 as z
+  do "store.count" with "items" as c
+  log the c
+  do "mk" with "{'name':'Eli','age':5}" as b5
+  #= name as "Eli", age as 5
+  do "store.add" with "items" and the b5 as r5
+  log the r5
+  do "store.remove" with "items" and 2 as z
+  do "store.remove" with "items" and 99 as z
+  do "store.find all" with "items" as every
+  log the every
+  do "store.close" as z
+  do "store.open" with "ks.log" and "items:name,age#n,ok#f,note;solo:name;users:email#t#u,name,score#n" as o
+  log the o
+  do "store.find all" with "items" as every
+  log the every
+  do "store.count" with "items" as c
+  log the c
+  do "mk" with "{'name':'Fay','age':8}" as b6
+  #= name as "Fay", age as 8
+  do "store.add" with "items" and the b6 as r6
+  log the r6
+  do "store.remove all" with "items" as z
+  do "store.count" with "items" as c
+  log the c
+  do "mk" with "{'name':'Gus'}" as b7
+  #= name as "Gus"
+  do "store.add" with "items" and the b7 as r7
+  log the r7
+  do "store.open" with "ks.log" and "items:name,age#n,ok#f,note;solo:name;users:email#t#u,name,score#n" as o
+  do "store.find all" with "items" as every
+  log the every
+  do "store.find" with "items", "id" and 7 as f
+  log the f
+  do "mk" with "{'name':'Sol'}" as b8
+  #= name as "Sol"
+  do "store.add" with "solo" and the b8 as r8
+  log the r8
+  do "store.find all" with "solo" as every
+  log the every
+  # update, set, remove on rows that are there and rows that are not (a missing row: nothing happens)
+  do "store.remove all" with "items" as z
+  do "mk" with "{'name':'Ada','age':36,'ok':true,'note':'hi'}" as b1
+  #= name as "Ada", age as 36, ok as true, note as "hi"
+  do "store.add" with "items" and the b1 as r1
+  do "mk" with "{'name':'Bob','age':'7','note':'007'}" as b2
+  #= name as "Bob", age as "7", note as "007"
+  do "store.add" with "items" and the b2 as r2
+  do "mk" with "{'name':'Cy','age':'1.0','note':'Lagos City'}" as b3
+  #= name as "Cy", age as "1.0", note as "Lagos City"
+  do "store.add" with "items" and the b3 as r3
+  do "mk" with "{'name':'Dee','age':'-3.50','note':'abc'}" as b4
+  #= name as "Dee", age as "-3.50", note as "abc"
+  do "store.add" with "items" and the b4 as r4
+  log the r4
+  do "mk" with "{'name':'Ada Two','age':41}" as u1
+  #= name as "Ada Two", age as 41
+  do "store.update" with "items", 8 and the u1 as ru
+  log the ru
+  do "mk" with "{'age':42,'note':'u'}" as u2
+  #= age as 42, note as "u"
+  do "store.update" with "items", 8 and the u2 as ru
+  log the ru
+  do "store.update" with "items", 77 and the u2 as ru
+  log the ru
+  do "store.set" with "items", 9, "note" and "set" as rs
+  log the rs
+  do "store.set" with "items", 9, "age" and 5 as rs
+  log the rs
+  do "store.set" with "items", 9, "ok" and "true" as rs
+  log the rs
+  do "store.set" with "items", 66, "note" and "x" as rs
+  log the rs
+  remember the unset as nothing
+  do "store.set" with "items", 9, "note" and the nothing as rs
+  log the rs
+  do "store.find all" with "items" as every
+  log the every
+  # where tests: number against text
+  do "store.find where" with "items", "is", "age" and "1.0" as w
+  log the w
+  do "store.find where" with "items", "is", "age" and 1 as w
+  log the w
+  do "store.find where" with "items", "is", "age" and "abc" as w
+  log the w
+  do "store.find where" with "items", "is", "note" and "7" as w
+  log the w
+  do "store.find where" with "items", "is", "note" and "007" as w
+  log the w
+  do "store.find where" with "items", "is", "name" and "ada two" as w
+  log the w
+  do "store.find where" with "items", "is", "ok" and "true" as w
+  log the w
+  do "store.find where" with "items", "less", "age" and 10 as w
+  log the w
+  do "store.find where" with "items", "more", "age" and "6" as w
+  log the w
+  do "store.find where" with "items", "more", "note" and "6" as w
+  log the w
+  do "store.find where" with "items", "less", "note" and "abc" as w
+  log the w
+  do "store.find where" with "items", "has", "note" and "ag" as w
+  log the w
+  do "store.find where" with "items", "has", "note" and "" as w
+  log the w
+  do "store.find all is" with "items", "age" and "7.00" as w
+  log the w
+  do "store.find all is" with "items", "id" and 8 as w
+  log the w
+  do "store.find all is" with "items", "nosuch" and 8 as w
+  log the w
+  # unique field: the first add of an email works, the same email again is refused (kept for last: the built in ends the request on a 409)
+  do "mk" with "{'email':'a@x','name':'A','score':1}" as m1
+  #= email as "a@x", name as "A", score as 1
+  do "store.add" with "users" and the m1 as ra
+  log the ra
+  do "mk" with "{'name':'B'}" as m2
+  #= name as "B"
+  do "store.add" with "users" and the m2 as ra
+  log the ra
+  do "mk" with "{'name':'C'}" as m3
+  #= name as "C"
+  do "store.add" with "users" and the m3 as ra
+  log the ra
+  do "mk" with "{'email':'b@x','name':'D'}" as m4
+  #= email as "b@x", name as "D"
+  do "store.add" with "users" and the m4 as ra
+  log the ra
+  do "store.find where" with "users", "is", "email" and "b@x" as w
+  log the w
+  do "store.count" with "users" as c
+  log the c
+  # fsync on add (the call answers 0 or the add gives back the unset) and compaction by rename: the rows, the ids and the next id are the same before and after, the file is smaller, no tmp file is left
+  do "sys.read file" with "ks.log" as raw1
+  remember the length of the raw1 as size1
+  do "store.find all" with "items" as before
+  do "store.find all" with "users" as ubefore
+  do "store.compact" as cr
+  log the cr
+  do "sys.read file" with "ks.log" as raw2
+  remember the length of the raw2 as size2
+  remember 0 as smaller
+  if the size2 is less than the size1
+    remember 1 as smaller
+  do "check" with "file smaller after compaction" and the smaller as k
+  do "sys.read file" with "ks.log.tmp" as rawt
+  remember 0 as gone
+  if the rawt is missing
+    remember 1 as gone
+  do "check" with "no tmp file left" and the gone as k
+  do "store.find all" with "items" as after
+  do "store.find all" with "users" as uafter
+  do "json.same" with the before and the after as s1
+  do "json.same" with the ubefore and the uafter as s2
+  do "check" with "items equal after compaction" and the s1 as k
+  do "check" with "users equal after compaction" and the s2 as k
+  log the after
+  do "mk" with "{'name':'Hal','age':9}" as h1
+  #= name as "Hal", age as 9
+  do "store.add" with "items" and the h1 as rh
+  log the rh
+  do "store.remove" with "items" and 12 as z
+  do "store.compact" as cr
+  do "mk" with "{'name':'Ida','age':10}" as h2
+  #= name as "Ida", age as 10
+  do "store.add" with "items" and the h2 as rh
+  log the rh
+  do "store.open" with "ks.log" and "items:name,age#n,ok#f,note;solo:name;users:email#t#u,name,score#n" as o
+  do "store.find all" with "items" as every
+  log the every
+  do "store.count" with "users" as c
+  log the c
+  # a log that ends in a torn record (power cut): the open keeps the whole records, repairs the file, and ids go on
+  do "mk" with "NENOLOG1       ~A items 1 19~{'id':1,'name':'T'}~A items 2 19~{'id':2,'na" as torn
+  remember the length of the torn as tl
+  do "sys.write file" with "ks2.log", the torn and the tl as wr
+  do "store.open" with "ks2.log" and "items:name,age#n,ok#f,note;solo:name;users:email#t#u,name,score#n" as o
+  do "check" with "torn log opens" and the o as k
+  do "store.count" with "items" as c
+  do "check" with "torn tail dropped" and the c as k
+  do "mk" with "{'name':'N'}" as t2
+  #= name as "N"
+  do "store.add" with "items" and the t2 as rt
+  do "store.close" as z
+  do "store.open" with "ks2.log" and "items:name,age#n,ok#f,note;solo:name;users:email#t#u,name,score#n" as o
+  do "store.count" with "items" as c
+  remember 0 as two
+  if the c is 2
+    remember 1 as two
+  do "check" with "two rows after repair and reopen" and the two as k
+  do "sys.read file" with "ks2.log" as raw3
+  do "store.open" with "ks.log" and "items:name,age#n,ok#f,note;solo:name;users:email#t#u,name,score#n" as o
+  # the same email again is refused (last: the built in ends the request on the 409 and does nothing after it)
+  do "mk" with "{'email':'a@x','name':'Dup'}" as m5
+  #= email as "a@x", name as "Dup"
+  do "store.add" with "users" and the m5 as rd
+  log the rd
+  do "store.error" as er
+  if the er is "already exists"
+    log "refused: already exists"

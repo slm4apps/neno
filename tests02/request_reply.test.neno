@@ -1,0 +1,96 @@
+# Tests HTTP request parsing and reply formatting, including complete and incomplete requests.
+# Covers request fields, query and header lookups, content length, reply reasons, errors and strings.
+use the test plugin
+use the request plugin
+use the reply plugin
+use the bytes plugin
+
+define "mk" taking src
+  remember the length of the src as len
+  make a buffer of the len bytes as out
+  calculate the len minus 1 as last
+  for each i from 0 to the last
+    remember the byte at the i of src as c
+    if the c is 39
+      remember 34 as c
+    if the c is 94
+      remember 13 as c
+    if the c is 126
+      remember 10 as c
+    put the byte the c at the i of out
+  give back the out
+
+when the program starts
+  remember "GET /hello?name=Ada HTTP/1.1^~Host: example.com^~^~" as src
+  do "mk" with the src as reqb
+  remember the length of the src as n
+  do "http.complete" with the reqb and the n as got
+  do "test.same" with "get request is complete", the got and 1 as x
+  do "http.status" with the reqb and the n as got
+  do "test.same" with "get request status is zero", the got and 0 as x
+  do "http.method" with the reqb and the n as mb
+  join "" and the mb as mt
+  do "test.same" with "method is get", the mt and "GET" as x
+  do "http.target" with the reqb and the n as tb
+  join "" and the tb as tt
+  do "test.same" with "target is hello", the tt and "/hello" as x
+  do "http.raw query" with the reqb and the n as qb
+  join "" and the qb as qt
+  do "test.same" with "raw query is name ada", the qt and "name=Ada" as x
+  do "http.query value" with the reqb, the n and "name" as qv
+  join "" and the qv as qvtext
+  do "test.same" with "query name is ada", the qvtext and "Ada" as x
+  do "http.query value" with the reqb, the n and "absent" as qmissing
+  do "test.missing" with "missing query value", the qmissing as x
+  do "http.header value" with the reqb, the n and "Host" as hv
+  join "" and the hv as htext
+  do "test.same" with "host header is present", the htext and "example.com" as x
+  do "http.header value" with the reqb, the n and "Absent" as hmissing
+  do "test.missing" with "missing header value", the hmissing as x
+
+  remember "POST /send HTTP/1.1^~Host: example.com^~Content-Length: 5^~^~hello" as psrc
+  do "mk" with the psrc as pb
+  remember the length of the psrc as pn
+  do "http.complete" with the pb and the pn as got
+  do "test.same" with "post request is complete", the got and 1 as x
+  do "http.status" with the pb and the pn as got
+  do "test.same" with "post request status is zero", the got and 0 as x
+  do "http.method" with the pb and the pn as pmb
+  join "" and the pmb as pmt
+  do "test.same" with "method is post", the pmt and "POST" as x
+  do "http.body" with the pb and the pn as bb
+  join "" and the bb as bt
+  do "test.same" with "post body is hello", the bt and "hello" as x
+
+  remember "GET /hello HTTP/1.1^~Host: example.com^~" as isrc
+  do "mk" with the isrc as ib
+  remember the length of the isrc as inn
+  do "http.complete" with the ib and the inn as got
+  do "test.same" with "unfinished request is incomplete", the got and 0 as x
+  do "http.status" with the ib and the inn as got
+  do "test.same" with "unfinished request status is zero", the got and 0 as x
+
+  remember "GET / HTTP/1.1^~Content-Length: nope^~^~" as bsrc
+  do "mk" with the bsrc as badb
+  remember the length of the bsrc as badn
+  do "http.complete" with the badb and the badn as got
+  do "test.same" with "bad content length is complete", the got and 1 as x
+  do "http.status" with the badb and the badn as got
+  do "test.same" with "bad content length status is 400", the got and 400 as x
+
+  do "reply.reason" with 200 as rr
+  do "test.same" with "reason 200 is ok", the rr and "OK" as x
+  do "reply.reason" with 404 as rr
+  do "test.same" with "reason 404 is not found", the rr and "Not Found" as x
+  do "reply.reason" with 405 as rr
+  do "test.same" with "reason 405 is method not allowed", the rr and "Method Not Allowed" as x
+  do "reply.error" with "must start with http" and "url" as er
+  do "mk" with "{'errors':{'url':['must start with http']}}" as eb
+  join "" and the eb as et
+  do "test.same" with "reply error has the expected json", the er and the et as x
+  do "reply.string" with "a b" as sb
+  join "" and the sb as st
+  do "mk" with "'a b'" as expectedb
+  join "" and the expectedb as expected
+  do "test.same" with "reply string quotes text", the st and the expected as x
+  do "test.done" as x

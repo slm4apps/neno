@@ -1,0 +1,296 @@
+# Test of the json plugin: every line prints a result; a missing value prints an empty line. Compare with json.expect (made from the built in words: `the field named`
+# for json.field, and a `for each` loop for json.count and json.item, see CHECKS in run.py).
+# A text cannot hold a quote or a backslash, so "mk" builds the document with ' for a quote, ^ for a backslash, ~ for a new line and | for a tab. It is made a text with join.
+use the json plugin
+
+define "mk" taking src
+  remember the length of the src as len
+  make a buffer of the len bytes as out
+  calculate the len minus 1 as last
+  for each i from 0 to the last
+    remember the byte at the i of src as c
+    if the c is 39
+      remember 34 as c
+    if the c is 94
+      remember 92 as c
+    if the c is 126
+      remember 10 as c
+    if the c is 124
+      remember 9 as c
+    put the byte the c at the i of out
+  give back the out
+
+when the program starts
+  calculate 0 minus 1 as neg1
+
+  # plain fields
+  do "mk" with "{'name':'Ada','age':36,'ok':true,'no':false,'nil':null,'pi':-3.14,'neg':-7,'dec':0.5,'e':''}" as m1
+  join "" and the m1 as d1
+  do "json.field" with the d1 and "name" as f
+  log the f
+  do "json.field" with the d1 and "age" as f
+  log the f
+  do "json.field" with the d1 and "ok" as f
+  log the f
+  do "json.field" with the d1 and "no" as f
+  log the f
+  do "json.field" with the d1 and "nil" as f
+  log the f
+  do "json.field" with the d1 and "pi" as f
+  log the f
+  do "json.field" with the d1 and "neg" as f
+  log the f
+  do "json.field" with the d1 and "dec" as f
+  log the f
+  do "json.field" with the d1 and "e" as f
+  log the length of the f
+  do "json.field" with the d1 and "missing" as f
+  log the f
+  do "json.field" with the d1 and "na" as f
+  log the f
+  do "json.field" with the d1 and "names" as f
+  log the f
+  do "json.field" with the d1 and "Name" as f
+  log the f
+
+  # a field name that is a prefix of another
+  do "mk" with "{'id':1,'ident':2,'identity':3,'iden':4}" as m2
+  join "" and the m2 as d2
+  do "json.field" with the d2 and "id" as f
+  log the f
+  do "json.field" with the d2 and "ident" as f
+  log the f
+  do "json.field" with the d2 and "identity" as f
+  log the f
+  do "json.field" with the d2 and "iden" as f
+  log the f
+  do "json.field" with the d2 and "i" as f
+  log the f
+
+  # nested objects and lists come back as their own text, and can be read again
+  do "mk" with "{'a':{'b':{'c':1},'d':[1,2,{'e':'x}]'}],'k':'v'},'z':'last','l':[ ],'o':{ }}" as m3
+  join "" and the m3 as d3
+  do "json.field" with the d3 and "a" as sub
+  log the sub
+  do "json.field" with the sub and "b" as inner
+  log the inner
+  do "json.field" with the inner and "c" as f
+  log the f
+  do "json.field" with the sub and "d" as arr
+  log the arr
+  do "json.count" with the arr as n
+  log the n
+  do "json.item" with the arr and 2 as elem
+  log the elem
+  do "json.field" with the elem and "e" as f
+  log the f
+  do "json.field" with the d3 and "z" as f
+  log the f
+  do "json.field" with the d3 and "b" as f
+  log the f
+  do "json.field" with the d3 and "l" as f
+  log the f
+  do "json.field" with the d3 and "o" as f
+  log the f
+  do "json.field" with the sub and "k" as f
+  log the f
+
+  # string escapes
+  do "mk" with "{'q':'say ^'hi^'','bs':'a^^b','nl':'l1^nl2','u':'^u0041^u00e9^u20ac^ud83d^ude00','t':'x^ty','sl':'a^/b','bad':'^u12','lone':'^ud800z','nul':'a^u0000b','r':'p^rq^bs^fz','up':'^u00E9','end':'tail^^','pair':'^ud83dx','low':'^ude00'}" as m4
+  join "" and the m4 as d4
+  do "json.field" with the d4 and "q" as f
+  log the f
+  do "json.field" with the d4 and "bs" as f
+  log the f
+  do "json.field" with the d4 and "nl" as f
+  log the f
+  do "json.field" with the d4 and "u" as f
+  log the f
+  log the length of the f
+  do "json.field" with the d4 and "t" as f
+  log the f
+  do "json.field" with the d4 and "sl" as f
+  log the f
+  do "json.field" with the d4 and "bad" as f
+  log the f
+  do "json.field" with the d4 and "lone" as f
+  log the f
+  do "json.field" with the d4 and "nul" as f
+  log the f
+  do "json.field" with the d4 and "r" as f
+  log the length of the f
+  do "json.field" with the d4 and "up" as f
+  log the f
+  do "json.field" with the d4 and "end" as f
+  log the f
+  do "json.field" with the d4 and "pair" as f
+  log the f
+  do "json.field" with the d4 and "low" as f
+  log the f
+
+  # escapes in a key, a quote inside a nested string, names that are not letters and digits
+  do "mk" with "{'a^u0062':5,'x^'y':6,'a_b':7,'a-b':8,'k':{'s':'}^'{'},'last':9}" as m5
+  join "" and the m5 as d5
+  do "json.field" with the d5 and "ab" as f
+  log the f
+  do "mk" with "x'y" as nm
+  do "json.field" with the d5 and the nm as f
+  log the f
+  do "json.field" with the d5 and "a-b" as f
+  log the f
+  do "json.field" with the d5 and "a b" as f
+  log the f
+  do "json.field" with the d5 and "k" as f
+  log the f
+  do "json.field" with the d5 and "last" as f
+  log the f
+
+  # white space between tokens
+  do "mk" with "  {~|'a' :  1 ,~ 'b'|:|'two' , 'c' : [ 1 ,2 ] ,'d'~:~{ 'e' : null }~ }  " as m6
+  join "" and the m6 as d6
+  do "json.field" with the d6 and "a" as f
+  log the f
+  do "json.field" with the d6 and "b" as f
+  log the f
+  do "json.field" with the d6 and "c" as f
+  log the f
+  do "json.field" with the d6 and "d" as f
+  log the f
+
+  # empty and broken texts
+  join "" and "{}" as e1
+  do "json.field" with the e1 and "a" as f
+  log the f
+  join "" and "" as e2
+  do "json.field" with the e2 and "a" as f
+  log the f
+  join "" and "[1,2]" as e3
+  do "json.field" with the e3 and "a" as f
+  log the f
+  join "" and "plain text" as e4
+  do "json.field" with the e4 and "a" as f
+  log the f
+  do "mk" with "{'a':1,'a':2,'b':3}" as m7
+  join "" and the m7 as e5
+  do "json.field" with the e5 and "a" as f
+  log the f
+  do "json.field" with the e5 and "b" as f
+  log the f
+  do "mk" with "{'a':null,'a':2}" as m8
+  join "" and the m8 as e6
+  do "json.field" with the e6 and "a" as f
+  log the f
+  do "mk" with "{'a':'cut" as m9
+  join "" and the m9 as e7
+  do "json.field" with the e7 and "a" as f
+  log the f
+  do "mk" with "{'a':1,'b'" as m10
+  join "" and the m10 as e8
+  do "json.field" with the e8 and "a" as f
+  log the f
+  do "json.field" with the e8 and "b" as f
+  log the f
+  do "mk" with "{'a':1" as m11
+  join "" and the m11 as e9
+  do "json.field" with the e9 and "a" as f
+  log the f
+  do "mk" with "{'a':,'b':2}" as m12
+  join "" and the m12 as e10
+  do "json.field" with the e10 and "a" as f
+  log the length of the f
+  do "json.field" with the e10 and "b" as f
+  log the f
+  do "mk" with "{a:1,'b':2}" as m13
+  join "" and the m13 as e11
+  do "json.field" with the e11 and "b" as f
+  log the f
+  do "mk" with "{'a':{'b':[}" as m14
+  join "" and the m14 as e12
+  do "json.field" with the e12 and "a" as f
+  log the f
+  do "json.field" with the nothing and "a" as f
+  log the f
+  do "json.field" with the d1 and the nothing as f
+  log the f
+  do "json.field" with the d1 and "" as f
+  log the f
+
+  # lists: how many items, and the item with each number
+  do "mk" with "['a','b^'c',{'k':1,'l':[2]},[1,[2]],true,null, -4.5 ,'' ,'x^u0041y']" as m15
+  join "" and the m15 as l1
+  do "json.count" with the l1 as n
+  log the n
+  for each i from 0 to 10
+    do "json.item" with the l1 and the i as elem
+    log the elem
+  do "json.item" with the l1 and the neg1 as elem
+  log the elem
+  do "json.item" with the l1 and 99 as elem
+  log the elem
+  do "json.item" with the l1 and 2 as elem
+  do "json.field" with the elem and "k" as f
+  log the f
+  join "" and "[]" as l2
+  do "json.count" with the l2 as n
+  log the n
+  do "json.item" with the l2 and 0 as elem
+  log the elem
+  join "" and "[ ]" as l3
+  do "json.count" with the l3 as n
+  log the n
+  do "json.count" with the d1 as n
+  log the n
+  do "json.item" with the d1 and 0 as elem
+  log the elem
+  do "json.count" with the e2 as n
+  log the n
+  join "" and "[1,2,3]" as l4
+  do "json.count" with the l4 as n
+  log the n
+  do "json.item" with the l4 and 2 as elem
+  log the elem
+  do "json.item" with the l4 and 3 as elem
+  log the elem
+  do "mk" with "  [ 1 ,~2 ,|3 ]  " as m16
+  join "" and the m16 as l5
+  do "json.count" with the l5 as n
+  log the n
+  do "json.item" with the l5 and 1 as elem
+  log the elem
+  do "mk" with "[{'a':1},{'a':2},{'a':3}]" as m17
+  join "" and the m17 as l6
+  do "json.count" with the l6 as n
+  log the n
+  do "json.item" with the l6 and 1 as elem
+  do "json.field" with the elem and "a" as f
+  log the f
+  do "mk" with "[1 2]" as m18
+  join "" and the m18 as l7
+  do "json.count" with the l7 as n
+  log the n
+  do "mk" with "['cut" as m19
+  join "" and the m19 as l8
+  do "json.count" with the l8 as n
+  log the n
+  do "mk" with "[1,2" as m20
+  join "" and the m20 as l9
+  do "json.count" with the l9 as n
+  log the n
+  do "json.item" with the l9 and 1 as elem
+  log the elem
+  do "mk" with "[[],[[]],{}]" as m21
+  join "" and the m21 as l10
+  do "json.count" with the l10 as n
+  log the n
+  do "json.item" with the l10 and 1 as elem
+  log the elem
+  do "json.item" with the nothing and 0 as elem
+  log the elem
+  do "json.count" with the nothing as n
+  log the n
+  do "json.field" with the l4 and "a" as f
+  log the f
+
+  # for documentation: the built in `the number of` counts only the objects of a list, so it is not the word json.count equals
+  log the number of l6
+  log the number of l1

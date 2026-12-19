@@ -1,0 +1,1327 @@
+# assembler: an ARM64 (AArch64) assembler in Neno, so that clang can be dropped from tools/native/groups.py. "asm.hex" takes the asm text of one operation group (the text groups.py hands to clang,
+# after the field markers are put in) and gives back the machine code as lower case hex text (8 hex digits per instruction word, little endian bytes), or "ERROR " and the first line it cannot encode.
+# It never guesses: a mnemonic, operand shape, immediate or label it does not know is an error line. Written on make a buffer, the byte at, put the byte, calculate and loops only (no C routine).
+# Supported text: labels (`name:` on its own or before an instruction), `.p2align N` (every instruction is 4 bytes, so it moves nothing), `.inst EXPR` (numbers joined by `|` and terms ((N & M) << K) and ((N >> M) << K)),
+# and these mnemonics on x, w, sp, xzr, wzr, q registers: stp ldp ldr str ldrb strb add sub adds subs cmp cmn mov movz movi and orr eor lsl lsr mul sdiv msub smulh csel cset ccmp nop ret brk svc hint blr br b bl b.cond cbz cbnz adr.
+# Immediates: decimal, hex, negative; bit mask immediates for and, orr, eor (the N immr imms search); shifted registers (lsl, lsr, asr); pre index `[x, #n]!`, post index `[x], #n`, register offset `[x, x]`.
+# Numeric branch targets (`b 16777220`) are an offset in bytes, as the host assembler reads a bare number. Numbered labels (1f, 1b) are not supported: groups.py uses none.
+# Mnemonics are compared as their bytes packed into one number (0x737470 is "stp"), so no text has to be made to look one up.
+use the bytes plugin
+
+# one buffer holds everything, by byte offset: 0 state (32 slots of 4 bytes), 128 token kinds, 192 token values (two 4 byte slots each, at most 30 tokens), 448 label table (3 slots of 4 bytes each), 8640 the output words
+make a buffer of 41408 bytes as asm_mem
+
+# 32 bit slots in a buffer (little endian)
+define "asm.put4" taking slot and v
+  calculate the slot times 4 as p
+  calculate the v and bits 255 as b
+  put the byte the b at the p of asm_mem
+  calculate the v shifted right by 8 as t
+  calculate the t and bits 255 as b
+  calculate the p plus 1 as q
+  put the byte the b at the q of asm_mem
+  calculate the v shifted right by 16 as t
+  calculate the t and bits 255 as b
+  calculate the p plus 2 as q
+  put the byte the b at the q of asm_mem
+  calculate the v shifted right by 24 as t
+  calculate the t and bits 255 as b
+  calculate the p plus 3 as q
+  put the byte the b at the q of asm_mem
+  give back 0
+
+define "asm.get4" taking slot
+  calculate the slot times 4 as p
+  remember the byte at the p of asm_mem as b0
+  calculate the p plus 1 as q
+  remember the byte at the q of asm_mem as b1
+  calculate the p plus 2 as q
+  remember the byte at the q of asm_mem as b2
+  calculate the p plus 3 as q
+  remember the byte at the q of asm_mem as b3
+  calculate the b1 shifted left by 8 as t1
+  calculate the b2 shifted left by 16 as t2
+  calculate the b3 shifted left by 24 as t3
+  calculate the b0 plus the t1 as v
+  calculate the v plus the t2 as v
+  calculate the v plus the t3 as v
+  give back the v
+
+# state slots: 0 instruction count, 1 token count, 2 label count, 3 error line start plus 1, 4 error line end, 5 end of the last number, 6 memory mode, 7 memory offset (biased), 8 base register, 9 offset register
+define "asm.st" taking slot
+  do "asm.get4" with the slot as v
+  give back the v
+
+define "asm.set" taking slot and v
+  do "asm.put4" with the slot and the v as z
+  give back 0
+
+# tokens: kind (1 x register, 2 sp, 3 w register, 4 q register, 5 vector, 6 number, 7 label, 8 condition, 9 shift, 10 [, 11 ], 12 !) and a value (biased by 2147483648)
+define "asm.addtok" taking kind and v
+  do "asm.st" with 1 as n
+  if the n is more than 29, give back 0
+  calculate 128 plus the n as kp
+  put the byte the kind at the kp of asm_mem
+  calculate the v and bits 0xFFFFFFFF as lo
+  calculate the v shifted right by 32 as hi
+  calculate the hi and bits 0xFFFFFFFF as hi
+  calculate the n times 2 as n2
+  calculate 48 plus the n2 as vs
+  do "asm.put4" with the vs and the lo as z
+  calculate the vs plus 1 as vs1
+  do "asm.put4" with the vs1 and the hi as z
+  calculate the n plus 1 as n
+  do "asm.set" with 1 and the n as z
+  give back 1
+
+define "asm.tk" taking i
+  do "asm.st" with 1 as n
+  if the i is at least the n, give back 0
+  calculate 128 plus the i as kp
+  remember the byte at the kp of asm_mem as k
+  give back the k
+
+define "asm.tv" taking i
+  calculate the i times 2 as i2
+  calculate 48 plus the i2 as vs
+  do "asm.get4" with the vs as lo
+  calculate the vs plus 1 as vs1
+  do "asm.get4" with the vs1 as hi
+  calculate the hi shifted left by 32 as top
+  calculate the top or bits the lo as v
+  give back the v
+
+# a register number of token i: x registers (and sp when spok is 1); -1 for anything else
+define "asm.rx" taking i and spok
+  calculate 0 minus 1 as bad
+  do "asm.tk" with the i as k
+  if the k is 1
+    do "asm.tv" with the i as v
+    give back the v
+  if the k is 2
+    if the spok is 1, give back 31
+  give back the bad
+
+define "asm.rk" taking i and want
+  calculate 0 minus 1 as bad
+  do "asm.tk" with the i as k
+  if the k is not the want, give back the bad
+  do "asm.tv" with the i as v
+  give back the v
+
+define "asm.fld" taking w, v, sh and mask
+  calculate the v and bits the mask as t
+  calculate the t shifted left by the sh as t
+  calculate the w or bits the t as t
+  give back the t
+
+# ---- reading the text
+define "asm.skip" taking text, i and e
+  remember the i as p
+  repeat while the p is less than the e
+    remember the byte at the p of text as c
+    if the c is more than 32
+      give back the p
+    calculate the p plus 1 as p
+  give back the p
+
+define "asm.eol" taking text and i
+  remember the length of the text as len
+  remember the i as p
+  repeat while the p is less than the len
+    if the byte at the p of text is 10, give back the p
+    calculate the p plus 1 as p
+  give back the p
+
+# 1 for a letter, digit, underscore or dot
+define "asm.idc" taking c
+  if the c is more than 47
+    if the c is less than 58, give back 1
+  if the c is more than 64
+    if the c is less than 91, give back 1
+  if the c is more than 96
+    if the c is less than 123, give back 1
+  if the c is 95, give back 1
+  if the c is 46, give back 1
+  give back 0
+
+define "asm.idend" taking text, i and e
+  remember the i as p
+  repeat while the p is less than the e
+    do "asm.idc" with the byte at the p of text as ok
+    if the ok is 0, give back the p
+    calculate the p plus 1 as p
+  give back the p
+
+# the bytes of text i to j as one number (0 when longer than 8 bytes)
+define "asm.pack" taking text, i and j
+  calculate the j minus the i as n
+  if the n is more than 8, give back 0
+  remember 0 as v
+  remember the i as p
+  repeat while the p is less than the j
+    calculate the v times 256 as v
+    calculate the v plus the byte at the p of text as v
+    calculate the p plus 1 as p
+  give back the v
+
+# a number at p: -, then decimal or 0x hex; the end goes to state slot 5 (the start itself when there is no digit)
+define "asm.num" taking text, p and e
+  remember the p as i
+  remember 0 as neg
+  if the i is less than the e
+    if the byte at the i of text is 45
+      remember 1 as neg
+      calculate the i plus 1 as i
+  remember 10 as base
+  calculate the i plus 1 as i1
+  if the i1 is less than the e
+    if the byte at the i of text is 48
+      if the byte at the i1 of text is 120
+        remember 16 as base
+        calculate the i plus 2 as i
+  remember 0 as v
+  remember 0 as digits
+  remember 1 as going
+  repeat while the going is 1
+    if the i is at least the e
+      remember 0 as going
+    otherwise
+      remember the byte at the i of text as c
+      remember 99 as d
+      if the c is more than 47
+        if the c is less than 58
+          calculate the c minus 48 as d
+      if the base is 16
+        if the c is more than 96
+          if the c is less than 103
+            calculate the c minus 87 as d
+        if the c is more than 64
+          if the c is less than 71
+            calculate the c minus 55 as d
+      if the d is less than the base
+        if the base is 16
+          calculate the v shifted left by 4 as v
+          calculate the v or bits the d as v
+        otherwise
+          calculate the v times the base as v
+          calculate the v plus the d as v
+        calculate the digits plus 1 as digits
+        calculate the i plus 1 as i
+      otherwise
+        remember 0 as going
+  if the digits is 0
+    do "asm.set" with 5 and the p as z
+    give back 0
+  do "asm.set" with 5 and the i as z
+  if the neg is 1
+    calculate 0 minus the v as v
+  give back the v
+
+# ---- labels
+define "asm.deflabel" taking text, i and j
+  do "asm.st" with 2 as n
+  calculate the n times 3 as s
+  if the s is more than 2000, give back 0
+  calculate the j minus the i as len
+  calculate 112 plus the s as ls
+  do "asm.put4" with the ls and the i as z
+  calculate the s plus 1 as s1
+  calculate 112 plus the s1 as ls
+  do "asm.put4" with the ls and the len as z
+  calculate the s plus 2 as s2
+  do "asm.st" with 0 as idx
+  calculate the idx times 4 as off
+  calculate 112 plus the s2 as ls
+  do "asm.put4" with the ls and the off as z
+  calculate the n plus 1 as n
+  do "asm.set" with 2 and the n as z
+  give back 1
+
+# the byte offset of the label spelled by text i to j, or -1
+define "asm.findlabel" taking text, i and j
+  calculate 0 minus 1 as bad
+  do "asm.st" with 2 as n
+  calculate the j minus the i as len
+  remember 0 as k
+  repeat while the k is less than the n
+    calculate the k times 3 as s
+    calculate the s plus 1 as s1
+    calculate 112 plus the s1 as ls
+    do "asm.get4" with the ls as ll
+    if the ll is the len
+      calculate 112 plus the s as ls
+      do "asm.get4" with the ls as st0
+      remember 1 as same
+      remember 0 as x
+      repeat while the x is less than the len
+        calculate the st0 plus the x as sp1
+        calculate the i plus the x as sp2
+        if the byte at the sp1 of text is not the byte at the sp2 of text
+          remember 0 as same
+        calculate the x plus 1 as x
+      if the same is 1
+        calculate the s plus 2 as s2
+        calculate 112 plus the s2 as ls
+        do "asm.get4" with the ls as off
+        give back the off
+    calculate the k plus 1 as k
+  give back the bad
+
+# ---- tokens
+define "asm.cond" taking two
+  calculate 0 minus 1 as bad
+  if the two is 0x6571, give back 0
+  if the two is 0x6e65, give back 1
+  if the two is 0x6873, give back 2
+  if the two is 0x6373, give back 2
+  if the two is 0x6c6f, give back 3
+  if the two is 0x6363, give back 3
+  if the two is 0x6d69, give back 4
+  if the two is 0x706c, give back 5
+  if the two is 0x7673, give back 6
+  if the two is 0x7663, give back 7
+  if the two is 0x6869, give back 8
+  if the two is 0x6c73, give back 9
+  if the two is 0x6765, give back 10
+  if the two is 0x6c74, give back 11
+  if the two is 0x6774, give back 12
+  if the two is 0x6c65, give back 13
+  if the two is 0x616c, give back 14
+  give back the bad
+
+# the digits of text i to j as a number, or -1
+define "asm.digits" taking text, i and j
+  calculate 0 minus 1 as bad
+  if the i is at least the j, give back the bad
+  remember 0 as v
+  remember the i as p
+  repeat while the p is less than the j
+    remember the byte at the p of text as c
+    if the c is less than 48, give back the bad
+    if the c is more than 57, give back the bad
+    calculate the v times 10 as v
+    calculate the v plus the c as v
+    calculate the v minus 48 as v
+    calculate the p plus 1 as p
+  give back the v
+
+# one token at p: gives the index after it, or -1 for a word it does not know
+define "asm.token" taking text, p and e
+  calculate 0 minus 1 as bad
+  remember the byte at the p of text as c
+  calculate the p plus 1 as nx
+  if the c is 32, give back the nx
+  if the c is 44, give back the nx
+  if the c is 9, give back the nx
+  if the c is 91
+    do "asm.addtok" with 10 and 0 as z
+    give back the nx
+  if the c is 93
+    do "asm.addtok" with 11 and 0 as z
+    give back the nx
+  if the c is 33
+    do "asm.addtok" with 12 and 0 as z
+    give back the nx
+  if the c is 35
+    do "asm.num" with the text, the nx and the e as v
+    do "asm.st" with 5 as ne
+    if the ne is the nx, give back the bad
+    do "asm.addtok" with 6 and the v as z
+    give back the ne
+  remember 0 as isnum
+  if the c is 45
+    remember 1 as isnum
+  if the c is more than 47
+    if the c is less than 58
+      remember 1 as isnum
+  if the isnum is 1
+    do "asm.num" with the text, the p and the e as v
+    do "asm.st" with 5 as ne
+    if the ne is the p, give back the bad
+    do "asm.addtok" with 6 and the v as z
+    give back the ne
+  do "asm.idend" with the text, the p and the e as j
+  if the j is the p, give back the bad
+  calculate the j minus the p as len
+  do "asm.pack" with the text, the p and the j as w
+  if the w is 0x787a72
+    do "asm.addtok" with 1 and 31 as z
+    give back the j
+  if the w is 0x777a72
+    do "asm.addtok" with 3 and 31 as z
+    give back the j
+  if the w is 0x7370
+    do "asm.addtok" with 2 and 31 as z
+    give back the j
+  if the w is 0x76302e3264
+    do "asm.addtok" with 5 and 0 as z
+    give back the j
+  if the w is 0x6c736c
+    do "asm.addtok" with 9 and 0 as z
+    give back the j
+  if the w is 0x6c7372
+    do "asm.addtok" with 9 and 1 as z
+    give back the j
+  if the w is 0x617372
+    do "asm.addtok" with 9 and 2 as z
+    give back the j
+  if the len is 2
+    do "asm.cond" with the w as cc
+    if the cc is at least 0
+      do "asm.addtok" with 8 and the cc as z
+      give back the j
+  if the len is less than 4
+    if the len is more than 1
+      remember 0 as kind
+      if the c is 120
+        remember 1 as kind
+      if the c is 119
+        remember 3 as kind
+      if the c is 113
+        remember 4 as kind
+      if the kind is more than 0
+        calculate the p plus 1 as d0
+        do "asm.digits" with the text, the d0 and the j as num
+        if the num is at least 0
+          if the num is less than 31
+            do "asm.addtok" with the kind and the num as z
+            give back the j
+  do "asm.findlabel" with the text, the p and the j as off
+  if the off is less than 0, give back the bad
+  do "asm.addtok" with 7 and the off as z
+  give back the j
+
+define "asm.tokens" taking text, i and e
+  do "asm.set" with 1 and 0 as z
+  remember the i as p
+  repeat while the p is less than the e
+    do "asm.token" with the text, the p and the e as q
+    if the q is less than 0, give back 0
+    remember the q as p
+  give back 1
+
+# ---- bit mask immediate for and, orr, eor: N immr imms packed as 13 bits, or -1
+define "asm.bit" taking v and i
+  calculate the v shifted right by the i as t
+  calculate the t and bits 1 as t
+  give back the t
+
+define "asm.logimm" taking v
+  calculate 0 minus 1 as bad
+  if the v is 0, give back the bad
+  if the v is the bad, give back the bad
+  remember 2 as e
+  repeat while the e is less than 65
+    remember 1 as per
+    if the e is less than 64
+      calculate 63 minus the e as lasti
+      for each i from 0 to the lasti
+        do "asm.bit" with the v and the i as b1
+        calculate the i plus the e as i2
+        do "asm.bit" with the v and the i2 as b2
+        if the b1 is not the b2
+          remember 0 as per
+    if the per is 1
+      remember 0 as ones
+      remember 0 as nruns
+      remember 0 as sidx
+      calculate the e minus 1 as laste
+      for each i from 0 to the laste
+        do "asm.bit" with the v and the i as b
+        calculate the i minus 1 as pi
+        if the i is 0
+          remember the laste as pi
+        do "asm.bit" with the v and the pi as pb
+        if the b is 1
+          calculate the ones plus 1 as ones
+          if the pb is 0
+            calculate the nruns plus 1 as nruns
+            remember the i as sidx
+      if the nruns is not 1, give back the bad
+      remember 0 as immr
+      if the sidx is more than 0
+        calculate the e minus the sidx as immr
+      calculate the e times 2 as e2
+      calculate 128 minus the e2 as pre
+      calculate the pre and bits 63 as pre
+      calculate the ones minus 1 as run
+      calculate the pre or bits the run as imms
+      remember 0 as nbit
+      if the e is 64
+        remember 1 as nbit
+      calculate the nbit shifted left by 12 as f
+      calculate the immr shifted left by 6 as g
+      calculate the f or bits the g as f
+      calculate the f or bits the imms as f
+      give back the f
+    calculate the e times 2 as e
+  give back the bad
+
+# ---- encoders. Each gives the 32 bit word, -1 when the operands do not fit, or 4294967296 when the mnemonic is not one of its own.
+define "asm.simple" taking m, nt and pc
+  calculate 0 minus 1 as bad
+  if the m is 0x6e6f70
+    if the nt is 0, give back 0xD503201F
+    give back the bad
+  if the m is 0x726574
+    if the nt is 0, give back 0xD65F03C0
+    give back the bad
+  if the m is 0x62726b
+    do "asm.rk" with 0 and 6 as v
+    if the nt is not 1, give back the bad
+    if the v is less than 0, give back the bad
+    if the v is more than 65535, give back the bad
+    calculate the v shifted left by 5 as w
+    calculate the w or bits 0xD4200000 as w
+    give back the w
+  if the m is 0x737663
+    do "asm.rk" with 0 and 6 as v
+    if the nt is not 1, give back the bad
+    if the v is less than 0, give back the bad
+    if the v is more than 65535, give back the bad
+    calculate the v shifted left by 5 as w
+    calculate the w or bits 0xD4000001 as w
+    give back the w
+  if the m is 0x68696e74
+    do "asm.rk" with 0 and 6 as v
+    if the nt is not 1, give back the bad
+    if the v is less than 0, give back the bad
+    if the v is more than 127, give back the bad
+    calculate the v shifted left by 5 as w
+    calculate the w or bits 0xD503201F as w
+    give back the w
+  if the m is 0x626c72
+    do "asm.rx" with 0 and 0 as rn
+    if the nt is not 1, give back the bad
+    if the rn is less than 0, give back the bad
+    calculate the rn shifted left by 5 as w
+    calculate the w or bits 0xD63F0000 as w
+    give back the w
+  if the m is 0x6272
+    do "asm.rx" with 0 and 0 as rn
+    if the nt is not 1, give back the bad
+    if the rn is less than 0, give back the bad
+    calculate the rn shifted left by 5 as w
+    calculate the w or bits 0xD61F0000 as w
+    give back the w
+  if the m is 0x62
+    do "asm.branch" with 0x14000000, 0 and the pc as w
+    give back the w
+  if the m is 0x626c
+    do "asm.branch" with 0x94000000, 0 and the pc as w
+    give back the w
+  calculate the m shifted right by 16 as top
+  if the top is 0x622e
+    calculate the m and bits 0xFFFF as two
+    do "asm.cond" with the two as cc
+    if the cc is less than 0, give back the bad
+    do "asm.branch" with 0x54000000, the cc and the pc as w
+    give back the w
+  if the m is 0x63627a
+    do "asm.cb" with 0xB4000000 and the pc as w
+    give back the w
+  if the m is 0x63626e7a
+    do "asm.cb" with 0xB5000000 and the pc as w
+    give back the w
+  if the m is 0x616472
+    do "asm.adr" with the pc as w
+    give back the w
+  give back 4294967296
+
+# b and bl take one label or number (imm26); b.cond takes a label (imm19, condition in the low bits)
+define "asm.branch" taking base, cc and pc
+  calculate 0 minus 1 as bad
+  do "asm.st" with 1 as nt
+  if the nt is not 1, give back the bad
+  do "asm.tk" with 0 as k
+  do "asm.tv" with 0 as v
+  remember the v as off
+  if the k is 7
+    calculate the v minus the pc as off
+  otherwise
+    if the k is not 6, give back the bad
+  calculate the off divided by 4 as q
+  calculate the q times 4 as back
+  if the back is not the off, give back the bad
+  if the base is 0x54000000
+    if the k is not 7, give back the bad
+    calculate the q and bits 0x7FFFF as f
+    calculate the f shifted left by 5 as f
+    calculate the f or bits the base as f
+    calculate the f or bits the cc as f
+    give back the f
+  calculate the q and bits 0x3FFFFFF as f
+  calculate the f or bits the base as f
+  give back the f
+
+define "asm.cb" taking base and pc
+  calculate 0 minus 1 as bad
+  do "asm.st" with 1 as nt
+  if the nt is not 2, give back the bad
+  do "asm.rx" with 0 and 0 as rt
+  if the rt is less than 0, give back the bad
+  do "asm.rk" with 1 and 7 as target
+  if the target is less than 0, give back the bad
+  calculate the target minus the pc as off
+  calculate the off divided by 4 as q
+  calculate the q and bits 0x7FFFF as f
+  calculate the f shifted left by 5 as f
+  calculate the f or bits the base as f
+  calculate the f or bits the rt as f
+  give back the f
+
+define "asm.adr" taking pc
+  calculate 0 minus 1 as bad
+  do "asm.st" with 1 as nt
+  if the nt is not 2, give back the bad
+  do "asm.rx" with 0 and 0 as rd
+  if the rd is less than 0, give back the bad
+  do "asm.tk" with 1 as k
+  do "asm.tv" with 1 as v
+  remember the v as off
+  if the k is 7
+    calculate the v minus the pc as off
+  otherwise
+    if the k is not 6, give back the bad
+  calculate the off and bits 0x1FFFFF as o21
+  calculate the o21 and bits 3 as lo
+  calculate the o21 shifted right by 2 as hi
+  calculate the lo shifted left by 29 as f
+  calculate the hi shifted left by 5 as g
+  calculate the f or bits the g as f
+  calculate the f or bits the rd as f
+  calculate the f or bits 0x10000000 as f
+  give back the f
+
+# add sub adds subs (k 0 to 3): the register numbers are given, the operand nruns at token opi
+define "asm.addsub" taking k, rd, rn and opi
+  calculate 0 minus 1 as bad
+  do "asm.st" with 1 as nt
+  calculate the k and bits 1 as sb
+  calculate the k shifted right by 1 as sf
+  calculate the sb times 0x40000000 as t1
+  calculate the sf times 0x20000000 as t2
+  calculate the t1 or bits the t2 as opb
+  do "asm.tk" with the opi as ko
+  if the ko is 6
+    do "asm.tv" with the opi as imm
+    if the imm is less than 0, give back the bad
+    if the imm is more than 4095, give back the bad
+    remember 0 as sh
+    calculate the opi plus 1 as nx
+    if the nt is not the nx
+      calculate the opi plus 3 as nx3
+      if the nt is not the nx3, give back the bad
+      do "asm.tk" with the nx as ks
+      do "asm.tv" with the nx as sv
+      if the ks is not 9, give back the bad
+      if the sv is not 0, give back the bad
+      calculate the opi plus 2 as n2
+      do "asm.rk" with the n2 and 6 as amt
+      if the amt is not 12, give back the bad
+      remember 1 as sh
+    calculate 0x91000000 or bits the opb as w
+    calculate the sh shifted left by 22 as f
+    calculate the w or bits the f as w
+    do "asm.fld" with the w, the imm, 10 and 4095 as w
+    do "asm.fld" with the w, the rn, 5 and 31 as w
+    do "asm.fld" with the w, the rd, 0 and 31 as w
+    give back the w
+  if the ko is 1
+    do "asm.rx" with the opi and 0 as rm
+    if the rm is less than 0, give back the bad
+    do "asm.tk" with 0 as k0
+    do "asm.tk" with 1 as k1
+    calculate the opi minus 1 as pi
+    do "asm.tk" with the pi as kp
+    remember 0 as st
+    remember 0 as amt
+    calculate the opi plus 1 as nx
+    if the nt is not the nx
+      calculate the opi plus 3 as nx3
+      if the nt is not the nx3, give back the bad
+      do "asm.tk" with the nx as ks
+      if the ks is not 9, give back the bad
+      do "asm.tv" with the nx as st
+      calculate the opi plus 2 as n2
+      do "asm.rk" with the n2 and 6 as amt
+      if the amt is less than 0, give back the bad
+      if the amt is more than 63, give back the bad
+    calculate 0x8B000000 or bits the opb as w
+    do "asm.fld" with the w, the st, 22 and 3 as w
+    do "asm.fld" with the w, the rm, 16 and 31 as w
+    do "asm.fld" with the w, the amt, 10 and 63 as w
+    do "asm.fld" with the w, the rn, 5 and 31 as w
+    do "asm.fld" with the w, the rd, 0 and 31 as w
+    give back the w
+  give back the bad
+
+# a register form needs x registers only (sp is not a register of the shifted form): 1 when token i is not sp
+define "asm.nosp" taking i
+  do "asm.tk" with the i as k
+  if the k is 2, give back 0
+  give back 1
+
+define "asm.arith" taking m and nt
+  calculate 0 minus 1 as bad
+  remember 99 as k
+  if the m is 0x616464
+    remember 0 as k
+  if the m is 0x737562
+    remember 1 as k
+  if the m is 0x61646473
+    remember 2 as k
+  if the m is 0x73756273
+    remember 3 as k
+  if the k is less than 4
+    if the nt is less than 3, give back the bad
+    do "asm.rx" with 0 and 1 as rd
+    do "asm.rx" with 1 and 1 as rn
+    if the rd is less than 0, give back the bad
+    if the rn is less than 0, give back the bad
+    do "asm.tk" with 2 as ko
+    if the ko is 1
+      do "asm.nosp" with 0 as lstart
+      do "asm.nosp" with 1 as nb2
+      if the lstart is 0, give back the bad
+      if the nb2 is 0, give back the bad
+    do "asm.addsub" with the k, the rd, the rn and 2 as w
+    give back the w
+  remember 99 as k
+  if the m is 0x636d70
+    remember 3 as k
+  if the m is 0x636d6e
+    remember 2 as k
+  if the k is less than 4
+    if the nt is less than 2, give back the bad
+    do "asm.rx" with 0 and 1 as rn
+    if the rn is less than 0, give back the bad
+    do "asm.tk" with 1 as ko
+    if the ko is 1
+      do "asm.nosp" with 0 as lstart
+      if the lstart is 0, give back the bad
+    do "asm.addsub" with the k, 31, the rn and 1 as w
+    give back the w
+  if the m is 0x6d6f76
+    if the nt is not 2, give back the bad
+    do "asm.tk" with 0 as k0
+    do "asm.tk" with 1 as k1
+    do "asm.tv" with 0 as rd
+    do "asm.tv" with 1 as v
+    if the k1 is 6
+      if the k0 is 1
+        if the v is less than 0
+          calculate 0 minus the v as inv
+          calculate the inv minus 1 as inv
+          if the inv is more than 65535, give back the bad
+          do "asm.fld" with 0x92800000, the inv, 5 and 65535 as w
+          do "asm.fld" with the w, the rd, 0 and 31 as w
+          give back the w
+        if the v is more than 65535, give back the bad
+        do "asm.fld" with 0xD2800000, the v, 5 and 65535 as w
+        do "asm.fld" with the w, the rd, 0 and 31 as w
+        give back the w
+      if the k0 is 3
+        if the v is less than 0, give back the bad
+        if the v is more than 65535, give back the bad
+        do "asm.fld" with 0x52800000, the v, 5 and 65535 as w
+        do "asm.fld" with the w, the rd, 0 and 31 as w
+        give back the w
+      give back the bad
+    if the k0 is 3
+      if the k1 is 3
+        do "asm.fld" with 0x2A0003E0, the v, 16 and 31 as w
+        do "asm.fld" with the w, the rd, 0 and 31 as w
+        give back the w
+      give back the bad
+    remember 0 as sp
+    if the k0 is 2
+      remember 1 as sp
+    if the k1 is 2
+      remember 1 as sp
+    if the k0 is more than 2, give back the bad
+    if the k1 is more than 2, give back the bad
+    if the k0 is 0, give back the bad
+    if the k1 is 0, give back the bad
+    if the sp is 1
+      do "asm.fld" with 0x91000000, the v, 5 and 31 as w
+      do "asm.fld" with the w, the rd, 0 and 31 as w
+      give back the w
+    do "asm.fld" with 0xAA0003E0, the v, 16 and 31 as w
+    do "asm.fld" with the w, the rd, 0 and 31 as w
+    give back the w
+  if the m is 0x6d6f767a
+    if the nt is not 2, give back the bad
+    do "asm.tk" with 0 as k0
+    do "asm.rk" with 1 and 6 as v
+    if the v is less than 0, give back the bad
+    if the v is more than 65535, give back the bad
+    do "asm.tv" with 0 as rd
+    remember 0 as base
+    if the k0 is 1
+      remember 0xD2800000 as base
+    if the k0 is 3
+      remember 0x52800000 as base
+    if the base is 0, give back the bad
+    do "asm.fld" with the base, the v, 5 and 65535 as w
+    do "asm.fld" with the w, the rd, 0 and 31 as w
+    give back the w
+  if the m is 0x6d6f7669
+    if the nt is not 2, give back the bad
+    do "asm.rk" with 0 and 5 as rd
+    do "asm.rk" with 1 and 6 as v
+    if the rd is less than 0, give back the bad
+    if the v is not 0, give back the bad
+    calculate 0x6F00E400 or bits the rd as w
+    give back the w
+  give back 4294967296
+
+define "asm.logic" taking m and nt
+  calculate 0 minus 1 as bad
+  remember 0 as bi
+  remember 0 as br
+  if the m is 0x616e64
+    remember 0x92000000 as bi
+    remember 0x8A000000 as br
+  if the m is 0x6f7272
+    remember 0xB2000000 as bi
+    remember 0xAA000000 as br
+  if the m is 0x656f72
+    remember 0xD2000000 as bi
+    remember 0xCA000000 as br
+  if the bi is not 0
+    if the nt is less than 3, give back the bad
+    do "asm.rx" with 0 and 0 as rd
+    do "asm.rx" with 1 and 0 as rn
+    if the rd is less than 0, give back the bad
+    if the rn is less than 0, give back the bad
+    do "asm.tk" with 2 as ko
+    if the ko is 6
+      if the nt is not 3, give back the bad
+      do "asm.tv" with 2 as v
+      do "asm.logimm" with the v as f
+      if the f is less than 0, give back the bad
+      do "asm.fld" with the bi, the f, 10 and 8191 as w
+      do "asm.fld" with the w, the rn, 5 and 31 as w
+      do "asm.fld" with the w, the rd, 0 and 31 as w
+      give back the w
+    do "asm.rx" with 2 and 0 as rm
+    if the rm is less than 0, give back the bad
+    remember 0 as st
+    remember 0 as amt
+    if the nt is not 3
+      if the nt is not 5, give back the bad
+      do "asm.tk" with 3 as ks
+      if the ks is not 9, give back the bad
+      do "asm.tv" with 3 as st
+      do "asm.rk" with 4 and 6 as amt
+      if the amt is less than 0, give back the bad
+      if the amt is more than 63, give back the bad
+    do "asm.fld" with the br, the st, 22 and 3 as w
+    do "asm.fld" with the w, the rm, 16 and 31 as w
+    do "asm.fld" with the w, the amt, 10 and 63 as w
+    do "asm.fld" with the w, the rn, 5 and 31 as w
+    do "asm.fld" with the w, the rd, 0 and 31 as w
+    give back the w
+  if the m is 0x6c7372
+    if the nt is not 3, give back the bad
+    do "asm.rx" with 0 and 0 as rd
+    do "asm.rx" with 1 and 0 as rn
+    if the rd is less than 0, give back the bad
+    if the rn is less than 0, give back the bad
+    do "asm.tk" with 2 as ko
+    if the ko is 6
+      do "asm.tv" with 2 as n
+      if the n is less than 0, give back the bad
+      if the n is more than 63, give back the bad
+      do "asm.fld" with 0xD340FC00, the n, 16 and 63 as w
+      do "asm.fld" with the w, the rn, 5 and 31 as w
+      do "asm.fld" with the w, the rd, 0 and 31 as w
+      give back the w
+    do "asm.rx" with 2 and 0 as rm
+    if the rm is less than 0, give back the bad
+    do "asm.fld" with 0x9AC02400, the rm, 16 and 31 as w
+    do "asm.fld" with the w, the rn, 5 and 31 as w
+    do "asm.fld" with the w, the rd, 0 and 31 as w
+    give back the w
+  if the m is 0x6c736c
+    if the nt is not 3, give back the bad
+    do "asm.rx" with 0 and 0 as rd
+    do "asm.rx" with 1 and 0 as rn
+    if the rd is less than 0, give back the bad
+    if the rn is less than 0, give back the bad
+    do "asm.tk" with 2 as ko
+    if the ko is 6
+      do "asm.tv" with 2 as n
+      if the n is less than 1, give back the bad
+      if the n is more than 63, give back the bad
+      calculate 64 minus the n as immr
+      calculate 63 minus the n as imms
+      do "asm.fld" with 0xD3400000, the immr, 16 and 63 as w
+      do "asm.fld" with the w, the imms, 10 and 63 as w
+      do "asm.fld" with the w, the rn, 5 and 31 as w
+      do "asm.fld" with the w, the rd, 0 and 31 as w
+      give back the w
+    do "asm.rx" with 2 and 0 as rm
+    if the rm is less than 0, give back the bad
+    do "asm.fld" with 0x9AC02000, the rm, 16 and 31 as w
+    do "asm.fld" with the w, the rn, 5 and 31 as w
+    do "asm.fld" with the w, the rd, 0 and 31 as w
+    give back the w
+  give back 4294967296
+
+# three register forms (mul sdiv smulh), msub, csel, cset, ccmp
+define "asm.mul" taking m and nt
+  calculate 0 minus 1 as bad
+  remember 0 as base
+  if the m is 0x6d756c
+    remember 0x9B007C00 as base
+  if the m is 0x73646976
+    remember 0x9AC00C00 as base
+  if the m is 0x736d756c68
+    remember 0x9B407C00 as base
+  if the base is not 0
+    if the nt is not 3, give back the bad
+    do "asm.rx" with 0 and 0 as rd
+    do "asm.rx" with 1 and 0 as rn
+    do "asm.rx" with 2 and 0 as rm
+    if the rd is less than 0, give back the bad
+    if the rn is less than 0, give back the bad
+    if the rm is less than 0, give back the bad
+    do "asm.fld" with the base, the rm, 16 and 31 as w
+    do "asm.fld" with the w, the rn, 5 and 31 as w
+    do "asm.fld" with the w, the rd, 0 and 31 as w
+    give back the w
+  if the m is 0x6d737562
+    if the nt is not 4, give back the bad
+    do "asm.rx" with 0 and 0 as rd
+    do "asm.rx" with 1 and 0 as rn
+    do "asm.rx" with 2 and 0 as rm
+    do "asm.rx" with 3 and 0 as ra
+    if the rd is less than 0, give back the bad
+    if the rn is less than 0, give back the bad
+    if the rm is less than 0, give back the bad
+    if the ra is less than 0, give back the bad
+    do "asm.fld" with 0x9B008000, the rm, 16 and 31 as w
+    do "asm.fld" with the w, the ra, 10 and 31 as w
+    do "asm.fld" with the w, the rn, 5 and 31 as w
+    do "asm.fld" with the w, the rd, 0 and 31 as w
+    give back the w
+  if the m is 0x6373656c
+    if the nt is not 4, give back the bad
+    do "asm.rx" with 0 and 0 as rd
+    do "asm.rx" with 1 and 0 as rn
+    do "asm.rx" with 2 and 0 as rm
+    do "asm.rk" with 3 and 8 as cc
+    if the rd is less than 0, give back the bad
+    if the rn is less than 0, give back the bad
+    if the rm is less than 0, give back the bad
+    if the cc is less than 0, give back the bad
+    do "asm.fld" with 0x9A800000, the rm, 16 and 31 as w
+    do "asm.fld" with the w, the cc, 12 and 15 as w
+    do "asm.fld" with the w, the rn, 5 and 31 as w
+    do "asm.fld" with the w, the rd, 0 and 31 as w
+    give back the w
+  if the m is 0x63736574
+    if the nt is not 2, give back the bad
+    do "asm.rx" with 0 and 0 as rd
+    do "asm.rk" with 1 and 8 as cc
+    if the rd is less than 0, give back the bad
+    if the cc is less than 0, give back the bad
+    calculate the cc and bits 14 as hi
+    calculate the cc and bits 1 as lo
+    calculate 1 minus the lo as inv
+    calculate the hi or bits the inv as inv
+    do "asm.fld" with 0x9A9F07E0, the inv, 12 and 15 as w
+    do "asm.fld" with the w, the rd, 0 and 31 as w
+    give back the w
+  if the m is 0x63636d70
+    if the nt is not 4, give back the bad
+    do "asm.rx" with 0 and 0 as rn
+    do "asm.rk" with 1 and 6 as imm
+    do "asm.rk" with 2 and 6 as flags
+    do "asm.rk" with 3 and 8 as cc
+    if the rn is less than 0, give back the bad
+    if the imm is less than 0, give back the bad
+    if the imm is more than 31, give back the bad
+    if the flags is less than 0, give back the bad
+    if the flags is more than 15, give back the bad
+    if the cc is less than 0, give back the bad
+    do "asm.fld" with 0xFA400800, the imm, 16 and 31 as w
+    do "asm.fld" with the w, the cc, 12 and 15 as w
+    do "asm.fld" with the w, the rn, 5 and 31 as w
+    do "asm.fld" with the w, the flags, 0 and 15 as w
+    give back the w
+  give back 4294967296
+
+# the memory operand that nruns at token bi: `[base]`, `[base, #n]`, `[base, #n]!` (pre), `[base], #n` (post), `[base, xm]`.
+# Results in state slots: 6 mode (0 offset, 1 pre, 2 post, 3 register), 7 offset plus 2147483648, 8 base register, 9 offset register. Gives 1 when the shape is one of these, else 0.
+define "asm.mem" taking bi
+  do "asm.st" with 1 as nt
+  do "asm.tk" with the bi as k0
+  if the k0 is not 10, give back 0
+  calculate the bi plus 1 as b1
+  do "asm.rx" with the b1 and 1 as base
+  if the base is less than 0, give back 0
+  do "asm.set" with 8 and the base as z
+  do "asm.set" with 7 and 2147483648 as z
+  do "asm.set" with 6 and 0 as z
+  calculate the bi plus 2 as j
+  do "asm.tk" with the j as kj
+  if the kj is 11
+    calculate the j plus 1 as j1
+    if the j1 is the nt, give back 1
+    do "asm.tk" with the j1 as kk
+    if the kk is not 6, give back 0
+    calculate the j1 plus 1 as j2
+    if the j2 is not the nt, give back 0
+    do "asm.tv" with the j1 as off
+    calculate the off plus 2147483648 as off
+    do "asm.set" with 7 and the off as z
+    do "asm.set" with 6 and 2 as z
+    give back 1
+  if the kj is 6
+    do "asm.tv" with the j as off
+    calculate the off plus 2147483648 as off
+    do "asm.set" with 7 and the off as z
+    calculate the j plus 1 as j1
+    do "asm.tk" with the j1 as k1
+    if the k1 is not 11, give back 0
+    calculate the j1 plus 1 as j2
+    if the j2 is the nt, give back 1
+    do "asm.tk" with the j2 as k2
+    if the k2 is not 12, give back 0
+    calculate the j2 plus 1 as j3
+    if the j3 is not the nt, give back 0
+    do "asm.set" with 6 and 1 as z
+    give back 1
+  if the kj is 1
+    calculate the j plus 1 as j1
+    do "asm.tk" with the j1 as k1
+    if the k1 is not 11, give back 0
+    calculate the j1 plus 1 as j2
+    if the j2 is not the nt, give back 0
+    do "asm.tv" with the j as rm
+    do "asm.set" with 9 and the rm as z
+    do "asm.set" with 6 and 3 as z
+    give back 1
+  give back 0
+
+# the word of a load or store of one register: ub is the unscaled form (ldur) of the instruction, scale the size, rt the register, bi where the memory operand nruns
+define "asm.single" taking ub, scale, rt and bi
+  calculate 0 minus 1 as bad
+  do "asm.mem" with the bi as ok
+  if the ok is 0, give back the bad
+  do "asm.st" with 6 as mode
+  do "asm.st" with 7 as off
+  calculate the off minus 2147483648 as off
+  do "asm.st" with 8 as rn
+  do "asm.st" with 9 as rm
+  if the mode is 3
+    do "asm.fld" with the ub, 0x206800, 0 and 0xFFFFFFFF as w
+    do "asm.fld" with the w, the rm, 16 and 31 as w
+    do "asm.fld" with the w, the rn, 5 and 31 as w
+    do "asm.fld" with the w, the rt, 0 and 31 as w
+    give back the w
+  if the mode is 0
+    if the off is at least 0
+      calculate the off divided by the scale as q
+      calculate the q times the scale as back
+      if the back is the off
+        if the q is less than 4096
+          calculate the ub or bits 0x01000000 as w
+          do "asm.fld" with the w, the q, 10 and 4095 as w
+          do "asm.fld" with the w, the rn, 5 and 31 as w
+          do "asm.fld" with the w, the rt, 0 and 31 as w
+          give back the w
+  calculate 0 minus 256 as low
+  if the off is less than the low, give back the bad
+  if the off is more than 255, give back the bad
+  remember the ub as w
+  if the mode is 1
+    calculate the ub or bits 0xC00 as w
+  if the mode is 2
+    calculate the ub or bits 0x400 as w
+  do "asm.fld" with the w, the off, 12 and 511 as w
+  do "asm.fld" with the w, the rn, 5 and 31 as w
+  do "asm.fld" with the w, the rt, 0 and 31 as w
+  give back the w
+
+define "asm.mem1" taking m and nt
+  calculate 0 minus 1 as bad
+  remember 0 as ub
+  remember 0 as scale
+  remember 0 as kind
+  if the m is 0x6c6472
+    remember 1 as ld
+    remember 1 as kind
+  if the m is 0x737472
+    remember 0 as ld
+    remember 1 as kind
+  if the m is 0x6c647262
+    remember 1 as ld
+    remember 3 as kind
+  if the m is 0x73747262
+    remember 0 as ld
+    remember 3 as kind
+  if the kind is 0, give back 4294967296
+  do "asm.tk" with 0 as k0
+  do "asm.tv" with 0 as rt
+  if the kind is 1
+    if the k0 is 1
+      remember 8 as scale
+      remember 0xF8000000 as ub
+      if the ld is 1
+        remember 0xF8400000 as ub
+    if the k0 is 4
+      remember 16 as scale
+      remember 0x3C800000 as ub
+      if the ld is 1
+        remember 0x3CC00000 as ub
+  if the kind is 3
+    if the k0 is 3
+      remember 1 as scale
+      remember 0x38000000 as ub
+      if the ld is 1
+        remember 0x38400000 as ub
+  if the scale is 0, give back the bad
+  do "asm.single" with the ub, the scale, the rt and 1 as w
+  give back the w
+
+define "asm.pair" taking m and nt
+  calculate 0 minus 1 as bad
+  remember 0 as base
+  if the m is 0x6c6470
+    remember 0xA9400000 as base
+  if the m is 0x737470
+    remember 0xA9000000 as base
+  if the base is 0, give back 4294967296
+  do "asm.rx" with 0 and 0 as rt
+  do "asm.rx" with 1 and 0 as rt2
+  if the rt is less than 0, give back the bad
+  if the rt2 is less than 0, give back the bad
+  do "asm.mem" with 2 as ok
+  if the ok is 0, give back the bad
+  do "asm.st" with 6 as mode
+  do "asm.st" with 7 as off
+  calculate the off minus 2147483648 as off
+  do "asm.st" with 8 as rn
+  if the mode is 3, give back the bad
+  calculate the off divided by 8 as q
+  calculate the q times 8 as back
+  if the back is not the off, give back the bad
+  calculate 0 minus 64 as low
+  if the q is less than the low, give back the bad
+  if the q is more than 63, give back the bad
+  remember the base as w
+  if the mode is 1
+    calculate the base or bits 0x00800000 as w
+  if the mode is 2
+    calculate the base minus 0x01000000 as w
+    calculate the w plus 0x00800000 as w
+  do "asm.fld" with the w, the q, 15 and 127 as w
+  do "asm.fld" with the w, the rt2, 10 and 31 as w
+  do "asm.fld" with the w, the rn, 5 and 31 as w
+  do "asm.fld" with the w, the rt, 0 and 31 as w
+  give back the w
+
+# .inst: a number, then `| ((N & M) << K)` or `| ((N >> M) << K)` terms
+define "asm.expect" taking text, p, e and c
+  calculate 0 minus 1 as bad
+  do "asm.skip" with the text, the p and the e as i
+  if the i is at least the e, give back the bad
+  if the byte at the i of text is not the c, give back the bad
+  calculate the i plus 1 as i
+  give back the i
+
+define "asm.inst" taking text, p and e
+  calculate 0 minus 1 as bad
+  do "asm.skip" with the text, the p and the e as i
+  do "asm.num" with the text, the i and the e as w
+  do "asm.st" with 5 as ne
+  if the ne is the i, give back the bad
+  remember the ne as i
+  remember 1 as going
+  repeat while the going is 1
+    do "asm.skip" with the text, the i and the e as i
+    if the i is at least the e
+      remember 0 as going
+    otherwise
+      do "asm.expect" with the text, the i, the e and 124 as i
+      if the i is less than 0, give back the bad
+      do "asm.expect" with the text, the i, the e and 40 as i
+      if the i is less than 0, give back the bad
+      do "asm.expect" with the text, the i, the e and 40 as i
+      if the i is less than 0, give back the bad
+      do "asm.skip" with the text, the i and the e as i
+      do "asm.num" with the text, the i and the e as n1
+      do "asm.st" with 5 as ne
+      if the ne is the i, give back the bad
+      do "asm.skip" with the text, the ne and the e as i
+      if the i is at least the e, give back the bad
+      remember the byte at the i of text as oc
+      calculate the i plus 1 as i
+      remember 0 as isand
+      if the oc is 38
+        remember 1 as isand
+      if the oc is 62
+        if the i is less than the e
+          if the byte at the i of text is 62
+            calculate the i plus 1 as i
+      if the oc is not 38
+        if the oc is not 62, give back the bad
+      do "asm.skip" with the text, the i and the e as i
+      do "asm.num" with the text, the i and the e as n2
+      do "asm.st" with 5 as ne
+      if the ne is the i, give back the bad
+      do "asm.expect" with the text, the ne, the e and 41 as i
+      if the i is less than 0, give back the bad
+      do "asm.expect" with the text, the i, the e and 60 as i
+      if the i is less than 0, give back the bad
+      do "asm.expect" with the text, the i, the e and 60 as i
+      if the i is less than 0, give back the bad
+      do "asm.skip" with the text, the i and the e as i
+      do "asm.num" with the text, the i and the e as n3
+      do "asm.st" with 5 as ne
+      if the ne is the i, give back the bad
+      do "asm.expect" with the text, the ne, the e and 41 as i
+      if the i is less than 0, give back the bad
+      remember the n1 as t
+      if the isand is 1
+        calculate the n1 and bits the n2 as t
+      otherwise
+        calculate the n1 shifted right by the n2 as t
+      calculate the t shifted left by the n3 as t
+      calculate the w or bits the t as w
+  calculate the w and bits 0xFFFFFFFF as w
+  give back the w
+
+define "asm.encode" taking text, i, e and m
+  calculate 0 minus 1 as bad
+  do "asm.tokens" with the text, the i and the e as ok
+  if the ok is 0, give back the bad
+  do "asm.st" with 1 as nt
+  do "asm.st" with 0 as idx
+  calculate the idx times 4 as pc
+  do "asm.simple" with the m, the nt and the pc as w
+  if the w is less than 4294967296, give back the w
+  do "asm.arith" with the m and the nt as w
+  if the w is less than 4294967296, give back the w
+  do "asm.logic" with the m and the nt as w
+  if the w is less than 4294967296, give back the w
+  do "asm.mul" with the m and the nt as w
+  if the w is less than 4294967296, give back the w
+  do "asm.mem1" with the m and the nt as w
+  if the w is less than 4294967296, give back the w
+  do "asm.pair" with the m and the nt as w
+  if the w is less than 4294967296, give back the w
+  give back the bad
+
+define "asm.emit" taking w
+  do "asm.st" with 0 as n
+  calculate the n times 4 as p
+  calculate 2160 plus the n as os
+  do "asm.put4" with the os and the w as z
+  calculate the n plus 1 as n
+  do "asm.set" with 0 and the n as z
+  give back 1
+
+define "asm.fail" taking lstart and e
+  do "asm.st" with 3 as seen
+  if the seen is 0
+    calculate the lstart plus 1 as a1
+    do "asm.set" with 3 and the a1 as z
+    do "asm.set" with 4 and the e as z
+  give back 0
+
+# one source line, in pass 1 (labels and the instruction count) or pass 2 (the words)
+define "asm.line" taking text, lstart, e and pass
+  do "asm.skip" with the text, the lstart and the e as i
+  if the i is at least the e, give back 0
+  do "asm.idend" with the text, the i and the e as j
+  if the j is more than the i
+    if the j is less than the e
+      if the byte at the j of text is 58
+        if the pass is 1
+          do "asm.deflabel" with the text, the i and the j as z
+        calculate the j plus 1 as j1
+        do "asm.skip" with the text, the j1 and the e as i
+        if the i is at least the e, give back 0
+        do "asm.idend" with the text, the i and the e as j
+  do "asm.pack" with the text, the i and the j as m
+  if the m is 0x2e7032616c69676e, give back 0
+  if the m is 0x2e696e7374
+    if the pass is 1
+      do "asm.st" with 0 as n
+      calculate the n plus 1 as n
+      do "asm.set" with 0 and the n as z
+      give back 0
+    do "asm.inst" with the text, the j and the e as w
+    if the w is less than 0
+      do "asm.fail" with the lstart and the e as z
+      give back 0
+    do "asm.emit" with the w as z
+    give back 0
+  if the pass is 1
+    do "asm.st" with 0 as n
+    calculate the n plus 1 as n
+    do "asm.set" with 0 and the n as z
+    give back 0
+  do "asm.encode" with the text, the j, the e and the m as w
+  if the w is less than 0
+    do "asm.fail" with the lstart and the e as z
+    do "asm.emit" with 0 as z
+    give back 0
+  do "asm.emit" with the w as z
+  give back 0
+
+define "asm.pass" taking text and pass
+  remember the length of the text as len
+  remember 0 as lstart
+  repeat while the lstart is less than the len
+    do "asm.eol" with the text and the lstart as e
+    do "asm.line" with the text, the lstart, the e and the pass as z
+    calculate the e plus 1 as lstart
+  give back 0
+
+define "asm.digit" taking v
+  if the v is less than 10
+    calculate the v plus 48 as c
+    give back the c
+  calculate the v plus 87 as c
+  give back the c
+
+define "asm.hex" taking text
+  do "asm.set" with 0 and 0 as z
+  do "asm.set" with 1 and 0 as z
+  do "asm.set" with 2 and 0 as z
+  do "asm.set" with 3 and 0 as z
+  do "asm.pass" with the text and 1 as z
+  do "asm.set" with 0 and 0 as z
+  do "asm.pass" with the text and 2 as z
+  do "asm.st" with 3 as seen
+  if the seen is more than 0
+    calculate the seen minus 1 as es
+    do "asm.st" with 4 as ee
+    do "part of" with the text, the es and the ee as line
+    do "join of" with "ERROR " and the line as msg
+    give back the msg
+  do "asm.st" with 0 as n
+  calculate the n times 8 as size
+  make a buffer of the size bytes as hx
+  if the n is 0, give back the hx
+  calculate the n times 4 as nb
+  calculate the nb minus 1 as lastb
+  for each k from 0 to the lastb
+    calculate 8640 plus the k as ob
+    remember the byte at the ob of asm_mem as b
+    calculate the b shifted right by 4 as hi
+    calculate the b and bits 15 as lo
+    do "asm.digit" with the hi as c1
+    do "asm.digit" with the lo as c2
+    calculate the k times 2 as p
+    put the byte the c1 at the p of hx
+    calculate the p plus 1 as p
+    put the byte the c2 at the p of hx
+  give back the hx

@@ -10,8 +10,6 @@ and the pages use the system font stacks, so there are no font or icon files to 
 | Part | Where | Licence |
 |---|---|---|
 | SQLite | the database library every built program uses | public domain |
-| Zig 0.15.2 (C compiler and linker for Linux programs) | downloaded by the installer into `~/.neno/tools/zig`, not part of the bundle | MIT |
-| QEMU 7.2 `qemu-aarch64` (starts the arm64 programs on Linux x86-64) | `tools/qemu/` in the Linux x86-64 bundle | GPL version 2 |
 | Svelte 5.61.0 (runtime code inside each built page) | `examples/*/public/assets/*.js` | MIT |
 | clsx 2.1.1 and esm-env 1.2.2 (small helpers Svelte bundles) | `examples/*/public/assets/*.js` | MIT |
 | Tailwind CSS 4.3.5 (generated styles) | `examples/*/public/assets/*.css` | MIT |
@@ -25,20 +23,8 @@ versions.
 SQLite is in the public domain. The authors have dedicated it to the public: "The author disclaims copyright to this
 source code. In place of a legal notice, here is a blessing: May you do good and not evil. May you find forgiveness for
 yourself and forgive others. May you share freely, never taking more than you give." On macOS, `neno build` links the
-SQLite library that comes with the system. On Linux and Windows, and for an Android build, the SQLite source
-(`vendor/sqlite3.c`, `--sqlite-c`) is compiled into the program.
+SQLite library that comes with the system. For an Android build, `--sqlite-c` compiles the SQLite source into the program.
 See https://www.sqlite.org/copyright.html.
-
-## QEMU (GPL version 2)
-
-The Linux x86-64 bundle contains `tools/qemu/qemu-aarch64`, the unmodified static build from Debian's `qemu-user-static`
-package (QEMU 7.2). It is a separate program that `neno run` starts; Neno does not link to it. Its licence text and the
-address of its source are in `tools/qemu/COPYRIGHT` and `tools/qemu/SOURCE`. Source: https://sources.debian.org/src/qemu/.
-
-## Zig (MIT)
-
-The installer downloads Zig 0.15.2 from https://ziglang.org/download/ (sha256 checked) into `~/.neno/tools/zig`. `neno build`
-uses it as the C compiler and linker for the programs it builds on Linux and Windows. Zig is not part of the bundles.
 
 ## Svelte (MIT)
 

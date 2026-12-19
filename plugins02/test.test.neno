@@ -1,0 +1,48 @@
+# Test of the test plugin, written with the plugin itself: every line is an `ok` line. The cases where a check must fail are tested through the phrases that decide it (test.equal, test.show),
+# so no `bad` line is logged. Compare with test.expect (the lines `ok NAME` in this order, then `test.done`).
+use the test plugin
+
+when the program starts
+  remember the unset as gone
+  remember "hello" as word
+  remember 42 as num
+  join "" and "" as blank
+
+  do "test.same" with "text is text", the word and "hello" as x
+  do "test.same" with "number is its digits", the num and "42" as x
+  do "test.same" with "digits are the number", "42" and the num as x
+  do "test.same" with "empty is empty", the blank and "" as x
+  do "test.same" with "both missing", the gone and the gone as x
+  do "test.same" with "a passing check gives back 1", the x and 1 as x
+
+  do "test.equal" with the gone and "hello" as r
+  do "test.same" with "missing is not a text", the r and 0 as x
+  do "test.equal" with the gone and the blank as r
+  do "test.same" with "missing is not the blank text", the r and 0 as x
+  do "test.equal" with the blank and the gone as r
+  do "test.same" with "empty text is not missing", the r and 0 as x
+  do "test.equal" with the gone and 0 as r
+  do "test.same" with "missing is not 0", the r and 0 as x
+  do "test.equal" with the word and "world" as r
+  do "test.same" with "other text is not the same", the r and 0 as x
+  do "test.equal" with the num and 43 as r
+  do "test.same" with "other number is not the same", the r and 0 as x
+
+  do "test.show" with the gone as s
+  do "test.same" with "missing is shown", the s and "<missing>" as x
+  do "test.show" with the num as s
+  do "test.same" with "number is shown", the s and "42" as x
+  do "test.show" with the word as s
+  do "test.same" with "text is shown", the s and "hello" as x
+
+  do "test.not same" with "different texts", the word and "world" as x
+  do "test.not same" with "missing and text", the gone and "hello" as x
+  do "test.not same" with "text and missing", the word and the gone as x
+  do "test.not same" with "different numbers", the num and 43 as x
+
+  do "test.missing" with "a missing value" and the gone as x
+  do "test.missing" with "a name never held" and the nothing_held_here as x
+
+  do "test.true" with "one" and 1 as x
+  do "test.true" with "a comparison that holds" and the x as x
+  do "test.done" as x

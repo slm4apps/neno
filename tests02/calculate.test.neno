@@ -1,0 +1,130 @@
+# tests integer and decimal arithmetic, exact decimals, division by zero, rounding, comparisons and bit words
+use the test plugin
+use the text plugin
+
+when the program starts
+  calculate 12 plus 30 as r
+  do "test.same" with "integer plus", the r and 42 as x
+
+  remember "0.1" as a
+  remember "0.2" as b
+  calculate the a plus the b as r
+  do "test.same" with "decimal plus is exact", the r and "0.3" as x
+
+  calculate 10 minus 3 as r
+  do "test.same" with "integer minus", the r and 7 as x
+
+  remember "5.5" as a
+  remember "2.2" as b
+  calculate the a minus the b as r
+  do "test.same" with "decimal minus is exact", the r and "3.3" as x
+
+  calculate 6 times 7 as r
+  do "test.same" with "integer times", the r and 42 as x
+
+  remember "2.5" as a
+  calculate the a times 2 as r
+  do "test.same" with "decimal times", the r and 5 as x
+
+  calculate 9 divided by 3 as r
+  do "test.same" with "integer division", the r and 3 as x
+
+  calculate 7 divided by 2 as r
+  do "test.same" with "division gives an exact decimal", the r and "3.5" as x
+
+  calculate 7 remainder 2 as r
+  do "test.same" with "remainder of seven by two", the r and 1 as x
+
+  calculate 8 remainder 3 as r
+  do "test.same" with "remainder of eight by three", the r and 2 as x
+
+  calculate 0 minus 1 as below
+  do "test.same" with "make a negative number", the below and "-1" as x
+
+  calculate the below plus 2 as r
+  do "test.same" with "calculate with a negative number", the r and 1 as x
+
+  calculate 7 divided by 0 as r
+  do "test.missing" with "division by zero has no value" and the r as x
+
+  calculate 7 remainder 0 as r
+  do "test.missing" with "remainder by zero has no value" and the r as x
+
+  remember "2.345" as t
+  round the t to 2 decimals as r
+  do "test.same" with "round half away from zero", the r and "2.35" as x
+
+  remember "3.14159" as t
+  round the t to 3 decimals as r
+  do "test.same" with "round to three decimals", the r and "3.142" as x
+
+  remember "2.5" as t
+  round the t to 1 decimal as r
+  do "test.same" with "round to one decimal", the r and "2.5" as x
+
+  remember "-2.345" as t
+  round the t to 2 decimals as r
+  do "test.same" with "round negative half away from zero", the r and "-2.35" as x
+
+  remember "2.5" as a
+  remember "2.4" as b
+  remember "2.5" as c
+  remember "2.6" as d
+
+  remember 0 as out
+  if the a is more than the b
+    remember 1 as out
+  do "test.same" with "decimal more than is true", the out and 1 as x
+
+  remember 0 as out
+  if the b is more than the a
+    remember 1 as out
+  do "test.same" with "decimal more than is false", the out and 0 as x
+
+  remember 0 as out
+  if the b is less than the a
+    remember 1 as out
+  do "test.same" with "decimal less than is true", the out and 1 as x
+
+  remember 0 as out
+  if the a is less than the b
+    remember 1 as out
+  do "test.same" with "decimal less than is false", the out and 0 as x
+
+  remember 0 as out
+  if the c is at least the a
+    remember 1 as out
+  do "test.same" with "decimal at least includes equality", the out and 1 as x
+
+  remember 0 as out
+  if the b is at least the a
+    remember 1 as out
+  do "test.same" with "decimal at least is false", the out and 0 as x
+
+  remember 0 as out
+  if the c is at most the a
+    remember 1 as out
+  do "test.same" with "decimal at most includes equality", the out and 1 as x
+
+  remember 0 as out
+  if the d is at most the a
+    remember 1 as out
+  do "test.same" with "decimal at most is false", the out and 0 as x
+
+  calculate 12 and bits 10 as r
+  do "test.same" with "bitwise and", the r and 8 as x
+
+  calculate 256 shifted right by 4 as r
+  do "test.same" with "shift right", the r and 16 as x
+
+  remember "7.5" as a
+  remember "2" as b
+  calculate the a remainder the b as r
+  do "test.same" with "decimal remainder", the r and "1.5" as x
+
+  remember "0.3" as a
+  remember "0.1" as b
+  calculate the a minus the b as r
+  do "test.same" with "decimal subtraction is exact", the r and "0.2" as x
+
+  do "test.done" as x

@@ -1,0 +1,8 @@
+# small
+use the util plugin
+use the tally plugin
+
+define "small.count" taking doc
+  do "util.one" as n
+  do "tally.get" as t
+  give back the n

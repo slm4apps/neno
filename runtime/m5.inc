@@ -6,6 +6,10 @@
 static void op_c_push(ctx *c) { if (c->nfs < 8) c->fst[c->nfs++] = c->flag; }
 static void op_c_and(ctx *c) { int a = c->nfs > 0 ? c->fst[--c->nfs] : 0; c->flag = a && c->flag; }
 static void op_c_or(ctx *c) { int a = c->nfs > 0 ? c->fst[--c->nfs] : 0; c->flag = a || c->flag; }
+/* 0.2 chain: `A, c_or_next, B, c_or_next, C, if_then`. The op folds the join kept so far into the flag, keeps the flag and
+ * the joiner; the next test sets a fresh flag; if_then (runtime.c) folds the last join. */
+static void op_c_and_next(ctx *c) { fold_join(c); c->pend_flag = c->flag; c->pend_kind = 1; }
+static void op_c_or_next(ctx *c) { fold_join(c); c->pend_flag = c->flag; c->pend_kind = 2; }
 static void op_c_starts(ctx *c) { const char *b = pop(c), *a = pop(c); c->flag = a && b && !strncmp(a, b, strlen(b)); }
 static void op_c_at_least(ctx *c) { const char *b = pop(c), *a = pop(c); double x, y; c->flag = numeric(a, &x) && numeric(b, &y) && x >= y; }
 static void op_c_at_most(ctx *c) { const char *b = pop(c), *a = pop(c); double x, y; c->flag = numeric(a, &x) && numeric(b, &y) && x <= y; }
@@ -54,11 +58,28 @@ static void op_v_count(ctx *c) {
 static void op_v_env(ctx *c) { const char *e = getenv(unesc(c, take_str(c))); push(c, e); }
 static void op_v_now(ctx *c) { char b[32]; now_iso(b); push(c, own(c, strdup(b))); }
 
-/* ---- a second field the pending find must match */
-static void op_where_also(ctx *c) {
-    snprintf(c->f2field, sizeof c->f2field, "%s", take_str(c));
-    c->f2val = pop(c); c->has2 = 1;
+/* ---- a further test the pending find must pass as well: its value is popped now, the field is the op's string; where_or before it joins it with or */
+static void where_add(ctx *c, int mode) {
+    const char *f = take_str(c), *v = pop(c);
+    if (c->nwt >= c->cwt) {                       /* the list grows: a new array (owned, freed with the request) holds the old tests too */
+        int nc = c->cwt ? c->cwt * 2 : 8; struct wtest *n = malloc(sizeof *n * (size_t)nc);
+        if (!n) { c->failed = 1; return; }
+        if (c->nwt) memcpy(n, c->wt, sizeof *n * (size_t)c->nwt);
+        own(c, (char *)n); c->wt = n; c->cwt = nc;
+    }
+    struct wtest *w = &c->wt[c->nwt++];
+    snprintf(w->field, sizeof w->field, "%s", f); w->val = v; w->mode = mode; w->join = c->wor; c->wor = 0;
 }
+static void op_where_also(ctx *c) { where_add(c, 0); }
+static void op_where_also_less(ctx *c) { where_add(c, 1); }
+static void op_where_also_more(ctx *c) { where_add(c, 2); }
+static void op_where_also_has(ctx *c) { where_add(c, 3); }
+static void op_where_or(ctx *c) { c->wor = 1; }
+
+/* ---- 0.2 req: the first test of the pending find is less than, more than or contains instead of equals (select_rows in m3.inc reads the mode) */
+static void op_where_less(ctx *c) { c->wmode = 1; }
+static void op_where_more(ctx *c) { c->wmode = 2; }
+static void op_where_has(ctx *c) { c->wmode = 3; }
 
 /* ---- sort a held list */
 static int sort_dir;
@@ -103,8 +124,8 @@ static void op_remove_all(ctx *c) {
     if (!t || !db) { c->failed = 1; return; }
     char q[120]; snprintf(q, sizeof q, "DELETE FROM \"%s\"", t->name); sql(q);
 }
-static void field_write(ctx *c, int mode) {                    /* 0 set, 1 increase, 2 decrease */
-    const char *f = take_str(c), *h = take_str(c), *v = pop(c); char id[48]; ident(id, f);
+static void field_write_to(ctx *c, int mode, const char *f, const char *h, const char *v) {   /* 0 set, 1 increase, 2 decrease */
+    char id[48]; ident(id, f);
     if (c->replied) return;
     int k = get_held(c, h);
     if (k < 0 || !c->held[k].found) return;
@@ -128,7 +149,17 @@ static void field_write(ctx *c, int mode) {                    /* 0 set, 1 incre
     c->held[k].json = fetch_row(c, t, c->held[k].id);
     if (!strcmp(h, "new")) c->last_new = c->held[k].json;
 }
+static void field_write(ctx *c, int mode) { const char *f = take_str(c), *h = take_str(c), *v = pop(c); field_write_to(c, mode, f, h, v); }
 static void op_set_field(ctx *c) { field_write(c, 0); }
+/* 0.2 prim: the field name is a value taken from the stack at run time (G21); the caller address is kept by the accept loop (G14) */
+static void op_set_field_named(ctx *c) { const char *h = take_str(c), *v = pop(c), *f = pop(c); if (!f) return; field_write_to(c, 0, f, h, v); }
+static void op_v_field_named(ctx *c) {
+    const char *h = take_str(c), *f = pop(c); char id[48];
+    const char *j = f ? held_json(c, h) : NULL;
+    if (j) ident(id, f);
+    push(c, j ? json_field_in(c, j, id) : NULL);
+}
+static void op_v_caller_address(ctx *c) { push(c, c->caddr[0] ? c->caddr : NULL); }
 static void op_increase(ctx *c) { field_write(c, 1); }
 static void op_decrease(ctx *c) { field_write(c, 2); }
 
@@ -203,6 +234,29 @@ static void calc(ctx *c, int op) {
     if (!numeric(a, &x) || !numeric(b, &y)) { hold_text(c, name, NULL); return; }
     hold_text(c, name, fmt_num(c, op == 0 ? x + y : op == 1 ? x - y : x * y));
 }
+/* 0.2 req: `round V to N decimals as NAME`. The number is rounded as written (decimal digits, half away from zero, so 1.005 to 2 decimals
+ * is 1.01 and -2.5 to 0 decimals is -3) and held as text with exactly N places; none when it is not a plain number. */
+static void op_round_as(ctx *c) {
+    const char *nd = take_str(c), *name = take_str(c), *a = pop(c); double d;
+    if (c->replied) return;
+    if (!a || !numeric(a, &d)) { hold_text(c, name, NULL); return; }
+    size_t n = (size_t)atoi(nd); if (n > 15) n = 15;
+    int neg = a[0] == '-'; const char *q = a + neg, *dot = strchr(q, '.');
+    size_t il = dot ? (size_t)(dot - q) : strlen(q), fl = dot ? strlen(dot + 1) : 0, k = 0, i;
+    char *o = malloc(il + n + 4);                                   /* a leading 0 takes a carry; then the whole part, then n places */
+    o[k++] = '0'; memcpy(o + k, q, il); k += il;
+    for (i = 0; i < n; i++) o[k++] = i < fl ? dot[1 + i] : '0';
+    if (n < fl && dot[1 + n] >= '5') for (i = k; i > 0; i--) { if (o[i - 1] == '9') o[i - 1] = '0'; else { o[i - 1]++; break; } }
+    size_t s0 = 0, nz = 0; while (s0 < il && o[s0] == '0') s0++;     /* skip the zeros in front of the whole part, keep one digit */
+    for (i = 0; i < k; i++) if (o[i] != '0') nz = 1;
+    char *r = malloc(k + 4); size_t m = 0;
+    if (neg && nz) r[m++] = '-';
+    if (s0 > il) s0 = il;
+    for (i = s0; i <= il; i++) r[m++] = o[i];                       /* whole part (o[1..il]) */
+    if (n) { r[m++] = '.'; for (i = 0; i < n; i++) r[m++] = o[il + 1 + i]; }
+    r[m] = 0; free(o);
+    hold_text(c, name, own(c, r));
+}
 static void op_plus_as(ctx *c) { calc(c, 0); }
 static void op_minus_as(ctx *c) { calc(c, 1); }
 static void op_times_as(ctx *c) { calc(c, 2); }
@@ -248,7 +302,7 @@ static void op_for_each(ctx *c) {
     for (int i = 0; i < n && !c->replied; i++) {
         char *obj = malloc((size_t)(en[i] - st[i]) + 1); memcpy(obj, st[i], (size_t)(en[i] - st[i])); obj[en[i] - st[i]] = 0;
         const char *row = own(c, obj); char *idt = json_key(row, "id");
-        if (c->njv < set_max_json_values) c->jv[c->njv++] = row;
+        jv_add(c, row);
         set_held(c, item, row, table, idt ? atoll(idt) : 0, 1); free(idt);
         run_unit(c, kid);
     }
@@ -290,11 +344,16 @@ static void register_m5(void) {
     optable[OP_d_unique] = op_d_unique; optable[OP_d_default] = op_d_default;
     optable[OP_v_env] = op_v_env; optable[OP_v_field] = op_v_field; optable[OP_v_count] = op_v_count; optable[OP_v_now] = op_v_now;
     optable[OP_c_push] = op_c_push; optable[OP_c_and] = op_c_and; optable[OP_c_or] = op_c_or; optable[OP_c_starts] = op_c_starts;
+    optable[OP_round_as] = op_round_as;   /* 0.2 req */
+    optable[OP_where_less] = op_where_less; optable[OP_where_more] = op_where_more; optable[OP_where_has] = op_where_has;   /* 0.2 req */
+    optable[OP_c_and_next] = op_c_and_next; optable[OP_c_or_next] = op_c_or_next;   /* 0.2 chain */
     optable[OP_c_at_least] = op_c_at_least; optable[OP_c_at_most] = op_c_at_most;
     optable[OP_reply_json_in] = op_reply_json_in; optable[OP_reply_error] = op_reply_error; optable[OP_redirect] = op_redirect;
     optable[OP_remove_all] = op_remove_all; optable[OP_set_field] = op_set_field; optable[OP_increase] = op_increase; optable[OP_decrease] = op_decrease;
     optable[OP_join_as] = op_join_as; optable[OP_lowercase_as] = op_lowercase_as;
     optable[OP_plus_as] = op_plus_as; optable[OP_minus_as] = op_minus_as; optable[OP_times_as] = op_times_as;
     optable[OP_sort_by] = op_sort_by; optable[OP_sort_by_desc] = op_sort_by_desc; optable[OP_find_among] = op_find_among;
-    optable[OP_where_also] = op_where_also; optable[OP_slug_as] = op_slug_as; optable[OP_paginate] = op_paginate; optable[OP_for_each] = op_for_each;
+    optable[OP_where_also] = op_where_also; optable[OP_where_also_less] = op_where_also_less; optable[OP_where_also_more] = op_where_also_more;
+    optable[OP_where_also_has] = op_where_also_has; optable[OP_where_or] = op_where_or;   /* 0.2 where list */
+    optable[OP_slug_as] = op_slug_as; optable[OP_paginate] = op_paginate; optable[OP_for_each] = op_for_each;
 }

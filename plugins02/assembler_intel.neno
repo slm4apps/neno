@@ -1,0 +1,915 @@
+# assembler_intel: an Intel/AMD (x86-64) assembler in Neno, so that clang can be dropped from tools/native/groups_x86.py. "ix.hex" takes the asm text of one
+# operation (Intel order, no % or $ signs) and gives back the machine code as lower case hex text, or "ERROR " and the line it could not read.
+# It never guesses: a name, operand or label it does not know is an error line.
+# Instructions have different lengths. Jumps start in the short form; a jump that cannot reach its label is made long and the text is done again.
+use the assembler plugin
+
+# 64 slots of 4 bytes: 0 to 29 three operands (10 slots each: 0 kind, 1 register, number or label place, 2 base, 3 index, 4 scale, 5 distance, 6 width),
+# 30 operand count, 31 wide (REX.W), 32 byte register that needs REX, 33 second opcode page (0x0f), 34 jump number, 35 a jump grew, 36 pass
+# kinds: 1 64 bit register, 2 32 bit register, 3 8 bit register, 4 xmm, 5 number, 6 memory, 7 label. From byte 256: one byte for each jump, 1 when long
+make a buffer of 1280 bytes as ix_mem
+make a buffer of 16384 bytes as ix_out
+
+define "ix.put" taking slot and v
+  calculate the slot times 4 as p
+  remember the v as t
+  remember 0 as k
+  repeat while the k is less than 4
+    calculate the t and bits 255 as b
+    put the byte the b at the p of ix_mem
+    calculate the t shifted right by 8 as t
+    calculate the p plus 1 as p
+    calculate the k plus 1 as k
+  give back 0
+
+define "ix.get" taking slot
+  calculate the slot times 4 as p
+  calculate the p plus 3 as q
+  remember 0 as v
+  repeat while the q is at least the p
+    calculate the v shifted left by 8 as v
+    remember the byte at the q of ix_mem as b
+    calculate the v plus the b as v
+    calculate the q minus 1 as q
+  if the v is at least 2147483648
+    calculate the v minus 4294967296 as v
+  give back the v
+
+# ---- writing bytes
+define "ix.byte" taking b
+  do "asm.st" with 0 as n
+  if the n is less than 16384
+    calculate the b and bits 255 as b
+    put the byte the b at the n of ix_out
+  calculate the n plus 1 as n
+  do "asm.set" with 0 and the n as z
+  give back 1
+
+define "ix.four" taking v
+  remember 0 as k
+  repeat while the k is less than 4
+    do "ix.byte" with the v as z
+    calculate the v shifted right by 8 as v
+    calculate the k plus 1 as k
+  give back 1
+
+# 1 when v fits in one signed byte
+define "ix.small" taking v
+  calculate the v plus 128 as u
+  if the u is less than 0, give back 0
+  if the v is more than 127, give back 0
+  give back 1
+
+# ---- names
+# the register number behind two letters (ax cx dx bx sp bp si di), or -1
+define "ix.tail" taking two
+  if the two is 0x6178, give back 0
+  if the two is 0x6378, give back 1
+  if the two is 0x6478, give back 2
+  if the two is 0x6278, give back 3
+  if the two is 0x7370, give back 4
+  if the two is 0x6270, give back 5
+  if the two is 0x7369, give back 6
+  if the two is 0x6469, give back 7
+  calculate 0 minus 1 as bad
+  give back the bad
+
+# a register name as kind times 16 plus its number, or 0
+define "ix.reg" taking text, i and j
+  calculate the j minus the i as len
+  if the len is less than 2, give back 0
+  if the len is more than 5, give back 0
+  remember the byte at the i of text as c
+  calculate the i plus 1 as i1
+  if the len is 2
+    calculate the j minus 1 as j1
+    if the byte at the j1 of text is 108
+      calculate the c minus 97 as n
+      if the n is 0, give back 48
+      if the n is 1, give back 51
+      if the n is 2, give back 49
+      if the n is 3, give back 50
+      give back 0
+  if the len is 3
+    do "asm.pack" with the text, the i1 and the j as two
+    do "ix.tail" with the two as n
+    if the n is at least 0
+      if the c is 114
+        calculate the n plus 16 as n
+        give back the n
+      if the c is 101
+        calculate the n plus 32 as n
+        give back the n
+    if the c is not 114
+      calculate the j minus 1 as j1
+      if the byte at the j1 of text is 108
+        do "asm.pack" with the text, the i and the j1 as two
+        do "ix.tail" with the two as n
+        if the n is at least 4
+          calculate the n plus 48 as n
+          give back the n
+  if the c is 114
+    remember 16 as kind
+    remember the j as stop
+    calculate the j minus 1 as j1
+    remember the byte at the j1 of text as d
+    if the d is 100
+      remember 32 as kind
+      remember the j1 as stop
+    if the d is 98
+      remember 48 as kind
+      remember the j1 as stop
+    do "asm.digits" with the text, the i1 and the stop as n
+    if the n is at least 8
+      if the n is less than 16
+        calculate the n plus the kind as n
+        give back the n
+    give back 0
+  if the len is at least 4
+    calculate the i plus 3 as i3
+    do "asm.pack" with the text, the i and the i3 as x
+    if the x is 0x786d6d
+      do "asm.digits" with the text, the i3 and the j as n
+      if the n is at least 0
+        if the n is less than 16
+          calculate the n plus 64 as n
+          give back the n
+  give back 0
+
+# the number of a condition (the last part of jne, setne, cmovne), or -1
+define "ix.cond" taking c
+  if the c is 0x6f, give back 0
+  if the c is 0x6e6f, give back 1
+  if the c is 0x62, give back 2
+  if the c is 0x63, give back 2
+  if the c is 0x6165, give back 3
+  if the c is 0x6e63, give back 3
+  if the c is 0x65, give back 4
+  if the c is 0x7a, give back 4
+  if the c is 0x6e65, give back 5
+  if the c is 0x6e7a, give back 5
+  if the c is 0x6265, give back 6
+  if the c is 0x61, give back 7
+  if the c is 0x73, give back 8
+  if the c is 0x6e73, give back 9
+  if the c is 0x6c, give back 12
+  if the c is 0x6765, give back 13
+  if the c is 0x6c65, give back 14
+  if the c is 0x67, give back 15
+  calculate 0 minus 1 as bad
+  give back the bad
+
+# ---- operands
+# the inside of [ ] from p: registers, register*scale and numbers joined by + and -. Gives the place after ], or -1
+define "ix.memory" taking text, p, e and o
+  calculate 0 minus 1 as bad
+  calculate the o plus 2 as s_base
+  calculate the o plus 3 as s_index
+  calculate the o plus 4 as s_scale
+  do "ix.put" with the s_base and the bad as z
+  do "ix.put" with the s_index and the bad as z
+  do "ix.put" with the s_scale and 0 as z
+  remember 0 as dist
+  remember 0 as neg
+  remember 1 as going
+  repeat while the going is 1
+    do "asm.skip" with the text, the p and the e as p
+    if the p is at least the e, give back the bad
+    remember the byte at the p of text as c
+    if the c is 93
+      remember 0 as going
+    otherwise
+      if the c is 43
+        remember 0 as neg
+        calculate the p plus 1 as p
+      otherwise
+        if the c is 45
+          remember 1 as neg
+          calculate the p plus 1 as p
+        otherwise
+          do "asm.idend" with the text, the p and the e as j
+          if the j is the p, give back the bad
+          if the c is less than 58
+            do "asm.num" with the text, the p and the e as v
+            do "asm.st" with 5 as j
+            if the neg is 1
+              calculate 0 minus the v as v
+            calculate the dist plus the v as dist
+            remember the j as p
+          otherwise
+            if the neg is 1, give back the bad
+            do "asm.pack" with the text, the p and the j as m
+            if the m is 0x726970
+              do "ix.put" with the s_base and 32 as z
+            otherwise
+              do "ix.reg" with the text, the p and the j as r
+              do "ix.get" with the s_base as base
+              calculate the r shifted right by 4 as kind
+              remember 0 as mark
+              if the r is 0
+                if the base is 32
+                  remember 1 as mark
+              if the mark is 1
+                # [rip+LABEL]: base 33, the distance is the place of the label
+                do "asm.findlabel" with the text, the p and the j as t
+                do "ix.get" with 36 as pass
+                if the pass is 2
+                  if the t is less than 0, give back the bad
+                calculate the t shifted right by 2 as t
+                calculate the dist plus the t as dist
+                do "ix.put" with the s_base and 33 as z
+                remember 1 as kind
+              if the kind is not 1, give back the bad
+              if the base is at least 32
+                if the mark is 0, give back the bad
+              calculate the r and bits 15 as r
+              do "asm.skip" with the text, the j and the e as q
+              remember 0 as times
+              if the q is less than the e
+                if the byte at the q of text is 42
+                  remember 1 as times
+              if the times is 1
+                calculate the q plus 1 as q
+                do "asm.skip" with the text, the q and the e as q
+                do "asm.num" with the text, the q and the e as v
+                do "asm.st" with 5 as j
+                calculate 0 minus 1 as sc
+                if the v is 1
+                  remember 0 as sc
+                if the v is 2
+                  remember 1 as sc
+                if the v is 4
+                  remember 2 as sc
+                if the v is 8
+                  remember 3 as sc
+                if the sc is less than 0, give back the bad
+                do "ix.get" with the s_index as old
+                if the old is at least 0, give back the bad
+                do "ix.put" with the s_index and the r as z
+                do "ix.put" with the s_scale and the sc as z
+              otherwise
+                if the base is less than 0
+                  do "ix.put" with the s_base and the r as z
+                if the base is at least 0
+                  if the base is at most 15
+                    do "ix.get" with the s_index as old
+                    if the old is at least 0, give back the bad
+                    do "ix.put" with the s_index and the r as z
+            remember the j as p
+  # rsp cannot be an index; a place without a base is not used by any piece
+  do "ix.get" with the s_base as base
+  if the base is less than 0, give back the bad
+  do "ix.get" with the s_index as r
+  if the r is 4, give back the bad
+  calculate the o plus 5 as s
+  do "ix.put" with the s and the dist as z
+  calculate the p plus 1 as p
+  give back the p
+
+# one operand at p into slot group o: gives the place after it, or -1
+define "ix.operand" taking text, p, e and o
+  calculate 0 minus 1 as bad
+  calculate the o plus 1 as o1
+  calculate the o plus 6 as o6
+  do "ix.put" with the o6 and 0 as z
+  do "asm.skip" with the text, the p and the e as p
+  if the p is at least the e, give back the bad
+  do "asm.idend" with the text, the p and the e as j
+  do "asm.pack" with the text, the p and the j as m
+  remember 0 as wide
+  if the m is 0x62797465
+    remember 1 as wide
+  if the m is 0x64776f7264
+    remember 4 as wide
+  if the m is 0x71776f7264
+    remember 8 as wide
+  if the wide is more than 0
+    do "ix.put" with the o6 and the wide as z
+    do "asm.skip" with the text, the j and the e as p
+    do "asm.idend" with the text, the p and the e as j
+    do "asm.pack" with the text, the p and the j as m
+    if the m is not 0x707472, give back the bad
+    do "asm.skip" with the text, the j and the e as p
+    if the p is at least the e, give back the bad
+    if the byte at the p of text is not 91, give back the bad
+  remember the byte at the p of text as c
+  if the c is 91
+    do "ix.put" with the o and 6 as z
+    calculate the p plus 1 as p
+    do "ix.memory" with the text, the p, the e and the o as p
+    give back the p
+  remember 0 as digit
+  if the c is 45
+    remember 1 as digit
+  if the c is at least 48
+    if the c is at most 57
+      remember 1 as digit
+  if the digit is 1
+    do "asm.num" with the text, the p and the e as v
+    do "asm.st" with 5 as j
+    if the j is the p, give back the bad
+    if the v is more than 2147483647, give back the bad
+    calculate the v plus 2147483648 as u
+    if the u is less than 0, give back the bad
+    do "ix.put" with the o and 5 as z
+    do "ix.put" with the o1 and the v as z
+    give back the j
+  if the j is the p, give back the bad
+  do "ix.reg" with the text, the p and the j as r
+  if the r is more than 0
+    calculate the r shifted right by 4 as kind
+    calculate the r and bits 15 as r
+    do "ix.put" with the o and the kind as z
+    do "ix.put" with the o1 and the r as z
+    give back the j
+  do "asm.findlabel" with the text, the p and the j as t
+  calculate the t shifted right by 2 as t
+  do "ix.put" with the o and 7 as z
+  do "ix.put" with the o1 and the t as z
+  give back the j
+
+# all operands of a line: the count, or -1
+define "ix.operands" taking text, p and e
+  calculate 0 minus 1 as bad
+  do "ix.put" with 0 and 0 as z
+  do "ix.put" with 10 and 0 as z
+  do "ix.put" with 20 and 0 as z
+  remember 0 as n
+  do "asm.skip" with the text, the p and the e as p
+  repeat while the p is less than the e
+    if the n is more than 2, give back the bad
+    calculate the n times 10 as o
+    do "ix.operand" with the text, the p, the e and the o as p
+    if the p is less than 0, give back the bad
+    calculate the n plus 1 as n
+    do "asm.skip" with the text, the p and the e as p
+    if the p is less than the e
+      if the byte at the p of text is not 44, give back the bad
+      calculate the p plus 1 as p
+      do "asm.skip" with the text, the p and the e as q
+      if the q is at least the e, give back the bad
+  give back the n
+
+# ---- one instruction with a register or memory operand: prefix, opcode, the register field, and the operand in slot group o
+define "ix.rm" taking op, reg and o
+  do "ix.get" with the o as kind
+  calculate the o plus 1 as s
+  do "ix.get" with the s as r
+  do "ix.get" with 31 as w
+  do "ix.get" with 32 as force
+  do "ix.get" with 33 as page
+  calculate the reg shifted right by 3 as hr
+  calculate the reg and bits 7 as lr
+  calculate the w shifted left by 3 as rex
+  calculate the hr shifted left by 2 as t
+  calculate the rex plus the t as rex
+  if the kind is not 6
+    calculate the r shifted right by 3 as t
+    calculate the rex plus the t as rex
+  otherwise
+    calculate the o plus 2 as s
+    do "ix.get" with the s as base
+    calculate the o plus 3 as s
+    do "ix.get" with the s as index
+    if the base is less than 16
+      calculate the base shifted right by 3 as t
+      calculate the rex plus the t as rex
+    if the index is at least 8
+      calculate the rex plus 2 as rex
+  calculate the rex plus the force as t
+  if the t is more than 0
+    calculate the rex plus 64 as rex
+    do "ix.byte" with the rex as z
+  if the page is 1
+    do "ix.byte" with 15 as z
+  do "ix.byte" with the op as z
+  calculate the lr shifted left by 3 as fld
+  if the kind is not 6
+    calculate the r and bits 7 as t
+    calculate the fld plus the t as t
+    calculate the t plus 192 as t
+    do "ix.byte" with the t as z
+    give back 1
+  calculate the o plus 5 as s
+  do "ix.get" with the s as dist
+  if the base is at least 32
+    calculate the fld plus 5 as t
+    do "ix.byte" with the t as z
+    if the base is 33
+      do "asm.st" with 0 as here
+      calculate the here plus 4 as here
+      calculate the dist minus the here as dist
+    do "ix.four" with the dist as z
+    give back 1
+  calculate the base and bits 7 as lb
+  remember 128 as mode
+  do "ix.small" with the dist as small
+  if the small is 1
+    remember 64 as mode
+  if the dist is 0
+    if the lb is not 5
+      remember 0 as mode
+  calculate the mode plus the fld as t
+  remember 0 as sib
+  if the index is at least 0
+    remember 1 as sib
+  if the lb is 4
+    remember 1 as sib
+  if the sib is 1
+    calculate the t plus 4 as t
+    do "ix.byte" with the t as z
+    remember 4 as li
+    if the index is at least 0
+      calculate the index and bits 7 as li
+    calculate the o plus 4 as s
+    do "ix.get" with the s as sc
+    calculate the sc shifted left by 6 as t
+    calculate the li shifted left by 3 as li
+    calculate the t plus the li as t
+    calculate the t plus the lb as t
+    do "ix.byte" with the t as z
+  otherwise
+    calculate the t plus the lb as t
+    do "ix.byte" with the t as z
+  if the mode is 64
+    do "ix.byte" with the dist as z
+  if the mode is 128
+    do "ix.four" with the dist as z
+  give back 1
+
+# add or and sub xor cmp: their number (the register field of the form with a number), or -1
+define "ix.alu" taking m
+  if the m is 0x616464, give back 0
+  if the m is 0x6f72, give back 1
+  if the m is 0x616e64, give back 4
+  if the m is 0x737562, give back 5
+  if the m is 0x786f72, give back 6
+  if the m is 0x636d70, give back 7
+  calculate 0 minus 1 as bad
+  give back the bad
+
+# instructions without operands: 1 when it was one of them
+define "ix.plain" taking m
+  if the m is 0x696e7433
+    do "ix.byte" with 204 as z
+    give back 1
+  if the m is 0x726574
+    do "ix.byte" with 195 as z
+    give back 1
+  if the m is 0x6e6f70
+    do "ix.byte" with 144 as z
+    give back 1
+  if the m is 0x737464
+    do "ix.byte" with 253 as z
+    give back 1
+  if the m is 0x636c64
+    do "ix.byte" with 252 as z
+    give back 1
+  if the m is 0x63716f
+    do "ix.byte" with 72 as z
+    do "ix.byte" with 153 as z
+    give back 1
+  if the m is 0x73797363616c6c
+    do "ix.byte" with 15 as z
+    do "ix.byte" with 5 as z
+    give back 1
+  remember 0 as op
+  if the m is 0x73746f7362
+    remember 170 as op
+  if the m is 0x6d6f767362
+    remember 164 as op
+  if the m is 0x636d707362
+    remember 166 as op
+  if the m is 0x73746f7371
+    remember 171 as op
+  if the m is 0x6d6f767371
+    remember 165 as op
+  if the op is 0, give back 0
+  calculate the m and bits 255 as t
+  if the t is 113
+    do "ix.byte" with 72 as z
+  do "ix.byte" with the op as z
+  give back 1
+
+# a jump: op is the short opcode (0x70 plus the condition, or 0xeb)
+define "ix.jump" taking op
+  do "ix.get" with 1 as target
+  do "ix.get" with 34 as k
+  if the k is at least 1000, give back 0
+  calculate the k plus 1 as t
+  do "ix.put" with 34 and the t as z
+  calculate the k plus 256 as kp
+  do "asm.st" with 0 as here
+  do "ix.get" with 36 as pass
+  if the pass is 2
+    if the target is less than 0, give back 0
+  if the byte at the kp of ix_mem is 0
+    calculate the here plus 2 as t
+    calculate the target minus the t as d
+    if the pass is 2
+      do "ix.small" with the d as small
+      if the small is 0
+        put the byte 1 at the kp of ix_mem
+        do "ix.put" with 35 and 1 as z
+    do "ix.byte" with the op as z
+    do "ix.byte" with the d as z
+    give back 1
+  if the op is 235
+    do "ix.byte" with 233 as z
+    calculate the here plus 5 as t
+  otherwise
+    do "ix.byte" with 15 as z
+    calculate the op plus 16 as op
+    do "ix.byte" with the op as z
+    calculate the here plus 6 as t
+  calculate the target minus the t as d
+  do "ix.four" with the d as z
+  give back 1
+
+# one instruction, its name in text i to j, its operands up to e: 1, or 0 when it is not known
+define "ix.one" taking text, i, j and e
+  do "asm.pack" with the text, the i and the j as m
+  # rep is a byte before another instruction
+  if the m is 0x726570
+    do "ix.byte" with 243 as z
+    do "asm.skip" with the text, the j and the e as i
+    do "asm.idend" with the text, the i and the e as j
+    do "asm.pack" with the text, the i and the j as m
+    do "ix.plain" with the m as ok
+    give back the ok
+  do "ix.operands" with the text, the j and the e as n
+  if the n is less than 0, give back 0
+  if the n is 0
+    do "ix.plain" with the m as ok
+    give back the ok
+  do "ix.get" with 0 as k1
+  do "ix.get" with 1 as v1
+  do "ix.get" with 6 as w1
+  do "ix.get" with 10 as k2
+  do "ix.get" with 11 as v2
+  do "ix.get" with 16 as w2
+  remember 0 as w
+  if the k1 is 1
+    remember 1 as w
+  if the w1 is 8
+    remember 1 as w
+  if the k1 is 6
+    if the k2 is 1
+      remember 1 as w
+  do "ix.put" with 31 and the w as z
+  do "ix.put" with 33 and 0 as z
+  # sil, dil, bpl and spl exist only with the prefix
+  remember 0 as force
+  if the k1 is 3
+    if the v1 is at least 4
+      remember 1 as force
+  if the k2 is 3
+    if the v2 is at least 4
+      remember 1 as force
+  do "ix.put" with 32 and the force as z
+  remember the byte at the i of text as c
+  calculate the i plus 1 as i1
+  if the n is 1
+    if the k1 is 7
+      if the m is 0x6a6d70
+        do "ix.jump" with 235 as ok
+        give back the ok
+      if the c is 106
+        do "asm.pack" with the text, the i1 and the j as cm
+        do "ix.cond" with the cm as cc
+        if the cc is less than 0, give back 0
+        calculate the cc plus 112 as op
+        do "ix.jump" with the op as ok
+        give back the ok
+      give back 0
+    # push, pop, jmp and call are 64 bit without the prefix
+    if the m is 0x70757368
+      do "ix.put" with 31 and 0 as z
+      if the k1 is 5
+        do "ix.small" with the v1 as small
+        if the small is 1
+          do "ix.byte" with 106 as z
+          do "ix.byte" with the v1 as z
+          give back 1
+        do "ix.byte" with 104 as z
+        do "ix.four" with the v1 as z
+        give back 1
+      if the k1 is 6
+        do "ix.rm" with 255, 6 and 0 as z
+        give back 1
+    remember 0 as op
+    if the m is 0x70757368
+      remember 80 as op
+    if the m is 0x706f70
+      remember 88 as op
+    if the op is more than 0
+      if the k1 is not 1, give back 0
+      if the v1 is at least 8
+        do "ix.byte" with 65 as z
+      calculate the v1 and bits 7 as t
+      calculate the op plus the t as op
+      do "ix.byte" with the op as z
+      give back 1
+    if the m is 0x6a6d70
+      do "ix.put" with 31 and 0 as z
+      do "ix.rm" with 255, 4 and 0 as z
+      give back 1
+    if the m is 0x63616c6c
+      if the k1 is 5, give back 0
+      do "ix.put" with 31 and 0 as z
+      do "ix.rm" with 255, 2 and 0 as z
+      give back 1
+    if the k1 is at least 4
+      if the k1 is not 6, give back 0
+    # set and a condition: one byte
+    if the j is more than the i1
+      calculate the i plus 3 as i3
+      do "asm.pack" with the text, the i and the i3 as cm
+      if the cm is 0x736574
+        do "asm.pack" with the text, the i3 and the j as cm
+        do "ix.cond" with the cm as cc
+        if the cc is less than 0, give back 0
+        if the k1 is not 3, give back 0
+        do "ix.put" with 33 and 1 as z
+        calculate the cc plus 144 as op
+        do "ix.rm" with the op, 0 and 0 as z
+        give back 1
+    if the k1 is 3, give back 0
+    if the k1 is 6
+      if the w1 is less than 4, give back 0
+    remember 0 as op
+    remember 0 as f
+    if the m is 0x696e63
+      remember 255 as op
+    if the m is 0x646563
+      remember 255 as op
+      remember 1 as f
+    if the m is 0x6e6f74
+      remember 247 as op
+      remember 2 as f
+    if the m is 0x6e6567
+      remember 247 as op
+      remember 3 as f
+    if the m is 0x6d756c
+      remember 247 as op
+      remember 4 as f
+    if the m is 0x646976
+      remember 247 as op
+      remember 6 as f
+    if the m is 0x69646976
+      remember 247 as op
+      remember 7 as f
+    if the op is 0, give back 0
+    do "ix.rm" with the op, the f and 0 as z
+    give back 1
+  if the n is not 2, give back 0
+  # both operands of the same width, unless the instruction says otherwise
+  remember 0 as same
+  if the k1 is the k2
+    if the k1 is less than 4
+      remember 1 as same
+  remember 0 as byte8
+  if the k1 is 3
+    remember 1 as byte8
+  if the k2 is 3
+    remember 1 as byte8
+  # a number after the distance would move the end of the instruction: no piece needs it
+  if the k1 is 6
+    if the k2 is 5
+      do "ix.get" with 2 as base
+      if the base is 33, give back 0
+  do "ix.alu" with the m as alu
+  remember 0 as op
+  if the alu is at least 0
+    calculate the alu times 8 as op
+    calculate the op plus 1 as op
+  if the m is 0x6d6f76
+    remember 137 as op
+  if the m is 0x74657374
+    remember 133 as op
+  if the op is more than 0
+    if the k2 is at least 1
+      if the k2 is at most 3
+        remember the same as ok
+        if the k1 is 6
+          remember 1 as ok
+        if the ok is 0, give back 0
+        calculate the op minus the byte8 as op
+        do "ix.rm" with the op, the v2 and 0 as z
+        give back 1
+    if the k2 is 6
+      if the k1 is more than 3, give back 0
+      if the m is 0x74657374, give back 0
+      calculate the op plus 2 as op
+      calculate the op minus the byte8 as op
+      do "ix.rm" with the op, the v1 and 10 as z
+      give back 1
+    if the k2 is not 5, give back 0
+    if the byte8 is 1, give back 0
+    if the k1 is more than 3
+      if the k1 is not 6, give back 0
+      if the w1 is less than 4, give back 0
+    if the m is 0x6d6f76
+      if the k1 is 2
+        if the v1 is at least 8
+          do "ix.byte" with 65 as z
+        calculate the v1 and bits 7 as t
+        calculate the t plus 184 as t
+        do "ix.byte" with the t as z
+        do "ix.four" with the v2 as z
+        give back 1
+      do "ix.rm" with 199, 0 and 0 as z
+      do "ix.four" with the v2 as z
+      give back 1
+    if the alu is less than 0, give back 0
+    do "ix.small" with the v2 as small
+    if the small is 1
+      do "ix.rm" with 131, the alu and 0 as z
+      do "ix.byte" with the v2 as z
+      give back 1
+    if the k1 is not 6
+      if the v1 is 0
+        if the w is 1
+          do "ix.byte" with 72 as z
+        calculate the op plus 4 as op
+        do "ix.byte" with the op as z
+        do "ix.four" with the v2 as z
+        give back 1
+    do "ix.rm" with 129, the alu and 0 as z
+    do "ix.four" with the v2 as z
+    give back 1
+  if the m is 0x6c6561
+    if the k2 is not 6, give back 0
+    if the k1 is more than 2, give back 0
+    do "ix.rm" with 141, the v1 and 10 as z
+    give back 1
+  remember 0 as f
+  if the m is 0x73686c
+    remember 4 as f
+  if the m is 0x736872
+    remember 5 as f
+  if the m is 0x736172
+    remember 7 as f
+  if the f is more than 0
+    if the k1 is more than 2, give back 0
+    if the k2 is 3
+      if the v2 is not 1, give back 0
+      do "ix.rm" with 211, the f and 0 as z
+      give back 1
+    if the k2 is not 5, give back 0
+    if the v2 is 1
+      do "ix.rm" with 209, the f and 0 as z
+      give back 1
+    do "ix.rm" with 193, the f and 0 as z
+    do "ix.byte" with the v2 as z
+    give back 1
+  # the second opcode page
+  do "ix.put" with 33 and 1 as z
+  if the m is 0x6d6f76757073
+    if the k1 is 4
+      do "ix.rm" with 16, the v1 and 10 as z
+      give back 1
+    if the k2 is not 4, give back 0
+    if the k1 is not 6, give back 0
+    do "ix.put" with 31 and 0 as z
+    do "ix.rm" with 17, the v2 and 0 as z
+    give back 1
+  if the m is 0x786f727073
+    if the k1 is not 4, give back 0
+    if the k2 is not 4, give back 0
+    do "ix.rm" with 87, the v1 and 10 as z
+    give back 1
+  if the k1 is more than 2, give back 0
+  if the m is 0x6d6f767a78
+    if the k2 is 6
+      if the w2 is not 1, give back 0
+    otherwise
+      if the k2 is not 3, give back 0
+    do "ix.rm" with 182, the v1 and 10 as z
+    give back 1
+  if the k2 is 6
+    remember 1 as same
+  if the same is 0, give back 0
+  if the m is 0x696d756c
+    do "ix.rm" with 175, the v1 and 10 as z
+    give back 1
+  calculate the i plus 4 as i4
+  if the i4 is less than the j
+    do "asm.pack" with the text, the i and the i4 as cm
+    if the cm is 0x636d6f76
+      do "asm.pack" with the text, the i4 and the j as cm
+      do "ix.cond" with the cm as cc
+      if the cc is less than 0, give back 0
+      calculate the cc plus 64 as op
+      do "ix.rm" with the op, the v1 and 10 as z
+      give back 1
+  give back 0
+
+# ".byte" and ".long": numbers joined by commas
+define "ix.data" taking text, p, e and four
+  remember 1 as going
+  repeat while the going is 1
+    do "asm.skip" with the text, the p and the e as p
+    do "asm.num" with the text, the p and the e as v
+    do "asm.st" with 5 as q
+    if the q is the p, give back 0
+    if the four is 1
+      do "ix.four" with the v as z
+    otherwise
+      do "ix.byte" with the v as z
+    do "asm.skip" with the text, the q and the e as p
+    remember 0 as going
+    if the p is less than the e
+      if the byte at the p of text is not 44, give back 0
+      calculate the p plus 1 as p
+      remember 1 as going
+  give back 1
+
+# one line: labels, then a data line or an instruction
+define "ix.line" taking text, lstart and e
+  do "ix.get" with 36 as pass
+  remember the lstart as i
+  remember 1 as going
+  repeat while the going is 1
+    remember 0 as going
+    do "asm.skip" with the text, the i and the e as i
+    if the i is at least the e, give back 1
+    do "asm.idend" with the text, the i and the e as j
+    if the j is less than the e
+      if the byte at the j of text is 58
+        if the pass is 1
+          do "asm.deflabel" with the text, the i and the j as z
+        calculate the j plus 1 as i
+        remember 1 as going
+  if the j is the i, give back 0
+  do "asm.pack" with the text, the i and the j as m
+  if the m is 0x2e62797465
+    do "ix.data" with the text, the j, the e and 0 as ok
+    give back the ok
+  if the m is 0x2e6c6f6e67
+    do "ix.data" with the text, the j, the e and 1 as ok
+    give back the ok
+  do "ix.one" with the text, the i, the j and the e as ok
+  give back the ok
+
+# the whole text once: pass 1 finds the labels, pass 2 checks the jumps. Gives -1, or the start of the line that is wrong
+define "ix.pass" taking text and pass
+  do "ix.put" with 36 and the pass as z
+  do "ix.put" with 34 and 0 as z
+  do "asm.set" with 0 and 0 as z
+  if the pass is 1
+    do "asm.set" with 2 and 0 as z
+  remember the length of the text as len
+  remember 0 as lstart
+  repeat while the lstart is less than the len
+    remember the lstart as e
+    remember 1 as going
+    repeat while the going is 1
+      remember 0 as going
+      if the e is less than the len
+        remember the byte at the e of text as c
+        remember 1 as going
+        if the c is 10
+          remember 0 as going
+        if the c is 59
+          remember 0 as going
+        if the going is 1
+          calculate the e plus 1 as e
+    do "ix.line" with the text, the lstart and the e as ok
+    if the ok is 0
+      do "part of" with the text, the lstart and the e as line
+      do "join of" with "ERROR " and the line as msg
+      give back the msg
+    calculate the e plus 1 as lstart
+  give back ""
+
+define "ix.hex" taking text
+  remember 0 as k
+  repeat while the k is less than 1280
+    put the byte 0 at the k of ix_mem
+    calculate the k plus 1 as k
+  remember 1 as grew
+  repeat while the grew is 1
+    do "ix.put" with 35 and 0 as z
+    do "ix.pass" with the text and 1 as msg
+    if the length of the msg is more than 0, give back the msg
+    do "ix.pass" with the text and 2 as msg
+    if the length of the msg is more than 0, give back the msg
+    do "ix.get" with 35 as grew
+  do "asm.st" with 0 as n
+  if the n is more than 16384, give back "ERROR the text gives more than 16384 bytes"
+  calculate the n times 2 as size
+  make a buffer of the size bytes as hx
+  remember 0 as k
+  repeat while the k is less than the n
+    remember the byte at the k of ix_out as b
+    calculate the b shifted right by 4 as hi
+    calculate the b and bits 15 as lo
+    do "asm.digit" with the hi as c1
+    do "asm.digit" with the lo as c2
+    calculate the k times 2 as p
+    put the byte the c1 at the p of hx
+    calculate the p plus 1 as p
+    put the byte the c2 at the p of hx
+    calculate the k plus 1 as k
+  give back the hx

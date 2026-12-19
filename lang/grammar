@@ -10,7 +10,7 @@
 # drops comment lines before the model sees a block, so the model never reads or emits them.
 
 # Words that can never be a NAME (a table, field or held value).
-reserved the a an in with and is to of if or not there none all new body header path query each for otherwise it as from whose than more less must have missing empty contains number time true false unique defaulting starts at least most matches bearer token setting error among descending everything followed files length bits byte bytes buffer argument first file program current
+reserved the a an in with and is to of if or not there none all new body header path query each for otherwise it as from whose than more less must have missing empty contains number time true false unique defaulting starts at least most matches bearer token setting error among descending everything followed files length bits byte bytes buffer argument caller repeat while kept memory current program first file position part field address system background connection stack
 
 # ---- top level blocks
 top.serve          M0 := "serve" "on" "port" INT
@@ -22,11 +22,14 @@ top.before_path    M4 := "before" "requests" "to" PATH BODY
 top.on_error       M4 := "when" "something" "goes" "wrong" BODY
 top.start          M7 := "when" "the" "program" "starts" BODY
 top.define         M7 := "define" STRING "taking" params BODY
+top.define_none    M7 := "define" STRING BODY
 top.define_said    M7 := "define" STRING "said" "as" STRING "taking" params BODY
 top.use            M7 := "use" "the" NAME "plugin"
 top.remember_text  M7 := "remember" STRING "as" NAME
 top.remember_num   M7 := "remember" INT "as" NAME
 top.make_buffer    M7 := "make" "a" "buffer" "of" INT "bytes" "as" NAME
+# 0.2 lang
+top.table_memory   M7 := "there" "is" "a" "table" NAME "with" fields "," "kept" "in" "memory"
 top.cors           M6 := "allow" "requests" "from" STRING
 
 method.get         M0 := "GETs"
@@ -45,6 +48,8 @@ stmt.for_each      M5 := "for" "each" NAME "in" NAME BODY
 stmt.for_each_body M7 := "for" "each" NAME "in" "the" NAME "in" "the" "body" BODY
 stmt.for_each_list M7 := "for" "each" NAME "in" "the" NAME BODY
 stmt.for_range     M7 := "for" "each" NAME "from" value "to" value BODY
+# 0.2 lang
+stmt.repeat_while  M7 := "repeat" "while" conds BODY
 
 # ---- actions (one line, no body)
 act.reply_with         M0 := "reply" "with" value
@@ -78,6 +83,8 @@ act.minus              M5 := "calculate" value "minus" value "as" NAME
 act.times              M5 := "calculate" value "times" value "as" NAME
 act.remember           M7 := "remember" value "as" NAME
 act.divided_by         M7 := "calculate" value "divided" "by" value "as" NAME
+act.round           M7 := "round" value "to" INT "decimals" "as" NAME
+act.round_one       M7 := "round" value "to" INT "decimal" "as" NAME
 act.remainder          M7 := "calculate" value "remainder" value "as" NAME
 act.and_bits           M7 := "calculate" value "and" "bits" value "as" NAME
 act.or_bits            M7 := "calculate" value "or" "bits" value "as" NAME
@@ -86,6 +93,10 @@ act.shift_left         M7 := "calculate" value "shifted" "left" "by" value "as" 
 act.shift_right        M7 := "calculate" value "shifted" "right" "by" value "as" NAME
 act.make_buffer        M7 := "make" "a" "buffer" "of" value "bytes" "as" NAME
 act.put_byte           M7 := "put" "the" "byte" value "at" value "of" NAME
+# 0.2 prim (tagged M7: the grammar tool knows M0 to M7)
+act.set_field_named    M7 := "set" "the" "field" "named" value "of" "the" NAME "to" value
+act.set_field_named_new M7 := "set" "the" "field" "named" value "of" "the" "new" NAME "to" value
+act.copy_bytes         M7 := "copy" value "bytes" "from" value "of" NAME "to" value "of" NAME
 act.read_file          M7 := "read" "the" "bytes" "of" "the" "file" value "as" NAME
 act.write_file         M7 := "write" value "to" "the" "file" value
 act.write_part         M7 := "write" "the" "first" value "bytes" "of" value "to" "the" "file" value
@@ -95,6 +106,21 @@ act.add_row            M7 := "add" "a" "row" "to" NAME "with" cells
 act.give_back          M7 := "give" "back" value
 act.do                 M7 := "do" STRING "with" args
 act.do_as              M7 := "do" STRING "with" args "as" NAME
+act.do_none            M7 := "do" STRING
+act.do_as_none         M7 := "do" STRING "as" NAME
+# 0.2 loop (event loop shapes G10 to G13; at most six values after `with` for `ask`, checked by refc and the validators)
+act.sys_call           M7 := "ask" "the" "system" "for" "call" INT "as" NAME
+act.sys_call_with      M7 := "ask" "the" "system" "for" "call" INT "with" args "as" NAME
+act.wait_seconds       M7 := "wait" value "seconds"
+act.wait_read          M7 := "wait" "until" value "can" "be" "read" "," "at" "most" value "seconds"
+act.wait_write         M7 := "wait" "until" value "can" "be" "written" "," "at" "most" value "seconds"
+act.start_bg           M7 := "start" STRING "in" "the" "background"
+act.start_bg_with      M7 := "start" STRING "in" "the" "background" "with" args
+act.take_over          M7 := "take" "over" "the" "connection" "as" NAME
+act.make_stack         M7 := "make" "a" "stack" "of" value "bytes" "as" NAME
+act.make_stack_for     M7 := "make" "a" "stack" "of" value "bytes" "for" STRING "as" NAME
+act.switch_stack       M7 := "switch" "from" "the" "stack" "in" NAME "to" "the" "stack" "in" NAME
+act.fail_with          M7 := "fail" "with" "the" "message" value
 act.sort               M5 := "sort" "the" NAME "by" NAME
 act.sort_desc          M5 := "sort" "the" NAME "by" NAME "descending"
 act.random             M6 := "make" "a" "random" "code" "of" INT "characters" "as" NAME
@@ -125,6 +151,15 @@ value.bearer       M6 := "the" "bearer" "token"
 value.env          M6 := "the" "setting" STRING
 value.byte_at      M7 := "the" "byte" "at" value "of" NAME
 value.length       M7 := "the" "length" "of" value
+# 0.2 prim (tagged M7: the grammar tool knows M0 to M7)
+value.position     M7 := "the" "position" "of" value "in" value "from" value
+value.find_one_of  M7 := "the" "position" "in" value "from" value "of" "the" "first" "byte" "that" "is" "one" "of" value
+value.find_not_one_of M7 := "the" "position" "in" value "from" value "of" "the" "first" "byte" "that" "is" "not" "one" "of" value
+value.part         M7 := "the" "part" "of" value "from" value "to" value
+value.caller_address M7 := "the" "address" "of" "the" "caller"
+value.dot_sum M7 := "the" "sum" "of" value "products" "of" "the" "half" "words" "at" value "of" NAME "and" "the" "words" "at" value "of" NAME
+value.field_named  M7 := "the" "field" "named" value "of" "the" NAME
+value.field_named_new M7 := "the" "field" "named" value "of" "the" "new" NAME
 value.argument     M7 := "the" "argument" value
 value.hex          M7 := HEX
 
@@ -144,7 +179,21 @@ cond.matches       M6 := value "matches" value
 
 # ---- helpers
 where.is           M3 := "whose" NAME "is" value
-where.two          M5 := "whose" NAME "is" value "and" NAME "is" value
+# (0.1.1 where.two, `whose A is V and B is W`, is where.list with two tests: same words, same chunks)
+where.less         M7 := "whose" NAME "is" "less" "than" value
+where.more         M7 := "whose" NAME "is" "more" "than" value
+where.has          M7 := "whose" NAME "contains" value
+# 0.2 where list (17 Dec 2026): two or more tests, any kind each, all joined by `and` or all by `or`; a two-test `is` pair is the 0.1.1 sentence
+where.list         M7 := "whose" wtest "and" wands
+where.list_or      M7 := "whose" wtest "or" wors
+wtest.is           M7 := NAME "is" value
+wtest.less         M7 := NAME "is" "less" "than" value
+wtest.more         M7 := NAME "is" "more" "than" value
+wtest.has          M7 := NAME "contains" value
+wands.one          M7 := wtest
+wands.more         M7 := wtest "and" wands
+wors.one           M7 := wtest
+wors.more          M7 := wtest "or" wors
 fields.one         M3 := field
 fields.two         M3 := field "and" field
 fields.more        M3 := field "," fields

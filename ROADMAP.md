@@ -1,54 +1,80 @@
 # Roadmap
 
-Neno is a language for backend servers that reads like English, and its compiler is a small model. The goal of
-the 0.x line: you write what the server should do, and the model writes the whole program.
+Neno is a language for backend servers that reads like English, and its compiler is a small model. The goal:
+you write what the server should do, and the model writes the whole program.
 
 How it moves:
-- The language is **extended, never changed**: a program that builds today builds on every later version, with one exception: a word the language starts to use can no longer be a name. 0.1.1 reserves ten (listed in [docs/compatibility.md](docs/compatibility.md)).
+- The language is **extended, never changed**: a program that builds today builds on every later version.
 - The model stays **small** (about half a million parameters). A new version is the same size, trained on more.
 - Every version passes the same **gate** before release: thousands of programs compiled and compared byte for
   byte with the reference, and the numbers are published.
+- The model writes every byte of the program's code. The shell reads, names, checks, places and links.
 
-![Neno roadmap: 0.1 and 0.1.1 released, 0.2 the model writes the whole program, then more chips](docs/img/roadmap.svg)
+![Neno roadmap: 0.2 is out, 0.2.1 next, then 0.2.2, then 0.3](docs/img/roadmap.svg)
 
 ## By version
 
-| Area | 0.1 (released) | 0.1.1 (released) | 0.2 | After 0.2 |
+| Area | 0.2 (out) | 0.2.1 (next) | 0.2.2 | 0.3 |
 |---|---|---|---|---|
-| **Who writes the program** | the model writes the code for every line; a small C runtime is linked in | | the model writes the whole program | |
-| **Language** | routes, typed tables, find / add / change / remove, conditions, text, JSON replies, files | variables, `calculate`, lists with `for each`, bytes and files, `define` for your own phrases | `repeat while`, exact decimals, `fits the pattern` | |
-| **Serving** | one program, one file, answers about 0.1 s after it starts | | event loop and keep-alive (`NENO_KEEPALIVE_SECS`) | |
-| **Data** | SQLite inside the program | | Neno's own store as the default storage plugin, with import from a 0.1 database | more storage plugins |
-| **Security** | password hashing, signed tokens, `before` rules, CORS | | the same, written by the model | |
-| **Plugins** | | `use the NAME plugin`, plugins written in Neno | `use the mail plugin`, `do "NAME" with ...`, every plugin pinned by hash | plugins written by the model |
-| **Where you build** | macOS on Apple silicon, Linux (x86-64, arm64), Windows 11 | | | |
-| **Where programs run** | macOS arm64, Linux arm64, Android arm64 | x86-64: a first translator written in Neno, checked on two test units | | x86-64 written by the model |
-| **Tools** | `neno build`, `run`, `dev`, `neno new` to start a project, one-line install on every system, sandboxed `run` | | | the `neno` tool itself written in Neno |
+| **Who writes the program** | the model writes the whole program: your lines and the routines under them. No C runtime, no C compiler | | | the model also reads the text of a small program |
+| **Language** | `for each`, `repeat while`, variables, `define` for your own phrases, exact decimals. Turing complete | longer lists written in the source, background tasks and timers | | |
+| **Storage** | Neno's own store, a default plugin written in Neno | | | |
+| **Plugins** | `use the NAME plugin`, every plugin locked by its sha256 | | | plugins that call system functions |
+| **Machines** | Linux arm64 and Linux x86-64 (the arm64 file also runs on Android) | macOS: the arm64 model and a Mac runtime layer. A model trained for x86-64 | Windows | apps of every kind on every platform |
+| **Tools** | `neno build`, `run`, `dev`, `test`, `lint`, one-line install that needs `curl` or `wget` and `tar` | `neno_build`, a tool coding agents call over MCP and HTTP. Parts of the `neno` tool written in Neno | the rest of the tool in Neno | a GGUF file that llama.cpp runs, and a thin layer written in Neno |
+| **Serving** | event loop and keep-alive | serving a folder of files from inside the program | | |
 
 A blank cell means the level of the column before it carries on.
 
-## 0.1 (released)
+## 0.2 (out)
 
-The first release: a 2 MB model file (504,704 parameters) and programs of about 1.3 MB with the database inside.
-Results are in [docs/safety.md](docs/safety.md) and [docs/benchmarks.md](docs/benchmarks.md).
+The model writes the whole program. The server, HTTP, JSON, storage, passwords and tokens are Neno programs
+that the model wrote, built together with yours. The assembler for arm64 and x86-64 and the linker are written
+in Neno too. Results are in [docs/safety.md](docs/safety.md) and [docs/benchmarks.md](docs/benchmarks.md), the
+changes in [CHANGELOG.md](CHANGELOG.md), and how it relates to 0.1 in [docs/compatibility.md](docs/compatibility.md).
 
-## 0.1.1 (released)
+## 0.2.1
 
-The language grows enough to write tools and plugins in Neno itself: variables, `calculate`, lists with
-`for each`, bytes and files, programs that run once, `define` for your own phrases, and plugins written in
-Neno. The model is still 504,704 parameters. Examples: three games and two tools in [examples/](examples/), one of them a
-translator that turns a built program into one for x86-64 chips (checked on two test units so far).
+- **Mac.** A Mac runtime layer on top of the arm64 model, so a program built for macOS on Apple silicon serves
+  requests.
+- **x86-64.** A model trained for x86-64. Until then an x86-64 program is the arm64 model's operations written
+  in x86-64 instructions, and the dedicated model replaces that when it scores at least as well on the gate.
+- **An agent tool.** `neno_build`: a tool that coding agents call over MCP and HTTP to build a Neno file.
+- **Docker.** An image for linux/amd64 beside linux/arm64.
+- **Serving.** The files of `serve the files in "folder"` inside the program.
+- **Language.** Longer lists written in the source, by lines such as `add these to the list`, and background
+  tasks and timers.
+- **Tools in Neno.** The linker, the program file writers, the line format, the validator, the linter and the
+  sha256 code written in Neno, byte for byte the same as the ones they replace.
+- **Design work for later targets.** System library calls from Neno (the way Windows and iOS programs reach the
+  system), a serverless request adapter, and a WebAssembly (WASI) target.
+- **Phones and watches.** Testing Linux arm64 programs on 64-bit Wear OS watches.
 
-## 0.2
+## 0.2.2
 
-The model-only edition. The model writes the whole program: sockets, HTTP, JSON, crypto and storage as well as
-your lines. The language gets `repeat while` and exact decimals, and plugins are pinned by hash.
-Programs written for 0.1 build on 0.2; [docs/compatibility.md](docs/compatibility.md) describes the two tracks.
+- **Windows.** A program file for Windows, with the system's own libraries called from Neno, and the x86-64 model.
+- **iOS.** An app that runs a Neno server, one screen with its address, tested on a phone.
+- **WebAssembly.** A release through the same operations: the browser, Node, Deno and Bun.
+- **The tool in Neno.** The test runner, the load tool and then the `neno` command itself.
 
-## After 0.2
+## 0.3
 
-- x86-64 programs written by the model directly.
-- The `neno` tool written in Neno.
-- More plugins: mail, queues, other databases.
+The model does more of the work itself. The plan:
+
+- **A model that reads the text.** Today the shell splits your source into lines and attaches the indented
+  lines under each line. In 0.3 the model reads the text of a small program and attaches them, one output per
+  program or block, for programs that sit well inside its reading window.
+- **A GGUF file.** The model as a `.gguf` file that llama.cpp runs, so `text in, program out` works with a
+  standard engine.
+- **A thin layer in Neno.** What stays outside the model is exact work: naming your texts, the checks, the
+  linking and the plugin lock. It is written in Neno, so the whole path is the model, llama.cpp and one
+  program built from Neno, with no Rust.
+- **First proof.** A 5 to 10 line terminal program with no server, built from the GGUF and compared byte for
+  byte with the build of the `neno` tool.
+- **Apps of every kind.** Plugins that call system functions, and sentences for a screen, text, a button, a
+  list and a text field, one plugin per system. Apps with no server on iOS, Android, Mac and Windows from
+  the same source.
+
+Programs written for 0.2 build on every later version.
 
 History is in [CHANGELOG.md](CHANGELOG.md).

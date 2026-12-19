@@ -5,11 +5,23 @@
  *
  * Build: cc -O2 -static runtime.c units.s -o app    (units.s and ops_gen.h come from the assembler)
  */
+#if defined(__APPLE__)               /* 0.2 loop: ucontext (tasks) needs these on macOS; on Linux _GNU_SOURCE gives it */
+#define _XOPEN_SOURCE 600
+#define _DARWIN_C_SOURCE
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+#else
+#define _GNU_SOURCE
+#endif
 #include <arpa/inet.h>
 #include <ctype.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <netinet/in.h>
+#include <netinet/tcp.h>
+#include <poll.h>
+#include <sys/mman.h>
+#include <ucontext.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -29,7 +41,8 @@ typedef struct frame { const unit *u; const char *sp; int ci; int last_if; struc
  * not an address) prints one line on stderr and the default is used. Zero is never "unlimited".
  * The list with what each one limits is in README.md ("Settings") and docs/limits.md. */
 static long set_max_body = 1L << 20, set_max_header_bytes = 16384, set_max_headers = 128, set_max_params = 32;
-static long set_max_url = 2048, set_max_reply_headers = 2048, set_max_stack = 16, set_max_held = 24, set_max_json_values = 256;
+static long set_max_url = 2048, set_max_reply_headers = 2048, set_max_stack = 16, set_max_held = 65536, set_max_json_values = 256;
+#define HELD_START 24                           /* held names a request starts with room for; the list grows up to NENO_MAX_HELD */
 static long set_max_befores = 256, set_max_cors_origin = 256, set_max_secret = 64, set_max_rows = 0;
 static long set_backlog = 128, set_timeout_secs = 5, set_token_days = 30, set_db_busy_ms = 2000, set_pbkdf_iterations = 10000;
 static long set_request_secs = 60, set_max_password = 1024, set_min_secret = 16, set_static_max_age = 0;
@@ -76,6 +89,7 @@ static void load_settings(void) {
     }
 }
 
+struct wtest { char field[48]; const char *val; int mode, join; };     /* 0.2 where list: mode 0 is, 1 less, 2 more, 3 has; join 0 and, 1 or (how it joins the tests before it) */
 typedef struct ctx {
     frame *f;
     int replied, status, flag, nv, failed;
@@ -89,16 +103,21 @@ typedef struct ctx {
     char **allocs; int nallocs, acap;         /* unescaped strings, freed after the request (no limit) */
     /* M3: held values, the last find / add, rows made as JSON (see m3.inc) */
     struct { char name[32], table[48]; const char *json; long long id; int found; } *held; int nheld;
-    const char *last_new, **jv; int njv, none;
+    const char *last_new, **jv; int njv, cjv, none;
     char fheld[32], ftable[48], ffield[48];
     /* language v3: a second find condition, the flag stack of and/or */
-    char f2field[48]; const char *f2val; int has2; int fst[8], nfs;
-    const char *bfn[16], *bfv[16]; int nbf;       /* body fields already read (json_field) */
+    struct wtest *wt; int nwt, cwt, wor;           /* 0.2 where list: the further tests of the pending find (grows without a cap), and a pending where_or */
+    int fst[8], nfs;                              /* the 0.1.x c_push flag stack (ABI v1 chains only; the 0.2 format never emits c_push) */
+    int wmode;                                    /* 0.2 req: 0 field = value, 1 less than, 2 more than, 3 contains (where_less, where_more, where_has) */
+    int pend_flag, pend_kind;                     /* 0.2 chain: the flag kept by c_and_next / c_or_next, and 0 none, 1 and, 2 or */
+    const char **bfn, **bfv; int nbf, cbf;       /* body fields already read (json_field); grows, so a body field is always recognised */
     const char *hash_src, *hash_out;              /* the last value hashed and its hash */
     /* 0.1.1: buffers (pointer, length), own phrase calls, the row being built, held names allowed (0 = the setting) */
     struct { const char *p; size_t n; } *bufs; int nbufs, bcap;
-    const char *cargs[16], *ret; int ncargs, indef, returning, depth; char callname[48];
+    const char *cargs[64], *ret;     /* MAX_DEF_PARAMS in m6.inc */ int ncargs, indef, returning, depth; char callname[48];
     void *rowb; int rown; int maxheld;
+    /* 0.2 loop: the connection was taken over, waits made so far, the caller address, the phrases running in this call chain (own recursion check) */
+    int taken; long waits; char caddr[64]; const void *dact[64];
 } ctx;
 static void track(ctx *c, char *p) {
     if (c->nallocs == c->acap) {
@@ -113,8 +132,8 @@ static void track(ctx *c, char *p) {
 static ctx *ctx_new(void) {
     ctx *c = calloc(1, sizeof *c);
     c->vs = calloc((size_t)set_max_stack, sizeof *c->vs);
-    c->held = calloc((size_t)set_max_held, sizeof *c->held);
-    c->jv = calloc((size_t)set_max_json_values, sizeof *c->jv);
+    c->held = calloc((size_t)HELD_START, sizeof *c->held); c->maxheld = HELD_START;
+    c->jv = calloc((size_t)set_max_json_values, sizeof *c->jv); c->cjv = (int)set_max_json_values;
     c->reply_hdrs = calloc((size_t)set_max_reply_headers, 1);
     c->target = calloc((size_t)set_max_url, 1);
     if (!c->vs || !c->held || !c->jv || !c->reply_hdrs || !c->target) { fprintf(stderr, "neno: out of memory for a request\n"); _exit(75); }
@@ -122,7 +141,7 @@ static ctx *ctx_new(void) {
 }
 static void ctx_free(ctx *c) {
     for (int i = 0; i < c->nallocs; i++) free(c->allocs[i]);
-    free(c->allocs); free(c->bufs); free(c->rowb); free(c->body); free(c->vs); free(c->held); free(c->jv); free(c->reply_hdrs); free(c->target); free(c->params); free(c->hdrs); free(c);
+    free(c->allocs); free(c->bufs); free(c->rowb); free(c->body); free(c->vs); free(c->held); free(c->jv); free(c->bfn); free(c->bfv); free(c->reply_hdrs); free(c->target); free(c->params); free(c->hdrs); free(c);
 }
 
 typedef void (*op_fn)(ctx *);
@@ -189,6 +208,7 @@ static void send_all(int fd, const char *p, size_t n) {
 static void cors_headers(ctx *c);
 static void finish_n(ctx *c, const char *body, size_t bl, const char *ctype) {
     if (c->replied) return;
+    if (c->taken) { c->replied = 1; return; }        /* 0.2 loop: the program has the connection, the core sends nothing */
     c->replied = 1;
     write_deadline = mono_now() + (double)set_request_secs;
     if (!c->status) c->status = 200;
@@ -397,12 +417,21 @@ static char *json_key(const char *json, const char *name) {          /* malloc'd
     return found;
 }
 static const char *json_field_in(ctx *c, const char *json, const char *name) { char *k = json_key(json, name); return k ? own(c, k) : NULL; }
-/* The same body field read twice in one request gives the same pointer (the first 16 names), so a value that was hashed
+/* The same body field read twice in one request gives the same pointer (every name), so a value that was hashed
  * can be recognised when the body is stored (see op_hash_as and add_row): the plain password is never written to the database. */
 static const char *json_field(ctx *c, const char *name) {
     for (int i = 0; i < c->nbf; i++) if (!strcmp(c->bfn[i], name)) return c->bfv[i];
     const char *v = json_field_in(c, c->body, name);
-    if (v && c->nbf < 16) { c->bfn[c->nbf] = name; c->bfv[c->nbf++] = v; }
+    if (v) {
+        if (c->nbf >= c->cbf) {
+            int nc = c->cbf ? c->cbf * 2 : 16; const char **a = realloc(c->bfn, sizeof *a * (size_t)nc), **b = realloc(c->bfv, sizeof *b * (size_t)nc);
+            if (a) c->bfn = a;
+            if (b) c->bfv = b;
+            if (!a || !b) { c->failed = 1; return v; }
+            c->cbf = nc;
+        }
+        c->bfn[c->nbf] = name; c->bfv[c->nbf++] = v;
+    }
     return v;
 }
 static void op_v_body_field(ctx *c) { push(c, json_field(c, unesc(c, take_str(c)))); }
@@ -424,8 +453,14 @@ static void op_c_not_equal(ctx *c) { const char *b = pop(c), *a = pop(c); c->fla
 static void op_c_more(ctx *c) { const char *b = pop(c), *a = pop(c); double x, y; c->flag = numeric(a, &x) && numeric(b, &y) && x > y; }
 static void op_c_less(ctx *c) { const char *b = pop(c), *a = pop(c); double x, y; c->flag = numeric(a, &x) && numeric(b, &y) && x < y; }
 static void op_c_contains(ctx *c) { const char *b = pop(c), *a = pop(c); c->flag = a && b && strstr(a, b) != NULL; }
+/* 0.2 chain: fold the join kept by the last c_and_next / c_or_next into the flag (the test that came after it) */
+static void fold_join(ctx *c) {
+    if (c->pend_kind) c->flag = c->pend_kind == 1 ? (c->pend_flag && c->flag) : (c->pend_flag || c->flag);
+    c->pend_kind = 0;
+}
 static void op_if_then(ctx *c) {
     const unit *k = take_kid(c);
+    fold_join(c);
     c->f->last_if = c->flag;
     if (c->flag && !c->replied) run_unit(c, k);
 }
@@ -472,6 +507,7 @@ static int under(const char *pat, const char *path) {
 #include "m3.inc"
 #include "m5.inc"
 #include "m6.inc"
+#include "loop.inc"
 
 #define X(name) static void unimpl_##name(ctx *c) { (void)c; fprintf(stderr, "neno runtime: op '" #name "' is not implemented in this runtime\n"); _exit(70); }
 NENO_OPS(X)
@@ -581,9 +617,9 @@ static void reject(ctx *c, int why) {
     }
 }
 
-static void serve_one(int fd) {
+static int serve_one(int fd, const char *addr) {      /* -> 1 when the connection was taken over (the caller must not close it) */
     ctx *c = ctx_new();
-    c->fd = fd;
+    c->fd = fd; snprintf(c->caddr, sizeof c->caddr, "%s", addr);
     struct timespec t0, t1;
     clock_gettime(CLOCK_MONOTONIC, &t0);
     const char *matched = NULL;
@@ -600,7 +636,8 @@ static void serve_one(int fd) {
         if (!c->replied && !matched && try_files(c)) matched = "(file)";
         if (!c->replied && !matched) try_405(c);
         if (c->failed && !c->replied) {                 /* a handler failed (M3 storage errors set the flag) */
-            c->status = 0; c->nv = 0; c->flag = 0;
+            if (c->taken) shutdown(c->fd, SHUT_RDWR);     /* 0.2 loop: the program has the connection, the core cannot answer 500; the end of the stream tells the client */
+            c->status = 0; c->nv = 0; c->flag = 0; c->pend_kind = 0;
             if (error_handler) run_unit(c, error_handler);
             if (!c->replied) { c->status = 500; finish(c, "internal error", "text/plain; charset=utf-8"); }
         }
@@ -612,7 +649,9 @@ static void serve_one(int fd) {
         printf("%s %s -> %d  route %s  %ld us\n", c->method, c->target, c->status, matched ? matched : "(none)", us);
         fflush(stdout);
     }
+    int was_taken = c->taken;
     ctx_free(c);
+    return was_taken;
 }
 
 int main(int argc, char **argv) {
@@ -623,6 +662,7 @@ int main(int argc, char **argv) {
     }
     load_settings();
     load_settings_011();
+    load_settings_loop();
     check_secret();
     signal(SIGPIPE, SIG_IGN);
 #define X(name) optable[OP_##name] = unimpl_##name;
@@ -643,7 +683,7 @@ int main(int argc, char **argv) {
     optable[OP_v_it] = op_v_it; optable[OP_c_none] = op_c_none; optable[OP_reply_json] = op_reply_json;
     optable[OP_find_one_begin] = op_find_one_begin; optable[OP_find_one_end] = op_find_one_end; optable[OP_find_all] = op_find_all;
     optable[OP_find_all_begin] = op_find_all_begin; optable[OP_find_all_end] = op_find_all_end; optable[OP_add_to] = op_add_to;
-    register_m5(); register_m6();
+    register_m5(); register_m6(); register_loop();
     optable[OP_update_begin] = op_update_begin; optable[OP_update_end] = op_update_end; optable[OP_remove_held] = op_remove_held;
     if (neno_abi_version != NENO_ABI_VERSION) { fprintf(stderr, "neno runtime: ABI version mismatch\n"); return 70; }
     ctx *boot = ctx_new();
@@ -651,11 +691,14 @@ int main(int argc, char **argv) {
     for (long i = 0; i < neno_unit_count; i++) run_unit(boot, neno_units[i]);
     for (int i = 0; i < nstarts; i++) {         /* `when the program starts`: once, in order, after every declaration */
         boot->nv = 0; boot->replied = 0;
-        run_unit(boot, starts[i]);
+        task *st = task_new(K_START);        /* 0.2 loop: a start block is a task, so it can wait; the next block starts when it has ended */
+        if (!st) { fprintf(stderr, "neno: out of memory for a task\n"); return 75; }
+        st->c = boot; st->u = starts[i];
+        sched_run(-1, st);
         if (boot->failed) { fflush(stdout); fprintf(stderr, "neno: a step of the program failed (see above)\n"); return 1; }
     }
     boot->nv = 0;
-    if (!port && nstarts) { fflush(stdout); return 0; }
+    if (!port && nstarts) { sched_run(-1, NULL); fflush(stdout); return 0; }      /* 0.2 loop: ends when the background tasks have ended too */
     if (!port) { fprintf(stderr, "neno: no 'serve on port' sentence\n"); return 72; }
     if (port < 1 || port > 65535) { fprintf(stderr, "neno: port %d is not between 1 and 65535\n", port); return 73; }
     int s = socket(AF_INET, SOCK_STREAM, 0), one = 1;
@@ -664,13 +707,7 @@ int main(int argc, char **argv) {
     inet_pton(AF_INET, set_bind, &a.sin_addr);       /* checked in load_settings */
     if (bind(s, (void *)&a, sizeof a) || listen(s, (int)set_backlog)) { perror("neno: bind"); return 71; }
     printf("neno: %d routes on port %d\n", nroutes, port); fflush(stdout);
-    for (;;) {
-        int k = accept(s, 0, 0);
-        if (k < 0) continue;
-        struct timeval tv = { .tv_sec = (time_t)set_timeout_secs, .tv_usec = 0 };      /* one idle or slow client must not freeze the server */
-        setsockopt(k, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
-        setsockopt(k, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
-        serve_one(k);
-        close(k);
-    }
+    fcntl(s, F_SETFL, fcntl(s, F_GETFL, 0) | O_NONBLOCK);
+    sched_run(s, NULL);                  /* 0.2 loop: accept, read and answer through the event loop (a request that never waits runs to its end at once, as before) */
+    return 0;
 }

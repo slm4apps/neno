@@ -28,43 +28,41 @@ When the model reads a line as a different correct line, the line it read is sho
 agree, the build stops:
 
 ```
-line 12: did you mean `reply with "hi"`? Add --yes to accept this reading.   | respond "hi"
+line 12: did you mean `LINE AS THE MODEL READ IT`? Add --yes to accept this reading.   | LINE AS YOU WROTE IT
 ```
 
 and after `--yes` (or once the reading is in the lock file) the build carries on and prints:
 
 ```
-line 12: note: read as `reply with "hi"`
+line 12: note: read as `LINE AS THE MODEL READ IT`
 ```
 
-These two messages show the form of the answer. A fixed reading is one you accept on purpose:
+These two messages show the form of the answer (the capitals stand for your line and the model's line). A wording the 0.2
+model was not taught, such as `respond "hi"`, is not rewritten: it gets "I could not understand this line", see below. A fixed reading is one you accept on purpose:
 `--yes` writes it to the lock file `FILE.neno.lock`, so you are not asked about the same line again
 with the same model.
 
 ## 2. A question
 
-Here is a real one. A file whose third line is written with a looser wording than the language uses:
+Here is a real one. `examples/notes-ui/notes.neno` has this line:
 
 ```
-serve on port 8080
-
-whenever a user opens /about
-  reply 200
+find the note in notes whose id is the id in the path and owner is the person
 ```
 
 and the build says:
 
 ```
-line 3: I am not sure I read this line right (lowest confidence 71%); did you mean a clearer or shorter wording? Check it with `neno build --show`, or add --yes to keep it as read.   | whenever a user opens /about
+line 40: I am not sure I read this line right (lowest confidence 46%); did you mean a clearer or shorter wording? Check it with `neno build --show`, or add --yes to keep it as read.   | find the note in notes whose id is the id in the path and owner is the person
 ```
 
 The exit code is 1 and nothing is built. Every other line of the file was read, and the build
 lists all the lines that need your confirmation in one pass.
 
-Another, from the line `show the page /about`:
+Another, from a line written with a looser wording than the language uses:
 
 ```
-line 3: I am not sure I read this line right (lowest confidence 48%); did you mean a clearer or shorter wording? Check it with `neno build --show`, or add --yes to keep it as read.   | show the page /about
+line 2: I am not sure I read this line right (lowest confidence 60%); did you mean a clearer or shorter wording? Check it with `neno build --show`, or add --yes to keep it as read.   | when someone visits /about
 ```
 
 What to do:
@@ -110,11 +108,19 @@ The source line was `when someone GET /x` (the method word is `GETs`). The model
 the word it expected, and the check noticed that this word is not in your line.
 
 ```
-line 2: I could not understand this line (output must start with <BIN>, <FIX> or <ASK>); did you mean a different wording?
+line 2: I am not sure I read this line right (lowest confidence 88%); did you mean a clearer or shorter wording? Check it with `neno build --show`, or add --yes to keep it as read.   | when someone GETs x
 ```
 
-The source line was `when someone GETs x` (a path must start with `/`). The model's output was not a
-piece of code at all.
+The source line was `when someone GETs x` (a path must start with `/`). The model's reading of the line was
+shaky, so the build stops and shows the line back. Only `--yes` keeps a reading as it is.
+
+```
+line 4: I could not understand this line (output must start with <BIN>, <FIX> or <ASK>); did you mean a different wording?
+```
+
+The source line was `reply with "hi".` (a full stop at the end). The model's output was not a piece of code at all.
+The same message starts with "the model wrote bytes that are no known chunk" when the output looks like code but is
+not made of chunks the shell knows, which is what `respond "hi"` gives once you add `--yes` (without it you are first asked about the shaky reading).
 
 ```
 line 3: the model left out part of this line (its quoted texts or numbers [3] are not used); did you mean a shorter line, or the same line split in two?
@@ -172,47 +178,6 @@ neno: junk.nmw: not a Neno model file (it does not start with the Neno model mar
 A build also prints notes that are not errors, for example
 `note: app.neno has no `serve on port 8080` sentence, so the program will stop when it starts`.
 They say what the build noticed, and the build goes on.
-
-### Plugins
-
-These stop the build with exit 2 and a message that starts with `neno:` (0.1.1). `NAME` is the plugin you wrote in `use the NAME plugin`:
-
-```
-neno: the NAME plugin was not found: looked for plugins/NAME.neno beside app.neno and in ~/.neno/plugins
-```
-
-Put the file next to your program, in a folder called `plugins`, or in `~/.neno/plugins`.
-
-```
-neno: the NAME plugin changed: PATH has sha256 HEX but the lock file says HEX
-```
-
-The plugin file is not the one the lock file pinned. If the change is yours, remove the line `plugin NAME HEX` from `app.neno.lock` and build again; the new content is pinned.
-
-```
-neno: the NAME plugin may only hold define blocks and `when the program starts` blocks; got: ...
-neno: the NAME plugin uses another plugin; plugins do not nest in 0.1.1
-```
-
-A plugin holds `define` blocks and `when the program starts` blocks only, and no `use` line.
-
-The note `note: app.neno has no `serve on port 8080` sentence, so the program will stop when it starts` is also printed for a program that runs once. It is expected there.
-
-## Answers a program sends when a step fails
-
-A step that cannot run (a byte outside 0 to 255, a path outside `NENO_FILES`, a loop past `NENO_MAX_LOOP`, a phrase that calls itself) prints one line on standard error that starts with `neno:`. In a `when the program starts` block the program then exits with 1. In a request handler the request fails. The lines:
-
-| Message (start) | Cause |
-|---|---|
-| `neno: put the byte: the byte is not a whole number from 0 to 255` | a byte outside 0 to 255 |
-| `neno: put the byte: the position is outside the buffer` | writing past the end of a buffer |
-| `neno: make a buffer: the size is not a whole number from 0 to NENO_MAX_BUFFER` | a buffer size that is negative, not whole or over `NENO_MAX_BUFFER` |
-| `neno: a loop ran past NENO_MAX_LOOP passes`, `neno: a loop would run past NENO_MAX_LOOP passes` | a `for each` with more passes than `NENO_MAX_LOOP` |
-| `neno: do: a phrase cannot run itself (recursion is not in 0.1)` | a phrase that calls itself, or calls too deep (64 levels) |
-| `neno: do: there is no phrase with that name (define it before it is used)` | `do "NAME"` with no `define "NAME"` |
-| `neno: write the file: it could not be written`, `neno: write the first N bytes: N is more than the length` | the file sentences |
-
-A path that starts with `/` or has a `..` part is refused: `neno: write the file: the path must be inside the files folder (no leading / and no ..)`, or `neno: read the bytes: ...` with the same words. Reading a file that is missing or too big gives none.
 
 ## Answers a built program sends
 

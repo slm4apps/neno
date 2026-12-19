@@ -1,0 +1,78 @@
+# Tests the start step sentences for files, settings and arguments (no server).
+# Covers writing and reading a file, writing only the first bytes, overwriting
+# with a shorter text, writing a number, writing an empty text and a held text,
+# plus the setting and argument words.
+use the test plugin
+
+define "is gone" taking v
+  remember 0 as g
+  if the v is the unset
+    remember 1 as g
+  give back the g
+
+when the program starts
+  write "hello world" to the file "t3_out.txt"
+  read the bytes of the file "t3_out.txt" as d1
+  remember the length of the d1 as n1
+  do "test.same" with "hello world writes 11 bytes", the n1 and 11 as x
+  remember the byte at 0 of d1 as c1
+  do "test.same" with "first byte of hello world is h", the c1 and 104 as x
+  remember the byte at 10 of d1 as c2
+  do "test.same" with "last byte of hello world is d", the c2 and 100 as x
+
+  remember "hello world" as msg
+  write the first 5 bytes of the msg to the file "t3_part.txt"
+  read the bytes of the file "t3_part.txt" as d2
+  remember the length of the d2 as n2
+  do "test.same" with "first five bytes give length 5", the n2 and 5 as x
+  remember the byte at 0 of d2 as c3
+  do "test.same" with "part first byte is h", the c3 and 104 as x
+  remember the byte at 1 of d2 as c4
+  do "test.same" with "part second byte is e", the c4 and 101 as x
+  remember the byte at 2 of d2 as c5
+  do "test.same" with "part third byte is l", the c5 and 108 as x
+  remember the byte at 4 of d2 as c6
+  do "test.same" with "part last byte of hello is o", the c6 and 111 as x
+
+  write "hi" to the file "t3_short.txt"
+  read the bytes of the file "t3_short.txt" as d3
+  remember the length of the d3 as n3
+  do "test.same" with "overwrite with shorter text gives 2", the n3 and 2 as x
+
+  remember 12345 as num
+  write the num to the file "t3_num.txt"
+  read the bytes of the file "t3_num.txt" as d4
+  remember the length of the d4 as n4
+  do "test.same" with "number 12345 writes 5 bytes", the n4 and 5 as x
+  remember the byte at 0 of d4 as c7
+  do "test.same" with "first byte of number is 1", the c7 and 49 as x
+
+  write "" to the file "t3_empty.txt"
+  read the bytes of the file "t3_empty.txt" as d5
+  remember the length of the d5 as n5
+  do "test.same" with "empty text gives length 0", the n5 and 0 as x
+
+  remember "green" as held
+  write the held to the file "t3_held.txt"
+  read the bytes of the file "t3_held.txt" as d6
+  remember the length of the d6 as n6
+  do "test.same" with "held text writes 5 bytes", the n6 and 5 as x
+  remember the byte at 0 of d6 as c8
+  do "test.same" with "held first byte is g", the c8 and 103 as x
+
+  remember the setting "HOME" as home
+  do "is gone" with the home as hg
+  do "test.same" with "HOME setting is not missing", the hg and 0 as x
+  remember 0 as hl
+  remember the length of the home as hlen
+  if the hlen is more than 0
+    remember 1 as hl
+  do "test.same" with "HOME setting has some length", the hl and 1 as x
+
+  remember the setting "NENO_NOT_SET_ANYWHERE" as nope
+  do "test.missing" with "unset setting is missing", the nope as x
+
+  remember the argument 1 as a1
+  do "test.missing" with "no argument 1 in a test", the a1 as x
+
+  do "test.done" as x

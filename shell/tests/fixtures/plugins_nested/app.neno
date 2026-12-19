@@ -1,0 +1,8 @@
+# app
+use the tally plugin
+use the small plugin
+use the tally plugin  
+
+when the program starts
+  do "small.count" with "[1,2]" as r
+  log the r

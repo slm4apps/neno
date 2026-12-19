@@ -1,7 +1,4 @@
 # the program `neno build app.neno` writes
 /app
-# a database file kept with NENO_DB
-*.db
-*.db-journal
-*.db-wal
-*.db-shm
+# the data file of the program (NENO_DB names another one)
+*.log

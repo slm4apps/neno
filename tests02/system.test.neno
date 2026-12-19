@@ -1,0 +1,60 @@
+# tests system file reads and writes, including empty data and refused paths
+# checks that written bytes can be read back and missing paths stay missing
+use the test plugin
+use the system plugin
+
+make a buffer of 5 bytes as hello
+make a buffer of 2 bytes as shortdata
+make a buffer of 1 bytes as emptydata
+
+when the program starts
+  put the byte 104 at 0 of hello
+  put the byte 101 at 1 of hello
+  put the byte 108 at 2 of hello
+  put the byte 108 at 3 of hello
+  put the byte 111 at 4 of hello
+  put the byte 104 at 0 of shortdata
+  put the byte 105 at 1 of shortdata
+
+  do "sys.read file" with "t_sys_never_written" as missing
+  do "test.missing" with "t_sys_missing_file" and the missing as x
+
+  do "sys.write file" with "t_sys_hello", the hello and 5 as wrote
+  do "sys.read file" with "t_sys_hello" as got
+  remember the length of the got as gotlen
+  do "test.same" with "t_sys_hello_length" and the gotlen and 5 as x
+  remember the byte at 0 of got as b
+  do "test.same" with "t_sys_hello_byte_0" and the b and 104 as x
+  remember the byte at 1 of got as b
+  do "test.same" with "t_sys_hello_byte_1" and the b and 101 as x
+  remember the byte at 2 of got as b
+  do "test.same" with "t_sys_hello_byte_2" and the b and 108 as x
+  remember the byte at 3 of got as b
+  do "test.same" with "t_sys_hello_byte_3" and the b and 108 as x
+  remember the byte at 4 of got as b
+  do "test.same" with "t_sys_hello_byte_4" and the b and 111 as x
+
+  do "sys.write file" with "t_sys_empty", the emptydata and 0 as wrote
+  do "sys.read file" with "t_sys_empty" as emptyread
+  remember the length of the emptyread as emptylen
+  do "test.same" with "t_sys_empty_length" and the emptylen and 0 as x
+
+  do "sys.write file" with "t_sys_overwrite", the hello and 5 as wrote
+  do "sys.write file" with "t_sys_overwrite", the shortdata and 2 as wrote
+  do "sys.read file" with "t_sys_overwrite" as shorter
+  remember the length of the shorter as shorterlen
+  do "test.same" with "t_sys_overwrite_length" and the shorterlen and 2 as x
+  remember the byte at 0 of shorter as b
+  do "test.same" with "t_sys_overwrite_byte_0" and the b and 104 as x
+  remember the byte at 1 of shorter as b
+  do "test.same" with "t_sys_overwrite_byte_1" and the b and 105 as x
+
+  do "sys.write file" with "t_sys_dir/../t_sys_refused", the hello and 5 as wrote
+  do "sys.read file" with "t_sys_dir/../t_sys_refused" as refused
+  do "test.missing" with "t_sys_dotdot_refused" and the refused as x
+
+  do "sys.write file" with "/t_sys_absolute", the hello and 5 as wrote
+  do "sys.read file" with "/t_sys_absolute" as absolute
+  do "test.missing" with "t_sys_leading_slash_refused" and the absolute as x
+
+  do "test.done" as x

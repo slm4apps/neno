@@ -1,0 +1,603 @@
+# lint: reads the text of a Neno program and corrects what cannot change its meaning: capitals and extra spaces. What might change it is only asked.
+# Text in, text out: it never compiles anything. Texts in quotes, paths and comments stay as written. The rules are the cases in tools/tests/lint02/lint_test.py.
+make a buffer of 2000000 bytes as lint_src
+make a buffer of 2100000 bytes as lint_out
+make a buffer of 400000 bytes as lint_msg
+make a buffer of 60000 bytes as lint_names
+make a buffer of 2000 bytes as lint_words
+make a buffer of 64 bytes as lint_w
+make a buffer of 64 bytes as lint_e
+make a buffer of 64 bytes as lint_state
+
+# numbers that all phrases share: 0 size of the output, 4 size of the messages, 8 size of the names, 12 size of the source, 16 size of the words, 20 line
+define "lint.get" taking k
+  remember 0 as v
+  remember 3 as i
+  repeat while the i is at least 0
+    calculate the k plus the i as p
+    calculate the v times 256 as v
+    calculate the v plus the byte at the p of lint_state as v
+    calculate the i minus 1 as i
+  give back the v
+
+define "lint.set" taking k and v
+  remember 0 as i
+  repeat while the i is less than 4
+    calculate the v and bits 255 as b
+    calculate the k plus the i as p
+    put the byte the b at the p of lint_state
+    calculate the v shifted right by 8 as v
+    calculate the i plus 1 as i
+  give back 0
+
+define "lint.out" taking c
+  do "lint.get" with 0 as n
+  put the byte the c at the n of lint_out
+  calculate the n plus 1 as n
+  do "lint.set" with 0 and the n as z
+  give back 0
+
+define "lint.msg" taking c
+  do "lint.get" with 4 as n
+  if the n is more than 399000, give back 0
+  put the byte the c at the n of lint_msg
+  calculate the n plus 1 as n
+  do "lint.set" with 4 and the n as z
+  give back 0
+
+define "lint.say" taking words
+  remember the length of the words as n
+  remember 0 as i
+  repeat while the i is less than the n
+    do "lint.msg" with the byte at the i of words as z
+    calculate the i plus 1 as i
+  give back 0
+
+define "lint.say_number" taking v
+  calculate the v remainder 10 as low
+  if the v is at least 10
+    # a division must come out even
+    calculate the v minus the low as high
+    calculate the high divided by 10 as high
+    do "lint.say_number" with the high as z
+  calculate the low plus 48 as low
+  do "lint.msg" with the low as z
+  give back 0
+
+# the first n bytes of a buffer as message, and as output
+define "lint.say_word" taking buf and n
+  remember 0 as i
+  repeat while the i is less than the n
+    do "lint.msg" with the byte at the i of buf as z
+    calculate the i plus 1 as i
+  give back 0
+
+define "lint.out_word" taking buf and n
+  remember 0 as i
+  repeat while the i is less than the n
+    do "lint.out" with the byte at the i of buf as z
+    calculate the i plus 1 as i
+  give back 0
+
+define "lint.lower" taking c
+  if the c is less than 65, give back the c
+  if the c is more than 90, give back the c
+  calculate the c plus 32 as c
+  give back the c
+
+# 1 for a letter or _, 2 for a digit, else 0
+define "lint.kind" taking c
+  if the c is 95, give back 1
+  if the c is less than 48, give back 0
+  if the c is less than 58, give back 2
+  do "lint.lower" with the c as c
+  if the c is less than 97, give back 0
+  if the c is more than 122, give back 0
+  give back 1
+
+# is the word in lint_w (lw bytes) the one in lint_e (le bytes)? fold 1: capitals do not count
+define "lint.same" taking lw, le and fold
+  if the lw is not the le, give back 0
+  remember 0 as i
+  repeat while the i is less than the lw
+    remember the byte at the i of lint_w as a1
+    remember the byte at the i of lint_e as b1
+    if the fold is 1
+      do "lint.lower" with the a1 as a1
+      do "lint.lower" with the b1 as b1
+    if the a1 is not the b1, give back 0
+    calculate the i plus 1 as i
+  give back 1
+
+# is the rest of lint_w from i the rest of lint_e from j?
+define "lint.rest" taking i, j, lw and le
+  calculate the lw minus the i as m
+  calculate the le minus the j as n
+  if the m is not the n, give back 0
+  repeat while the i is less than the lw
+    if the byte at the i of lint_w is not the byte at the j of lint_e, give back 0
+    calculate the i plus 1 as i
+    calculate the j plus 1 as j
+  give back 1
+
+# one letter wrong, missing, too many, or two letters swapped; a last s more or less is another word, not a mistake
+define "lint.near" taking lw and le
+  if the lw is less than 5, give back 0
+  if the le is less than 4, give back 0
+  remember 0 as i
+  remember 1 as go
+  repeat while the go is 1
+    remember 0 as go
+    if the i is less than the lw
+      if the i is less than the le
+        if the byte at the i of lint_w is the byte at the i of lint_e
+          calculate the i plus 1 as i
+          remember 1 as go
+  calculate the i plus 1 as i1
+  calculate the i plus 2 as i2
+  if the i1 is the lw
+    if the le is the i
+      if the byte at the i of lint_w is 115, give back 0
+  if the i1 is the le
+    if the lw is the i
+      if the byte at the i of lint_e is 115, give back 0
+  do "lint.rest" with the i1, the i, the lw and the le as ok
+  if the ok is 1, give back 1
+  do "lint.rest" with the i, the i1, the lw and the le as ok
+  if the ok is 1, give back 1
+  if the lw is not the le, give back 0
+  if the i is the lw, give back 0
+  do "lint.rest" with the i1, the i1, the lw and the le as ok
+  if the ok is 1, give back 1
+  if the i1 is the lw, give back 0
+  if the byte at the i of lint_w is not the byte at the i1 of lint_e, give back 0
+  if the byte at the i1 of lint_w is not the byte at the i of lint_e, give back 0
+  do "lint.rest" with the i2, the i2, the lw and the le as ok
+  give back the ok
+
+# looks for lint_w in a list of words with a space after each. mode 0: the same; 1: the same but for capitals; 2: near. The word found is in lint_e, its length comes back, 0 when there is none
+define "lint.find" taking list, size, lw and mode
+  remember 0 as p
+  remember 0 as le
+  repeat while the p is less than the size
+    remember the byte at the p of list as c
+    if the c is not 32
+      if the le is less than 60
+        put the byte the c at the le of lint_e
+        calculate the le plus 1 as le
+    if the c is 32
+      do "lint.same" with the lw, the le and 0 as hit
+      if the mode is 1
+        if the hit is 0
+          do "lint.same" with the lw, the le and 1 as hit
+        otherwise
+          remember 0 as hit
+      if the mode is 2
+        do "lint.near" with the lw and the le as hit
+      if the hit is 1, give back the le
+      remember 0 as le
+    calculate the p plus 1 as p
+  give back 0
+
+# how often the word in lint_w stands in the source
+define "lint.count" taking lw
+  do "lint.get" with 12 as size
+  remember 0 as p
+  remember 0 as le
+  remember 0 as found
+  repeat while the p is at most the size
+    remember 32 as c
+    if the p is less than the size
+      remember the byte at the p of lint_src as c
+    do "lint.kind" with the c as kind
+    if the kind is not 0
+      if the le is less than 60
+        put the byte the c at the le of lint_e
+        calculate the le plus 1 as le
+    if the kind is 0
+      if the le is the lw
+        do "lint.same" with the lw, the le and 0 as hit
+        calculate the found plus the hit as found
+      remember 0 as le
+    calculate the p plus 1 as p
+  give back the found
+
+# 1 when lint_w is the given word
+define "lint.is" taking words and lw
+  remember the length of the words as n
+  if the n is not the lw, give back 0
+  remember 0 as i
+  repeat while the i is less than the n
+    if the byte at the i of lint_w is not the byte at the i of words, give back 0
+    calculate the i plus 1 as i
+  give back 1
+
+define "lint.add_name" taking lw
+  do "lint.get" with 8 as size
+  do "lint.find" with the lint_names, the size, the lw and 0 as le
+  if the le is not 0, give back 0
+  if the size is more than 59900, give back 0
+  remember 0 as i
+  repeat while the i is less than the lw
+    put the byte the byte at the i of lint_w at the size of lint_names
+    calculate the size plus 1 as size
+    calculate the i plus 1 as i
+  put the byte 32 at the size of lint_names
+  calculate the size plus 1 as size
+  do "lint.set" with 8 and the size as z
+  give back 0
+
+# the message: how is "fixed " or "ask ", the middle stands between the two words
+define "lint.tell" taking how, middle, lw and le
+  do "lint.say" with the how as z
+  do "lint.get" with 20 as row
+  do "lint.say_number" with the row as z
+  do "lint.say" with ": " as z
+  do "lint.say_word" with the lint_w and the lw as z
+  do "lint.say" with the middle as z
+  do "lint.say_word" with the lint_e and the le as z
+  give back 0
+
+# writes one word. place 0: an ordinary place; 1: a name is made here; 2: a name is used here. data 1: the word before in or of, which may be a field name
+define "lint.word" taking lw, place and data
+  do "lint.get" with 8 as names
+  do "lint.get" with 16 as size
+  do "lint.find" with the lint_names, the names, the lw and 0 as le
+  if the le is not 0
+    if the place is not 1
+      do "lint.find" with the lint_names, the names, the lw and 1 as le
+      if the le is not 0
+        do "lint.tell" with "ask ", ", did you mean ", the lw and the le as z
+        do "lint.say" with "?\n" as z
+    do "lint.out_word" with the lint_w and the lw as z
+    give back 0
+  do "lint.find" with the lint_words, the size, the lw and 0 as le
+  if the le is not 0
+    do "lint.out_word" with the lint_w and the lw as z
+    give back 0
+  remember 0 as le
+  if the place is 0
+    do "lint.find" with the lint_words, the size, the lw and 1 as le
+  if the le is 0
+    do "lint.find" with the lint_names, the names, the lw and 1 as le
+    if the le is not 0
+      if the data is 1
+        do "lint.tell" with "ask ", ", did you mean ", the lw and the le as z
+        do "lint.say" with "?\n" as z
+        do "lint.out_word" with the lint_w and the lw as z
+        give back 0
+  if the le is not 0
+    do "lint.tell" with "fixed ", " -> ", the lw and the le as z
+    do "lint.say" with "\n" as z
+    do "lint.out_word" with the lint_e and the le as z
+    give back 0
+  do "lint.out_word" with the lint_w and the lw as z
+  do "lint.count" with the lw as found
+  if the found is more than 1, give back 0
+  if the place is 0
+    do "lint.find" with the lint_words, the size, the lw and 2 as le
+  if the le is 0
+    do "lint.find" with the lint_names, the names, the lw and 2 as le
+  if the le is not 0
+    do "lint.tell" with "ask ", ", did you mean ", the lw and the le as z
+    do "lint.say" with "?\n" as z
+  give back 0
+
+# is the next word of the source, from p, in or of?
+define "lint.data" taking p
+  do "lint.get" with 12 as size
+  calculate the p plus 3 as last
+  if the last is at least the size, give back 0
+  if the byte at the p of lint_src is not 32, give back 0
+  if the byte at the last of lint_src is not 32, give back 0
+  calculate the p plus 1 as p
+  remember the byte at the p of lint_src as a1
+  calculate the p plus 1 as p
+  remember the byte at the p of lint_src as b1
+  if the a1 is 105
+    if the b1 is 110, give back 1
+  if the a1 is 111
+    if the b1 is 102, give back 1
+  give back 0
+
+# the length of a decimal number written bare at p: digits, a point, digits (a minus sign before is part of it); 0 when there is none, or when it stands in a word, a name, a version (1.2.3) or a path
+define "lint.decimal" taking p
+  do "lint.get" with 12 as size
+  remember the p as q
+  if the p is more than 0
+    calculate the p minus 1 as b
+    remember the byte at the b of lint_src as prev
+    do "lint.kind" with the prev as pk
+    if the pk is not 0, give back 0
+    if the prev is 46, give back 0
+  if the byte at the q of lint_src is 45
+    calculate the q plus 1 as q
+  remember 0 as digits
+  remember 1 as go
+  repeat while the go is 1
+    remember 0 as go
+    if the q is less than the size
+      do "lint.kind" with the byte at the q of lint_src as qk
+      if the qk is 2
+        remember 1 as go
+        calculate the q plus 1 as q
+        calculate the digits plus 1 as digits
+  if the digits is 0, give back 0
+  if the q is at least the size, give back 0
+  if the byte at the q of lint_src is not 46, give back 0
+  calculate the q plus 1 as q
+  remember 0 as digits
+  remember 1 as go
+  repeat while the go is 1
+    remember 0 as go
+    if the q is less than the size
+      do "lint.kind" with the byte at the q of lint_src as qk
+      if the qk is 2
+        remember 1 as go
+        calculate the q plus 1 as q
+        calculate the digits plus 1 as digits
+  if the digits is 0, give back 0
+  if the q is less than the size
+    do "lint.kind" with the byte at the q of lint_src as qk
+    if the qk is not 0, give back 0
+    if the byte at the q of lint_src is 46, give back 0
+  calculate the q minus the p as len
+  give back the len
+
+# goes through the source once. write 0: collects the names; write 1: writes the output
+define "lint.pass" taking write
+  do "lint.get" with 12 as size
+  do "lint.set" with 20 and 1 as z
+  remember 0 as p
+  remember 1 as start
+  remember 0 as place
+  remember 0 as listing
+  remember 0 as extra
+  repeat while the p is less than the size
+    remember the byte at the p of lint_src as c
+    do "lint.kind" with the c as kind
+    remember 0 as done
+    # the end of a line
+    if the c is 10
+      if the write is 1
+        if the extra is 1
+          do "lint.say" with "fixed " as z
+          do "lint.get" with 20 as row
+          do "lint.say_number" with the row as z
+          do "lint.say" with ": extra spaces\n" as z
+        do "lint.out" with 10 as z
+      do "lint.get" with 20 as row
+      calculate the row plus 1 as row
+      do "lint.set" with 20 and the row as z
+      remember 1 as start
+      remember 0 as place
+      remember 0 as listing
+      remember 0 as extra
+      remember 1 as done
+      calculate the p plus 1 as p
+    # spaces: those before the first word stay, between words one stays, at the end of a line none
+    if the c is 32
+      remember 0 as run
+      remember 32 as d
+      repeat while the d is 32
+        calculate the run plus 1 as run
+        calculate the p plus 1 as p
+        remember 10 as d
+        if the p is less than the size
+          remember the byte at the p of lint_src as d
+      if the d is 10
+        remember 0 as run
+        remember 1 as extra
+      if the start is 0
+        if the run is more than 1
+          if the d is not 35
+            remember 1 as run
+            remember 1 as extra
+      if the write is 1
+        repeat while the run is more than 0
+          do "lint.out" with 32 as z
+          calculate the run minus 1 as run
+      remember 1 as done
+    # a comment goes to the end of the line, a path to the next space, a text to its closing mark
+    remember 0 as until
+    if the done is 0
+      if the c is 35
+        remember 10 as until
+      if the c is 47
+        remember 32 as until
+      if the c is 34
+        remember 34 as until
+    if the until is not 0
+      remember 0 as start
+      remember 0 as place
+      remember 1 as done
+      if the write is 1
+        do "lint.out" with the c as z
+      calculate the p plus 1 as p
+      remember 1 as go
+      if the p is at least the size
+        remember 0 as go
+      repeat while the go is 1
+        remember the byte at the p of lint_src as d
+        if the d is 10
+          remember 0 as go
+        if the d is the until
+          remember 0 as go
+        if the go is 1
+          if the write is 1
+            do "lint.out" with the d as z
+          calculate the p plus 1 as p
+          if the d is 92
+            if the until is 34
+              if the p is less than the size
+                if the write is 1
+                  do "lint.out" with the byte at the p of lint_src as z
+                calculate the p plus 1 as p
+        if the p is at least the size
+          remember 0 as go
+      if the until is 34
+        if the p is less than the size
+          if the byte at the p of lint_src is 34
+            if the write is 1
+              do "lint.out" with 34 as z
+            calculate the p plus 1 as p
+    # a bare decimal such as 2.5 is written in quotes: a text of digits and a point reads as a number everywhere a number may stand, and the model is taught whole numbers only
+    if the done is 0
+      remember 0 as maybe
+      if the kind is 2
+        remember 1 as maybe
+      if the c is 45
+        remember 1 as maybe
+      if the maybe is 1
+        do "lint.decimal" with the p as dlen
+        if the dlen is more than 0
+          if the write is 1
+            do "lint.say" with "fixed " as z
+            do "lint.get" with 20 as row
+            do "lint.say_number" with the row as z
+            do "lint.say" with ": " as z
+            remember 0 as k
+            repeat while the k is less than the dlen
+              calculate the p plus the k as q
+              do "lint.msg" with the byte at the q of lint_src as z
+              calculate the k plus 1 as k
+            do "lint.say" with " -> \"" as z
+            remember 0 as k
+            repeat while the k is less than the dlen
+              calculate the p plus the k as q
+              do "lint.msg" with the byte at the q of lint_src as z
+              calculate the k plus 1 as k
+            do "lint.say" with "\"\n" as z
+            do "lint.out" with 34 as z
+            remember 0 as k
+            repeat while the k is less than the dlen
+              calculate the p plus the k as q
+              do "lint.out" with the byte at the q of lint_src as z
+              calculate the k plus 1 as k
+            do "lint.out" with 34 as z
+          calculate the p plus the dlen as p
+          remember 0 as start
+          remember 0 as place
+          remember 1 as done
+    # a word, or a number with the letters in it
+    if the done is 0
+      if the kind is not 0
+        remember 0 as lw
+        remember the kind as d
+        repeat while the d is not 0
+          if the lw is less than 62
+            put the byte the byte at the p of lint_src at the lw of lint_w
+          calculate the lw plus 1 as lw
+          calculate the p plus 1 as p
+          remember 0 as d
+          if the p is less than the size
+            do "lint.kind" with the byte at the p of lint_src as d
+        remember 0 as plain
+        if the kind is 2
+          remember 1 as plain
+        if the lw is more than 60
+          remember 1 as plain
+        remember the place as now_place
+        if the listing is 1
+          remember 1 as now_place
+          do "lint.is" with "and" and the lw as hit
+          if the hit is 1
+            remember 0 as now_place
+        if the write is 0
+          if the now_place is 1
+            if the plain is 0
+              do "lint.add_name" with the lw as z
+        if the write is 1
+          if the plain is 0
+            do "lint.data" with the p as data
+            do "lint.word" with the lw, the now_place and the data as z
+          otherwise
+            remember the lw as k
+            repeat while the k is more than 0
+              calculate the p minus the k as q
+              do "lint.out" with the byte at the q of lint_src as z
+              calculate the k minus 1 as k
+        remember 0 as place
+        do "lint.is" with "the" and the lw as hit
+        if the hit is 1
+          remember 2 as place
+        do "lint.is" with "a" and the lw as hit
+        if the hit is 1
+          remember 2 as place
+        do "lint.is" with "an" and the lw as hit
+        if the hit is 1
+          remember 2 as place
+        do "lint.is" with "as" and the lw as hit
+        if the hit is 1
+          remember 1 as place
+        do "lint.is" with "each" and the lw as hit
+        if the hit is 1
+          remember 1 as place
+        do "lint.is" with "taking" and the lw as hit
+        if the hit is 1
+          remember 1 as listing
+        remember 0 as start
+        remember 1 as done
+    # anything else stays
+    if the done is 0
+      if the write is 1
+        do "lint.out" with the c as z
+      remember 0 as start
+      calculate the p plus 1 as p
+  if the write is 1
+    if the extra is 1
+      do "lint.say" with "fixed " as z
+      do "lint.get" with 20 as row
+      do "lint.say_number" with the row as z
+      do "lint.say" with ": extra spaces\n" as z
+  give back 0
+
+# writes size bytes of a buffer to a file (1 the output, 2 the messages); a write may take only a part
+define "lint.write" taking file_number, buf and size
+  remember 0 as p
+  repeat while the p is less than the size
+    remember 0 as n
+    make a buffer of 4096 bytes as part_buf
+    repeat while the n is less than 4096
+      calculate the p plus the n as q
+      if the q is less than the size
+        put the byte the byte at the q of buf at the n of part_buf
+        calculate the n plus 1 as n
+      otherwise
+        calculate the n plus 10000 as n
+    if the n is at least 10000
+      calculate the n minus 10000 as n
+    ask the system for call 64 with the file_number, the part_buf and the n as r
+    if the r is less than 1, give back 0
+    calculate the p plus the r as p
+  give back 0
+
+# reads the whole input, corrects it, writes the program to the output and what was seen to the error output
+define "lint.run" taking unused
+  remember "DELETEs GETs JSON PATCHes POSTs PUTs a add address all allow among an and argument as ask at back background be bearer before bits body buffer by byte bytes calculate call caller can characters code connection contains copy current decimal decimals decrease defaulting define descending divided do each empty error every everything fail false field file files find first for from give goes hash have header if in increase is it join kept least left length less log lowercase make matches memory message minus missing more most must named new none not number of on one or otherwise over page part path per plugin plus port position program put query random read redirect remainder remember remove repeat reply request requests right round row said seconds serve set setting shifted show sign slug someone something sort stack start starts stop switch system table take taking than that the there time times to token true unique until update use wait when while whose with write written wrong xor " as words
+  remember the length of the words as n
+  remember 0 as i
+  repeat while the i is less than the n
+    put the byte the byte at the i of words at the i of lint_words
+    calculate the i plus 1 as i
+  do "lint.set" with 16 and the n as z
+  make a buffer of 4096 bytes as in_buf
+  remember 0 as size
+  remember 1 as r
+  repeat while the r is more than 0
+    ask the system for call 63 with 0, the in_buf and 4096 as r
+    if the size is more than 1990000
+      remember 0 as r
+    remember 0 as i
+    repeat while the i is less than the r
+      put the byte the byte at the i of in_buf at the size of lint_src
+      calculate the size plus 1 as size
+      calculate the i plus 1 as i
+  do "lint.set" with 12 and the size as z
+  do "lint.pass" with 0 as z
+  do "lint.pass" with 1 as z
+  do "lint.get" with 0 as n
+  do "lint.write" with 1, the lint_out and the n as z
+  do "lint.get" with 4 as n
+  do "lint.write" with 2, the lint_msg and the n as z
+  give back 0

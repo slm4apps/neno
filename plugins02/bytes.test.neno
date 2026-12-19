@@ -1,0 +1,118 @@
+# Test of the bytes plugin: every line prints a result; a missing value prints an empty line. Compare with bytes.expect (made from the built in words in bytes.check.neno).
+use the bytes plugin
+
+when the program starts
+  remember "GET /todos/42?full=yes HTTP/1.1" as page
+  make a buffer of 4 bytes as raw
+  put the byte 65 at 0 of raw
+  put the byte 68 at 1 of raw
+  put the byte 66 at 2 of raw
+  put the byte 67 at 3 of raw
+
+  do "join of" with "foo" and "bar" as j1
+  log the j1
+  log the length of the j1
+  do "join of" with "" and "x" as j2
+  log the j2
+  do "join of" with the raw and "Z" as j3
+  log the length of the j3
+  log the byte at 2 of j3
+  log the byte at 4 of j3
+  do "join of" with "" and "" as j4
+  log the length of the j4
+
+  do "part of" with the page, 4 and 10 as p1
+  log the p1
+  do "part of" with the page, 0 and 0 as p2
+  log the length of the p2
+  do "part of" with the page, 10 and 4 as p3
+  log the p3
+  do "part of" with the page, 30 and 99 as p4
+  log the p4
+  do "part of" with the page, 24 and 32 as p5
+  log the p5
+  do "part of" with the raw, 1 and 3 as p6
+  log the length of the p6
+  log the byte at 1 of p6
+
+  make a buffer of 4 bytes as zz
+  put the byte 65 at 0 of zz
+  put the byte 66 at 2 of zz
+  do "part of" with the zz, 0 and 3 as z1
+  log the length of the z1
+  log the byte at 1 of z1
+  log the byte at 2 of z1
+  do "position of" with "B", the zz and 0 as z2
+  log the z2
+  do "first of" with the zz, 0 and "B" as z3
+  log the z3
+  do "first not of" with the zz, 0 and "A" as z4
+  log the z4
+
+  do "position of" with "HTTP", the page and 0 as q1
+  log the q1
+  do "position of" with "HTTP", the page and 25 as q2
+  log the q2
+  do "position of" with "/", the page and 5 as q3
+  log the q3
+  do "position of" with "", the page and 32 as q4
+  log the q4
+  do "position of" with "", the page and 33 as q5
+  log the q5
+  do "position of" with "1.1", the page and 0 as q6
+  log the q6
+  do "position of" with "1.2", the page and 0 as q7
+  log the q7
+  do "position of" with "aaa", "aaaa" and 1 as q8
+  log the q8
+
+  do "first of" with the page, 0 and "/ " as f1
+  log the f1
+  do "first of" with the page, 4 and "/ " as f2
+  log the f2
+  do "first of" with the page, 0 and "#" as f3
+  log the f3
+  do "first of" with the page, 0 and "" as f4
+  log the f4
+  do "first of" with the page, 32 and "1" as f5
+  log the f5
+  do "first of" with the page, 31 and "1" as f6
+  log the f6
+
+  do "first not of" with the page, 0 and "GET" as n1
+  log the n1
+  do "first not of" with "aaa", 0 and "a" as n2
+  log the n2
+  do "first not of" with "abc", 1 and "" as n3
+  log the n3
+  do "first not of" with "abc", 3 and "x" as n4
+  log the n4
+
+  do "part of" with the page, "2.5" and "7" as b1
+  log the length of the b1
+  do "part of" with the page, "2" and "x" as b2
+  log the length of the b2
+  do "part of" with the page, "" and "7" as b3
+  log the length of the b3
+  do "part of" with the page, "-1" and "7" as b4
+  log the length of the b4
+  do "part of" with the page, "-0" and "3" as b5
+  log the b5
+  do "part of" with the page, "007" and "0010" as b6
+  log the b6
+  do "part of" with the page, "+2" and "7" as b7
+  log the length of the b7
+  do "part of" with the page, "2" and "99999999999999999999" as b8
+  log the length of the b8
+  do "position of" with "T", the page and "x" as r1
+  log the r1
+  do "position of" with "T", the page and "" as r2
+  log the r2
+  do "position of" with "T", the page and "-1" as r3
+  log the r3
+  do "position of" with "T", the page and "1.5" as r4
+  log the r4
+  do "position of" with "T", the page and "-0" as r5
+  log the r5
+  do "position of" with "T", the page and "0003" as r6
+  log the r6

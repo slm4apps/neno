@@ -1,0 +1,18 @@
+# the parts of terminal that need no terminal; the buffer has the name of an input of the plugin on purpose
+use the test plugin
+use the terminal plugin
+
+make a buffer of 12 bytes as screen
+
+when the program starts
+  do "term.fill" with the screen, 12 and 46 as z
+  do "term.put" with the screen, 1 and "[o]" as z
+  do "term.number" with the screen, 5 and 1207 as z
+  do "test.same" with "drawn", the part of the screen from 0 to 12 and ".[o].01207.." as z
+  remember 0 as bad
+  for each i from 1 to 200
+    do "term.random" with 7 as r
+    if the r is more than 6
+      calculate the bad plus 1 as bad
+  do "test.same" with "random stays below the limit", the bad and 0 as z
+  do "test.done" as z

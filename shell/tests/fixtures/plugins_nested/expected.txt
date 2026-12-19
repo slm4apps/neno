@@ -1,0 +1,21 @@
+# app
+make a buffer of 4 bytes as tally_count
+remember 7 as tally_step
+remember "hi there" as tally_name
+
+define "tally.get"
+  remember the byte at 0 of tally_count as c
+  give back the c
+# small
+
+define "util.one"
+  give back 1
+
+define "small.count" taking doc
+  do "util.one" as n
+  do "tally.get" as t
+  give back the n
+
+when the program starts
+  do "small.count" with "[1,2]" as r
+  log the r

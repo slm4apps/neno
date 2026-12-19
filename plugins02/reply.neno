@@ -1,0 +1,407 @@
+# reply: turning values into reply bytes, written in Neno on top of make a buffer, the byte at, put the byte, join and calculate (no C routine is needed for it in 0.2).
+# It gives the same bytes as the C runtime (runtime/m3.inc sb_json, op_reply_json; runtime/m5.inc json_value, op_reply_json_in, op_reply_error; runtime/runtime.c reason, finish_n).
+# Every phrase gives back a text (join "" and the answer to hold a buffer as a text) except "reply.string", which gives a buffer.
+#   "reply.string" with a text = the text as a JSON string: a quote and a backslash get a backslash before them, new line / return / tab are \n \r \t, any other byte below 32 is \u00xx
+#     (lower case hex), every other byte (127 and the bytes 128 and above too) is copied as it is.
+#   "reply.json" with a value = the body of `reply with VALUE as JSON`: the unset is null; a text that the C strtod reads whole (and is not empty) is sent as it is (so 1e5, +5, .5, 5.,
+#     0x1F, inf, nan and a text with leading white space are too); any other text is a JSON string. The C also sends a value it holds as ready made JSON (rows) as it is: here the caller
+#     uses the raw phrases for that (no sentence tells a text from ready made JSON).
+#   "reply.json in" with a value = the value as `reply with VALUE as JSON in "name"` writes it: the unset, a plain decimal (18, -3, 2.5), true and false as they are, any other text a string.
+#   "reply.member" with the members so far, a name and a value = the members with "name":value added after a comma (the value as "reply.json in" writes it); "reply.object" with members =
+#     { members }. "reply.item" with the items so far and a value = the same for a list; "reply.list" with items = [ items ]. "reply.raw member" and "reply.raw item" add ready made JSON as it is.
+#   "reply.error" with a message and a field name = the body of `reply N with the error "message" for "field"`: {"errors":{"field":["message"]}}.
+#   "reply.reason" with a status = the reason text of the status line (Status for a status the C has no name for).
+#   "reply.bytes" with a status, a content type, a body and extra header lines (each ending in a return and a new line, or empty) = every byte the C sends: the status line, the Content-Type
+#     header (not for 204 and 304, and not when an extra line already starts with Content-Type, in any case), the extra lines, Content-Length, Connection: close, the blank line and the body
+#     (no body for 204 and 304; the status 0 is 200). The CORS lines that the C adds when a CORS origin is configured are not made here: the caller passes them in the extra lines.
+
+define "reply.q" taking unused
+  make a buffer of 1 bytes as q
+  put the byte 34 at 0 of q
+  give back the q
+
+define "reply.crlf" taking unused
+  make a buffer of 2 bytes as e
+  put the byte 13 at 0 of e
+  put the byte 10 at 1 of e
+  give back the e
+
+define "reply.escape size" taking text
+  remember the length of the text as len
+  remember 2 as size
+  if the len is 0, give back the size
+  calculate the len minus 1 as last
+  for each i from 0 to the last
+    remember the byte at the i of text as c
+    if the c is 34 or the c is 92 or the c is 10 or the c is 13 or the c is 9
+      calculate the size plus 2 as size
+    otherwise
+      if the c is less than 32
+        calculate the size plus 6 as size
+      otherwise
+        calculate the size plus 1 as size
+  give back the size
+
+define "reply.string" taking text
+  remember "0123456789abcdef" as digits
+  remember the length of the text as len
+  do "reply.escape size" with the text as size
+  make a buffer of the size bytes as out
+  put the byte 34 at 0 of out
+  remember 1 as p
+  if the len is more than 0
+    calculate the len minus 1 as last
+    for each i from 0 to the last
+      remember the byte at the i of text as c
+      if the c is 34 or the c is 92
+        put the byte 92 at the p of out
+        calculate the p plus 1 as p
+        put the byte the c at the p of out
+        calculate the p plus 1 as p
+      otherwise
+        if the c is 10 or the c is 13 or the c is 9
+          put the byte 92 at the p of out
+          calculate the p plus 1 as p
+          if the c is 10, put the byte 110 at the p of out
+          if the c is 13, put the byte 114 at the p of out
+          if the c is 9, put the byte 116 at the p of out
+          calculate the p plus 1 as p
+        otherwise
+          if the c is less than 32
+            put the byte 92 at the p of out
+            calculate the p plus 1 as p
+            put the byte 117 at the p of out
+            calculate the p plus 1 as p
+            put the byte 48 at the p of out
+            calculate the p plus 1 as p
+            put the byte 48 at the p of out
+            calculate the p plus 1 as p
+            calculate the c shifted right by 4 as high
+            calculate the c and bits 15 as low
+            put the byte the byte at the high of digits at the p of out
+            calculate the p plus 1 as p
+            put the byte the byte at the low of digits at the p of out
+            calculate the p plus 1 as p
+          otherwise
+            put the byte the c at the p of out
+            calculate the p plus 1 as p
+  put the byte 34 at the p of out
+  give back the out
+
+# 1 when the text is a plain decimal the way the C numeric() reads one: an optional -, digits, an optional . and digits (nothing else: no +, no exponent, no spaces)
+define "reply.plain number" taking text
+  remember the length of the text as len
+  if the len is 0, give back 0
+  remember 0 as i
+  if the byte at 0 of text is 45, remember 1 as i
+  if the i is the len, give back 0
+  remember the byte at the i of text as c
+  if the c is less than 48 or the c is more than 57, give back 0
+  repeat while the i is less than the len
+    remember the byte at the i of text as c
+    if the c is more than 47 and the c is less than 58
+      calculate the i plus 1 as i
+    otherwise
+      if the c is not 46, give back 0
+      calculate the i plus 1 as i
+      if the i is the len, give back 0
+      remember the byte at the i of text as d
+      if the d is less than 48 or the d is more than 57, give back 0
+      repeat while the i is less than the len
+        remember the byte at the i of text as d
+        if the d is less than 48 or the d is more than 57, give back 0
+        calculate the i plus 1 as i
+      give back 1
+  give back 1
+
+define "reply.lower" taking c
+  if the c is more than 64 and the c is less than 91
+    calculate the c plus 32 as lc
+    give back the lc
+  give back the c
+
+# 1 when the (lower case) word is at position i of the text, ignoring the case of the text
+define "reply.word at" taking text, i and word
+  remember the length of the text as len
+  remember the length of the word as wl
+  calculate the i plus the wl as stop
+  if the stop is more than the len, give back 0
+  calculate the wl minus 1 as last
+  for each k from 0 to the last
+    calculate the i plus the k as spot
+    do "reply.lower" with the byte at the spot of text as acc
+    if the acc is not the byte at the k of word, give back 0
+  give back 1
+
+# the position after a run of digits (decimal, or hex digits when hex is 1) that starts at i
+define "reply.digit run" taking text, i and hex
+  remember the length of the text as len
+  repeat while the i is less than the len
+    remember the byte at the i of text as c
+    remember 0 as ok
+    if the c is more than 47 and the c is less than 58, remember 1 as ok
+    if the hex is 1
+      if the c is more than 96 and the c is less than 103, remember 1 as ok
+      if the c is more than 64 and the c is less than 71, remember 1 as ok
+    if the ok is 0, give back the i
+    calculate the i plus 1 as i
+  give back the i
+
+# the position after the optional exponent (the letter, an optional sign, digits) at i; without digits the exponent is not taken
+define "reply.exponent" taking text, i and letter
+  remember the length of the text as len
+  if the i is more than the len, give back the i
+  if the i is the len, give back the i
+  do "reply.lower" with the byte at the i of text as c
+  if the c is not the letter, give back the i
+  calculate the i plus 1 as j
+  if the j is less than the len
+    remember the byte at the j of text as s
+    if the s is 43 or the s is 45
+      calculate the j plus 1 as j
+  do "reply.digit run" with the text, the j and 0 as e
+  if the e is the j, give back the i
+  give back the e
+
+define "reply.skip space" taking text
+  remember the length of the text as len
+  remember 0 as i
+  repeat while the i is less than the len
+    remember the byte at the i of text as c
+    remember 0 as sp
+    if the c is 32, remember 1 as sp
+    if the c is more than 8 and the c is less than 14, remember 1 as sp
+    if the sp is 0, give back the i
+    calculate the i plus 1 as i
+  give back the i
+
+# 1 when the C strtod reads the whole text: white space, a sign, then a decimal number (digits, a ., an e exponent), 0x hex digits with a . and a p exponent, inf, infinity, nan or nan(...)
+define "reply.strtod whole" taking text
+  remember the length of the text as len
+  if the len is 0, give back 0
+  do "reply.skip space" with the text as i
+  if the i is the len, give back 0
+  remember the byte at the i of text as c
+  if the c is 43 or the c is 45
+    calculate the i plus 1 as i
+  if the i is the len, give back 0
+  do "reply.word at" with the text, the i and "infinity" as w
+  if the w is 1
+    calculate the i plus 8 as e
+    if the e is the len, give back 1
+    give back 0
+  do "reply.word at" with the text, the i and "inf" as w
+  if the w is 1
+    calculate the i plus 3 as e
+    if the e is the len, give back 1
+    give back 0
+  do "reply.word at" with the text, the i and "nan" as w
+  if the w is 1
+    calculate the i plus 3 as e
+    if the e is less than the len
+      if the byte at the e of text is 40
+        calculate the e plus 1 as j
+        repeat while the j is less than the len
+          remember the byte at the j of text as d
+          remember 0 as nc
+          if the d is more than 47 and the d is less than 58, remember 1 as nc
+          if the d is more than 64 and the d is less than 91, remember 1 as nc
+          if the d is more than 96 and the d is less than 123, remember 1 as nc
+          if the d is 95, remember 1 as nc
+          if the nc is 0
+            if the d is 41
+              calculate the j plus 1 as e
+            remember the len as j
+          otherwise
+            calculate the j plus 1 as j
+    if the e is the len, give back 1
+    give back 0
+  do "reply.word at" with the text, the i and "0x" as hx
+  if the hx is 1
+    calculate the i plus 2 as j
+    do "reply.digit run" with the text, the j and 1 as k
+    remember 0 as has
+    if the k is more than the j, remember 1 as has
+    if the k is less than the len
+      if the byte at the k of text is 46
+        calculate the k plus 1 as k1
+        do "reply.digit run" with the text, the k1 and 1 as m
+        if the m is more than the k1, remember 1 as has
+        if the has is 1, remember the m as k
+    if the has is 0, give back 0
+    do "reply.exponent" with the text, the k and 112 as e
+    if the e is the len, give back 1
+    give back 0
+  do "reply.digit run" with the text, the i and 0 as k
+  remember 0 as has
+  if the k is more than the i, remember 1 as has
+  if the k is less than the len
+    if the byte at the k of text is 46
+      calculate the k plus 1 as k1
+      do "reply.digit run" with the text, the k1 and 0 as m
+      if the m is more than the k1, remember 1 as has
+      if the has is 1, remember the m as k
+  if the has is 0, give back 0
+  do "reply.exponent" with the text, the k and 101 as e
+  if the e is the len, give back 1
+  give back 0
+
+define "reply.json" taking value
+  if the value is missing, give back "null"
+  join "" and the value as t
+  do "reply.strtod whole" with the t as n
+  if the n is 1, give back the t
+  do "reply.string" with the t as s
+  join "" and the s as r
+  give back the r
+
+define "reply.json in" taking value
+  if the value is missing, give back "null"
+  join "" and the value as t
+  do "reply.plain number" with the t as n
+  if the n is 1, give back the t
+  if the t is "true", give back the t
+  if the t is "false", give back the t
+  do "reply.string" with the t as s
+  join "" and the s as r
+  give back the r
+
+define "reply.pair text" taking name and shown
+  do "reply.string" with the name as k
+  join "" and the k as ks
+  join the ks and ":" as kc
+  join the kc and the shown as pair
+  give back the pair
+
+define "reply.join comma" taking so_far and piece
+  remember the length of the so_far as sl
+  if the sl is 0, give back the piece
+  join the so_far and "," as acc
+  join the acc and the piece as r
+  give back the r
+
+define "reply.member" taking so_far, name and value
+  do "reply.json in" with the value as v
+  do "reply.pair text" with the name and the v as pair
+  do "reply.join comma" with the so_far and the pair as r
+  give back the r
+
+define "reply.raw member" taking so_far, name and ready
+  join "" and the ready as v
+  do "reply.pair text" with the name and the v as pair
+  do "reply.join comma" with the so_far and the pair as r
+  give back the r
+
+define "reply.item" taking so_far and value
+  do "reply.json in" with the value as v
+  do "reply.join comma" with the so_far and the v as r
+  give back the r
+
+define "reply.raw item" taking so_far and ready
+  join "" and the ready as v
+  do "reply.join comma" with the so_far and the v as r
+  give back the r
+
+define "reply.object" taking members
+  join "{" and the members as acc
+  join the acc and "}" as r
+  give back the r
+
+define "reply.list" taking items
+  join "[" and the items as acc
+  join the acc and "]" as r
+  give back the r
+
+define "reply.error" taking message and fname
+  do "reply.q" with 0 as q
+  do "reply.string" with the fname as f
+  do "reply.string" with the message as m
+  join "{" and the q as acc
+  join the acc and "errors" as acc
+  join the acc and the q as acc
+  join the acc and ":{" as acc
+  join the acc and the f as acc
+  join the acc and ":[" as acc
+  join the acc and the m as acc
+  join the acc and "]}}" as acc
+  give back the acc
+
+define "reply.reason" taking status
+  if the status is 200, give back "OK"
+  if the status is 201, give back "Created"
+  if the status is 202, give back "Accepted"
+  if the status is 204, give back "No Content"
+  if the status is 301, give back "Moved Permanently"
+  if the status is 302, give back "Found"
+  if the status is 304, give back "Not Modified"
+  if the status is 400, give back "Bad Request"
+  if the status is 401, give back "Unauthorized"
+  if the status is 403, give back "Forbidden"
+  if the status is 404, give back "Not Found"
+  if the status is 405, give back "Method Not Allowed"
+  if the status is 409, give back "Conflict"
+  if the status is 408, give back "Request Timeout"
+  if the status is 410, give back "Gone"
+  if the status is 413, give back "Payload Too Large"
+  if the status is 414, give back "URI Too Long"
+  if the status is 422, give back "Unprocessable Entity"
+  if the status is 431, give back "Request Header Fields Too Large"
+  if the status is 500, give back "Internal Server Error"
+  if the status is 501, give back "Not Implemented"
+  give back "Status"
+
+define "reply.line end" taking extra and pos
+  remember the length of the extra as len
+  remember the pos as e
+  repeat while the e is less than the len
+    if the byte at the e of extra is 10
+      calculate the e plus 1 as e
+      give back the e
+    calculate the e plus 1 as e
+  give back the len
+
+# 1 when one of the extra header lines starts with Content-Type: (any case) and is longer than 13 bytes with its new line (the C's own_ct)
+define "reply.own type" taking extra
+  remember the length of the extra as len
+  remember 0 as pos
+  repeat while the pos is less than the len
+    do "reply.line end" with the extra and the pos as nx
+    calculate the nx minus the pos as ln
+    if the ln is more than 13
+      do "reply.word at" with the extra, the pos and "content-type:" as w
+      if the w is 1, give back 1
+    remember the nx as pos
+  give back 0
+
+define "reply.bytes" taking status, ctype, content and extra
+  remember the status as st
+  if the st is 0, remember 200 as st
+  remember 0 as nobody
+  if the st is 204, remember 1 as nobody
+  if the st is 304, remember 1 as nobody
+  if the content is missing, remember "" as content
+  if the extra is missing, remember "" as extra
+  remember the length of the content as bl
+  if the nobody is 1, remember 0 as bl
+  do "reply.crlf" with 0 as nl
+  do "reply.reason" with the st as why
+  join "HTTP/1.1 " and the st as head
+  join the head and " " as head
+  join the head and the why as head
+  join the head and the nl as head
+  do "reply.own type" with the extra as own
+  if the nobody is 0
+    if the own is 0
+      join the head and "Content-Type: " as head
+      join the head and the ctype as head
+      join the head and the nl as head
+  join the head and the extra as head
+  join the head and "Content-Length: " as head
+  join the head and the bl as head
+  join the head and the nl as head
+  join the head and "Connection: close" as head
+  join the head and the nl as head
+  join the head and the nl as head
+  if the bl is more than 0
+    join the head and the content as head
+  give back the head

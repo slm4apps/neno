@@ -17,21 +17,16 @@ pub fn fnv64(parts: &[&[u8]]) -> u64 {
     h
 }
 
-/// `$NENO_HOME`, else `~/.neno` (the home folder is HOME, or USERPROFILE on Windows).
-pub fn home_dir() -> Option<PathBuf> {
-    if let Ok(h) = std::env::var("NENO_HOME") {
-        return Some(PathBuf::from(h));
-    }
-    let h = std::env::var("HOME").or_else(|_| std::env::var("USERPROFILE")).ok()?;
-    Some(PathBuf::from(h).join(".neno"))
-}
-
 /// `$NENO_HOME/cache`, else `~/.neno/cache`; `NENO_NO_CACHE=1` turns every cache off.
 pub fn dir() -> Option<PathBuf> {
     if std::env::var("NENO_NO_CACHE").map(|v| v == "1").unwrap_or(false) {
         return None;
     }
-    let d = home_dir()?.join("cache");
+    let home = match std::env::var("NENO_HOME") {
+        Ok(h) => PathBuf::from(h),
+        Err(_) => PathBuf::from(std::env::var("HOME").ok()?).join(".neno"),
+    };
+    let d = home.join("cache");
     fs::create_dir_all(&d).ok()?;
     Some(d)
 }

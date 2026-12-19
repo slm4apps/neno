@@ -1,0 +1,435 @@
+# crypto: SHA-256, hex text, HMAC-SHA256 and base64, written in Neno from buffers, byte access, calculate (plus, minus, times, shifted, and/or/xor bits) and loops.
+# No C routine is needed for them in 0.2. Numbers are 64 bit, so every 32 bit result is masked with 0xFFFFFFFF; a rotate right is (x shifted right by n) or ((x shifted left by 32 minus n) masked).
+# Phrases: "sha256 of" (text or buffer -> 32 byte buffer), "hex of" (buffer -> lower case hex text), "hmac sha256 of" (key and message -> 32 byte buffer),
+# "base64 of" (buffer -> standard base64 text with = padding), "base64url of" (buffer -> url safe text without padding, the form the C token words use).
+# The table of round constants is built once, on the first call, from hex text (a text cannot hold raw bytes).
+
+define "sha.digit value" taking c
+  if the c is more than 96
+    calculate the c minus 87 as v
+    give back the v
+  calculate the c minus 48 as v
+  give back the v
+
+define "sha.load" taking digits, base and shak
+  for each i from 0 to 63
+    calculate the i times 2 as j
+    do "sha.digit value" with the byte at the j of digits as high
+    calculate the j plus 1 as j1
+    do "sha.digit value" with the byte at the j1 of digits as low
+    calculate the high times 16 as bt
+    calculate the bt plus the low as bt
+    calculate the base plus the i as spot
+    put the byte the bt at the spot of shak
+  give back 1
+
+define "sha.table" taking seed
+  make a buffer of 256 bytes as shak
+  do "sha.load" with "428a2f9871374491b5c0fbcfe9b5dba53956c25b59f111f1923f82a4ab1c5ed5d807aa9812835b01243185be550c7dc372be5d7480deb1fe9bdc06a7c19bf174", 0 and the shak as done
+  do "sha.load" with "e49b69c1efbe47860fc19dc6240ca1cc2de92c6f4a7484aa5cb0a9dc76f988da983e5152a831c66db00327c8bf597fc7c6e00bf3d5a7914706ca635114292967", 64 and the shak as done
+  do "sha.load" with "27b70a852e1b21384d2c6dfc53380d13650a7354766a0abb81c2c92e92722c85a2bfe8a1a81a664bc24b8b70c76c51a3d192e819d6990624f40e3585106aa070", 128 and the shak as done
+  do "sha.load" with "19a4c1161e376c082748774c34b0bcb5391c0cb34ed8aa4a5b9cca4f682e6ff3748f82ee78a5636f84c878148cc7020890befffaa4506cebbef9a3f7c67178f2", 192 and the shak as done
+  give back the shak
+
+define "sha.rotr" taking x and n
+  calculate 32 minus the n as m
+  calculate the x shifted right by the n as r
+  calculate the x shifted left by the m as l
+  calculate the l and bits 0xFFFFFFFF as l
+  calculate the r or bits the l as r
+  give back the r
+
+define "sha.word at" taking buf and spot
+  remember the byte at the spot of buf as b0
+  calculate the spot plus 1 as s1
+  remember the byte at the s1 of buf as b1
+  calculate the spot plus 2 as s2
+  remember the byte at the s2 of buf as b2
+  calculate the spot plus 3 as s3
+  remember the byte at the s3 of buf as b3
+  calculate the b0 shifted left by 24 as r
+  calculate the b1 shifted left by 16 as t
+  calculate the r or bits the t as r
+  calculate the b2 shifted left by 8 as t
+  calculate the r or bits the t as r
+  calculate the r or bits the b3 as r
+  give back the r
+
+define "sha.put word" taking buf, spot and v
+  calculate the v shifted right by 24 as t
+  calculate the t and bits 255 as t
+  put the byte the t at the spot of buf
+  calculate the v shifted right by 16 as t
+  calculate the t and bits 255 as t
+  calculate the spot plus 1 as s1
+  put the byte the t at the s1 of buf
+  calculate the v shifted right by 8 as t
+  calculate the t and bits 255 as t
+  calculate the spot plus 2 as s2
+  put the byte the t at the s2 of buf
+  calculate the v and bits 255 as t
+  calculate the spot plus 3 as s3
+  put the byte the t at the s3 of buf
+  give back 1
+
+# One block of SHA-256. state: 32 byte buffer of the 8 hash words (big endian), updated in place; data and base: the 64 bytes at base of data; shak: the round constants (sha.table); sched: a 256 byte scratch buffer the caller reuses.
+# Faster than calling sha.rotr and sha.word at: a rotate right of the 32 bit x is the same as a shift right of (x in both halves of 64 bits), so each sigma is one shift left, one or, three shifts right, two xor and one mask.
+# The schedule keeps the words it needs again in variables (w16, w15, w2, w1) and reads only two words from the buffer per step.
+define "sha.compress" taking state, data, base, shak and sched
+  copy 64 bytes from the base of data to 0 of sched
+  do "sha.word at" with the state, 0 as va
+  do "sha.word at" with the state, 4 as vb
+  do "sha.word at" with the state, 8 as vc
+  do "sha.word at" with the state, 12 as vd
+  do "sha.word at" with the state, 16 as ve
+  do "sha.word at" with the state, 20 as vf
+  do "sha.word at" with the state, 24 as vg
+  do "sha.word at" with the state, 28 as vh
+  remember the va as h0
+  remember the vb as h1
+  remember the vc as h2
+  remember the vd as h3
+  remember the ve as h4
+  remember the vf as h5
+  remember the vg as h6
+  remember the vh as h7
+  do "sha.word at" with the sched, 0 as w16
+  do "sha.word at" with the sched, 4 as w15
+  do "sha.word at" with the sched, 56 as w2
+  do "sha.word at" with the sched, 60 as w1
+  for each t from 16 to 63
+    calculate the t minus 7 as i7
+    calculate the i7 times 4 as i7
+    remember the byte at the i7 of sched as x0a
+    calculate the i7 plus 1 as o1a
+    remember the byte at the o1a of sched as x1a
+    calculate the i7 plus 2 as o2a
+    remember the byte at the o2a of sched as x2a
+    calculate the i7 plus 3 as o3a
+    remember the byte at the o3a of sched as x3a
+    calculate the x0a shifted left by 24 as w7
+    calculate the x1a shifted left by 16 as qa
+    calculate the w7 or bits the qa as w7
+    calculate the x2a shifted left by 8 as qa
+    calculate the w7 or bits the qa as w7
+    calculate the w7 or bits the x3a as w7
+    calculate the w15 shifted left by 32 as y
+    calculate the y or bits the w15 as y
+    calculate the y shifted right by 7 as z0
+    calculate the y shifted right by 18 as z1
+    calculate the z0 xor bits the z1 as sg0
+    calculate the w15 shifted right by 3 as z2
+    calculate the sg0 xor bits the z2 as sg0
+    calculate the sg0 and bits 0xFFFFFFFF as sg0
+    calculate the w2 shifted left by 32 as y
+    calculate the y or bits the w2 as y
+    calculate the y shifted right by 17 as z0
+    calculate the y shifted right by 19 as z1
+    calculate the z0 xor bits the z1 as sg1
+    calculate the w2 shifted right by 10 as z2
+    calculate the sg1 xor bits the z2 as sg1
+    calculate the sg1 and bits 0xFFFFFFFF as sg1
+    calculate the w16 plus the sg0 as nw
+    calculate the nw plus the w7 as nw
+    calculate the nw plus the sg1 as nw
+    calculate the nw and bits 0xFFFFFFFF as nw
+    calculate the t times 4 as off
+    do "sha.put word" with the sched, the off and the nw as done
+    remember the w15 as w16
+    calculate the t minus 14 as i14
+    calculate the i14 times 4 as i14
+    remember the byte at the i14 of sched as x0b
+    calculate the i14 plus 1 as o1b
+    remember the byte at the o1b of sched as x1b
+    calculate the i14 plus 2 as o2b
+    remember the byte at the o2b of sched as x2b
+    calculate the i14 plus 3 as o3b
+    remember the byte at the o3b of sched as x3b
+    calculate the x0b shifted left by 24 as w15
+    calculate the x1b shifted left by 16 as qb
+    calculate the w15 or bits the qb as w15
+    calculate the x2b shifted left by 8 as qb
+    calculate the w15 or bits the qb as w15
+    calculate the w15 or bits the x3b as w15
+    remember the w1 as w2
+    remember the nw as w1
+  for each t from 0 to 63
+    calculate the t times 4 as off
+    remember the byte at the off of shak as x0c
+    calculate the off plus 1 as o1c
+    remember the byte at the o1c of shak as x1c
+    calculate the off plus 2 as o2c
+    remember the byte at the o2c of shak as x2c
+    calculate the off plus 3 as o3c
+    remember the byte at the o3c of shak as x3c
+    calculate the x0c shifted left by 24 as kt
+    calculate the x1c shifted left by 16 as qc
+    calculate the kt or bits the qc as kt
+    calculate the x2c shifted left by 8 as qc
+    calculate the kt or bits the qc as kt
+    calculate the kt or bits the x3c as kt
+    remember the byte at the off of sched as x0d
+    calculate the off plus 1 as o1d
+    remember the byte at the o1d of sched as x1d
+    calculate the off plus 2 as o2d
+    remember the byte at the o2d of sched as x2d
+    calculate the off plus 3 as o3d
+    remember the byte at the o3d of sched as x3d
+    calculate the x0d shifted left by 24 as wt
+    calculate the x1d shifted left by 16 as qd
+    calculate the wt or bits the qd as wt
+    calculate the x2d shifted left by 8 as qd
+    calculate the wt or bits the qd as wt
+    calculate the wt or bits the x3d as wt
+    calculate the ve shifted left by 32 as y
+    calculate the y or bits the ve as y
+    calculate the y shifted right by 6 as z0
+    calculate the y shifted right by 11 as z1
+    calculate the y shifted right by 25 as z2
+    calculate the z0 xor bits the z1 as bs1
+    calculate the bs1 xor bits the z2 as bs1
+    calculate the bs1 and bits 0xFFFFFFFF as bs1
+    calculate the vf xor bits the vg as c1
+    calculate the ve and bits the c1 as c1
+    calculate the vg xor bits the c1 as ch
+    calculate the vh plus the bs1 as t1
+    calculate the t1 plus the ch as t1
+    calculate the t1 plus the kt as t1
+    calculate the t1 plus the wt as t1
+    calculate the va shifted left by 32 as y
+    calculate the y or bits the va as y
+    calculate the y shifted right by 2 as z0
+    calculate the y shifted right by 13 as z1
+    calculate the y shifted right by 22 as z2
+    calculate the z0 xor bits the z1 as bs0
+    calculate the bs0 xor bits the z2 as bs0
+    calculate the bs0 and bits 0xFFFFFFFF as bs0
+    calculate the va or bits the vb as m1
+    calculate the m1 and bits the vc as m1
+    calculate the va and bits the vb as m2
+    calculate the m1 or bits the m2 as maj
+    calculate the bs0 plus the maj as t2
+    remember the vg as vh
+    remember the vf as vg
+    remember the ve as vf
+    calculate the vd plus the t1 as ve
+    calculate the ve and bits 0xFFFFFFFF as ve
+    remember the vc as vd
+    remember the vb as vc
+    remember the va as vb
+    calculate the t1 plus the t2 as va
+    calculate the va and bits 0xFFFFFFFF as va
+  calculate the h0 plus the va as h0
+  calculate the h0 and bits 0xFFFFFFFF as h0
+  calculate the h1 plus the vb as h1
+  calculate the h1 and bits 0xFFFFFFFF as h1
+  calculate the h2 plus the vc as h2
+  calculate the h2 and bits 0xFFFFFFFF as h2
+  calculate the h3 plus the vd as h3
+  calculate the h3 and bits 0xFFFFFFFF as h3
+  calculate the h4 plus the ve as h4
+  calculate the h4 and bits 0xFFFFFFFF as h4
+  calculate the h5 plus the vf as h5
+  calculate the h5 and bits 0xFFFFFFFF as h5
+  calculate the h6 plus the vg as h6
+  calculate the h6 and bits 0xFFFFFFFF as h6
+  calculate the h7 plus the vh as h7
+  calculate the h7 and bits 0xFFFFFFFF as h7
+  do "sha.put word" with the state, 0 and the h0 as done
+  do "sha.put word" with the state, 4 and the h1 as done
+  do "sha.put word" with the state, 8 and the h2 as done
+  do "sha.put word" with the state, 12 and the h3 as done
+  do "sha.put word" with the state, 16 and the h4 as done
+  do "sha.put word" with the state, 20 and the h5 as done
+  do "sha.put word" with the state, 24 and the h6 as done
+  do "sha.put word" with the state, 28 and the h7 as done
+  give back 1
+
+# The start value of the hash: the 8 words of FIPS 180-4 in a 32 byte buffer.
+define "sha.start" taking state
+  do "sha.put word" with the state, 0 and 0x6a09e667 as done
+  do "sha.put word" with the state, 4 and 0xbb67ae85 as done
+  do "sha.put word" with the state, 8 and 0x3c6ef372 as done
+  do "sha.put word" with the state, 12 and 0xa54ff53a as done
+  do "sha.put word" with the state, 16 and 0x510e527f as done
+  do "sha.put word" with the state, 20 and 0x9b05688c as done
+  do "sha.put word" with the state, 24 and 0x1f83d9ab as done
+  do "sha.put word" with the state, 28 and 0x5be0cd19 as done
+  give back 1
+
+define "sha256 of" taking msg
+  do "sha.table" with 0 as shak
+  do "sha.run" with the msg and the shak as digest
+  give back the digest
+
+# The hash of a message that follows 64 bytes already taken into start (pre): state is a copy of the state after those bytes, prelen = 0 or 64 (the bytes counted in the length).
+define "sha.finish" taking state, msg, prelen, shak and sched
+  remember the length of the msg as len
+  calculate the len plus 72 as total
+  calculate the total shifted right by 6 as blocks
+  calculate the blocks times 64 as total
+  make a buffer of the total bytes as padded
+  if the len is more than 0
+    copy the len bytes from 0 of msg to 0 of padded
+  put the byte 128 at the len of padded
+  calculate the len plus the prelen as nbytes
+  calculate the nbytes times 8 as bitlen
+  calculate the total minus 8 as tail
+  for each k from 0 to 7
+    calculate 7 minus the k as back
+    calculate the back times 8 as sh
+    calculate the bitlen shifted right by the sh as t
+    calculate the t and bits 255 as t
+    calculate the tail plus the k as spot
+    put the byte the t at the spot of padded
+  calculate the blocks minus 1 as lastblock
+  for each blk from 0 to the lastblock
+    calculate the blk times 64 as base
+    do "sha.compress" with the state, the padded, the base, the shak and the sched as done
+  give back 1
+
+define "sha.run" taking msg and shak
+  make a buffer of 256 bytes as sched
+  make a buffer of 32 bytes as state
+  do "sha.start" with the state as done
+  do "sha.finish" with the state, the msg, 0, the shak and the sched as done
+  give back the state
+
+define "hex of" taking data
+  remember "0123456789abcdef" as digits
+  remember the length of the data as len
+  calculate the len times 2 as size
+  make a buffer of the size bytes as out
+  if the len is 0, give back the out
+  calculate the len minus 1 as last
+  for each i from 0 to the last
+    remember the byte at the i of data as b
+    calculate the b shifted right by 4 as high
+    calculate the b and bits 15 as low
+    calculate the i times 2 as spot
+    put the byte the byte at the high of digits at the spot of out
+    calculate the spot plus 1 as spot
+    put the byte the byte at the low of digits at the spot of out
+  give back the out
+
+# HMAC-SHA256 with the two padded key blocks taken into the hash once: mk is 64 bytes, the hash state after the key xor 0x36 block (at 0) and after the key xor 0x5c block (at 32).
+# A password hash does one HMAC per round with the same key, so each round costs 2 block hashes, not 4.
+define "hmac.keys" taking key, shak and sched
+  remember the length of the key as kl
+  if the kl is more than 64
+    do "sha256 of" with the key as key
+    remember 32 as kl
+  make a buffer of 64 bytes as kpad
+  if the kl is more than 0
+    copy the kl bytes from 0 of key to 0 of kpad
+  make a buffer of 64 bytes as inner
+  make a buffer of 64 bytes as outer
+  for each i from 0 to 63
+    remember the byte at the i of kpad as kb
+    calculate the kb xor bits 0x36 as x1
+    calculate the kb xor bits 0x5c as x2
+    put the byte the x1 at the i of inner
+    put the byte the x2 at the i of outer
+  make a buffer of 64 bytes as mk
+  make a buffer of 32 bytes as state
+  do "sha.start" with the state as done
+  do "sha.compress" with the state, the inner, 0, the shak and the sched as done
+  copy 32 bytes from 0 of state to 0 of mk
+  do "sha.start" with the state as done
+  do "sha.compress" with the state, the outer, 0, the shak and the sched as done
+  copy 32 bytes from 0 of state to 32 of mk
+  give back the mk
+
+# The HMAC of msg under the keys of "hmac.keys" (mk); the 32 byte mac is in a new buffer.
+define "hmac.with" taking mk, msg, shak and sched
+  make a buffer of 32 bytes as state
+  copy 32 bytes from 0 of mk to 0 of state
+  do "sha.finish" with the state, the msg, 64, the shak and the sched as done
+  make a buffer of 64 bytes as block
+  copy 32 bytes from 0 of state to 0 of block
+  put the byte 128 at 32 of block
+  put the byte 3 at 62 of block
+  copy 32 bytes from 32 of mk to 0 of state
+  do "sha.compress" with the state, the block, 0, the shak and the sched as done
+  give back the state
+
+# One more round of a password hash: u (32 bytes) becomes the HMAC of u, in place, with no new buffer. work is 128 bytes: the two blocks for a 32 byte message after the 64 byte key block,
+# each with the 0x80 byte at 32 and the length 768 bits at 62 and 63 (the caller sets those four bytes once, at 32, 62, 96 and 126); state is a 32 byte scratch buffer.
+define "hmac.step" taking mk, u, work, state, shak and sched
+  copy 32 bytes from 0 of u to 0 of work
+  copy 32 bytes from 0 of mk to 0 of state
+  do "sha.compress" with the state, the work, 0, the shak and the sched as done
+  copy 32 bytes from 0 of state to 64 of work
+  copy 32 bytes from 32 of mk to 0 of state
+  do "sha.compress" with the state, the work, 64, the shak and the sched as done
+  copy 32 bytes from 0 of state to 0 of u
+  give back 1
+
+define "hmac sha256 of" taking key and msg
+  do "sha.table" with 0 as shak
+  make a buffer of 256 bytes as sched
+  do "hmac.keys" with the key, the shak and the sched as mk
+  do "hmac.with" with the mk, the msg, the shak and the sched as mac
+  give back the mac
+
+define "base64.core" taking data, alphabet and padded
+  remember the length of the data as len
+  if the len is 0, give back ""
+  calculate the len plus 2 as t
+  calculate the t remainder 3 as extra
+  calculate the t minus the extra as t
+  calculate the t divided by 3 as groups
+  calculate the groups times 4 as size
+  make a buffer of the size bytes as out
+  remember 0 as pos
+  remember 0 as i
+  repeat while the i is less than the len
+    remember the byte at the i of data as b0
+    remember 0 as b1
+    remember 0 as b2
+    calculate the i plus 1 as i1
+    calculate the i plus 2 as i2
+    if the i1 is less than the len
+      remember the byte at the i1 of data as b1
+    if the i2 is less than the len
+      remember the byte at the i2 of data as b2
+    calculate the b0 shifted right by 2 as c0
+    calculate the b0 and bits 3 as t
+    calculate the t shifted left by 4 as t
+    calculate the b1 shifted right by 4 as u
+    calculate the t or bits the u as c1
+    calculate the b1 and bits 15 as t
+    calculate the t shifted left by 2 as t
+    calculate the b2 shifted right by 6 as u
+    calculate the t or bits the u as c2
+    calculate the b2 and bits 63 as c3
+    put the byte the byte at the c0 of alphabet at the pos of out
+    calculate the pos plus 1 as pos
+    put the byte the byte at the c1 of alphabet at the pos of out
+    calculate the pos plus 1 as pos
+    if the i1 is less than the len
+      put the byte the byte at the c2 of alphabet at the pos of out
+      calculate the pos plus 1 as pos
+    otherwise
+      if the padded is 1
+        put the byte 61 at the pos of out
+        calculate the pos plus 1 as pos
+    if the i2 is less than the len
+      put the byte the byte at the c3 of alphabet at the pos of out
+      calculate the pos plus 1 as pos
+    otherwise
+      if the padded is 1
+        put the byte 61 at the pos of out
+        calculate the pos plus 1 as pos
+    calculate the i plus 3 as i
+  make a buffer of the pos bytes as text
+  copy the pos bytes from 0 of out to 0 of text
+  give back the text
+
+define "base64 of" taking data
+  do "base64.core" with the data, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/" and 1 as text
+  give back the text
+
+define "base64url of" taking data
+  do "base64.core" with the data, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_" and 0 as text
+  give back the text

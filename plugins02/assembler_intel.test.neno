@@ -1,0 +1,160 @@
+# the Intel/AMD assembler: every form against the bytes clang gave for the same text (17 Dec 2026), jumps around the reach of the short form, and lines it must refuse
+use the test plugin
+use the assembler_intel plugin
+
+when the program starts
+  do "ix.hex" with "mov rax, rcx" as r
+  do "test.same" with "mov rax, rcx", the r and "4889c8" as z
+  do "ix.hex" with "mov r11d, 5" as r
+  do "test.same" with "mov r11d, 5", the r and "41bb05000000" as z
+  do "ix.hex" with "mov r8, -1" as r
+  do "test.same" with "mov r8, -1", the r and "49c7c0ffffffff" as z
+  do "ix.hex" with "mov sil, al" as r
+  do "test.same" with "mov sil, al", the r and "4088c6" as z
+  do "ix.hex" with "mov [r12], rax" as r
+  do "test.same" with "mov [r12], rax", the r and "49890424" as z
+  do "ix.hex" with "mov [r13], rax" as r
+  do "test.same" with "mov [r13], rax", the r and "49894500" as z
+  do "ix.hex" with "mov [rsp], rcx" as r
+  do "test.same" with "mov [rsp], rcx", the r and "48890c24" as z
+  do "ix.hex" with "mov rax, [rbp+r12*8-128]" as r
+  do "test.same" with "mov rax, [rbp+r12*8-128]", the r and "4a8b44e580" as z
+  do "ix.hex" with "mov rax, [rbp+128]" as r
+  do "test.same" with "mov rax, [rbp+128]", the r and "488b8580000000" as z
+  do "ix.hex" with "mov byte ptr [rax], cl" as r
+  do "test.same" with "mov byte ptr [rax], cl", the r and "8808" as z
+  do "ix.hex" with "mov dword ptr [r9+4], 7" as r
+  do "test.same" with "mov dword ptr [r9+4], 7", the r and "41c7410407000000" as z
+  do "ix.hex" with "add rax, 128" as r
+  do "test.same" with "add rax, 128", the r and "480580000000" as z
+  do "ix.hex" with "add rcx, 128" as r
+  do "test.same" with "add rcx, 128", the r and "4881c180000000" as z
+  do "ix.hex" with "add rcx, -128" as r
+  do "test.same" with "add rcx, -128", the r and "4883c180" as z
+  do "ix.hex" with "sub r15, 127" as r
+  do "test.same" with "sub r15, 127", the r and "4983ef7f" as z
+  do "ix.hex" with "cmp eax, 1000" as r
+  do "test.same" with "cmp eax, 1000", the r and "3de8030000" as z
+  do "ix.hex" with "xor r9d, r9d" as r
+  do "test.same" with "xor r9d, r9d", the r and "4531c9" as z
+  do "ix.hex" with "and qword ptr [rax], 1000" as r
+  do "test.same" with "and qword ptr [rax], 1000", the r and "488120e8030000" as z
+  do "ix.hex" with "test r8b, r8b" as r
+  do "test.same" with "test r8b, r8b", the r and "4584c0" as z
+  do "ix.hex" with "lea r10, [rip+64]" as r
+  do "test.same" with "lea r10, [rip+64]", the r and "4c8d1540000000" as z
+  do "ix.hex" with "lea rax, [r13+r13*2]" as r
+  do "test.same" with "lea rax, [r13+r13*2]", the r and "4b8d446d00" as z
+  do "ix.hex" with "movzx eax, dil" as r
+  do "test.same" with "movzx eax, dil", the r and "400fb6c7" as z
+  do "ix.hex" with "movzx r9, byte ptr [r10]" as r
+  do "test.same" with "movzx r9, byte ptr [r10]", the r and "4d0fb60a" as z
+  do "ix.hex" with "imul rax, [rcx+8]" as r
+  do "test.same" with "imul rax, [rcx+8]", the r and "480faf4108" as z
+  do "ix.hex" with "idiv r9" as r
+  do "test.same" with "idiv r9", the r and "49f7f9" as z
+  do "ix.hex" with "div rcx" as r
+  do "test.same" with "div rcx", the r and "48f7f1" as z
+  do "ix.hex" with "neg rdx" as r
+  do "test.same" with "neg rdx", the r and "48f7da" as z
+  do "ix.hex" with "not r8" as r
+  do "test.same" with "not r8", the r and "49f7d0" as z
+  do "ix.hex" with "inc dword ptr [rax]" as r
+  do "test.same" with "inc dword ptr [rax]", the r and "ff00" as z
+  do "ix.hex" with "shl rax, 1" as r
+  do "test.same" with "shl rax, 1", the r and "48d1e0" as z
+  do "ix.hex" with "sar r9, 63" as r
+  do "test.same" with "sar r9, 63", the r and "49c1f93f" as z
+  do "ix.hex" with "shr edx, cl" as r
+  do "test.same" with "shr edx, cl", the r and "d3ea" as z
+  do "ix.hex" with "sete spl" as r
+  do "test.same" with "sete spl", the r and "400f94c4" as z
+  do "ix.hex" with "setb al" as r
+  do "test.same" with "setb al", the r and "0f92c0" as z
+  do "ix.hex" with "cmova r9, r10" as r
+  do "test.same" with "cmova r9, r10", the r and "4d0f47ca" as z
+  do "ix.hex" with "push r15" as r
+  do "test.same" with "push r15", the r and "4157" as z
+  do "ix.hex" with "push 200" as r
+  do "test.same" with "push 200", the r and "68c8000000" as z
+  do "ix.hex" with "push qword ptr [rax]" as r
+  do "test.same" with "push qword ptr [rax]", the r and "ff30" as z
+  do "ix.hex" with "pop rcx" as r
+  do "test.same" with "pop rcx", the r and "59" as z
+  do "ix.hex" with "jmp rax" as r
+  do "test.same" with "jmp rax", the r and "ffe0" as z
+  do "ix.hex" with "call r11" as r
+  do "test.same" with "call r11", the r and "41ffd3" as z
+  do "ix.hex" with "rep movsb" as r
+  do "test.same" with "rep movsb", the r and "f3a4" as z
+  do "ix.hex" with "rep movsq" as r
+  do "test.same" with "rep movsq", the r and "f348a5" as z
+  do "ix.hex" with "rep stosb" as r
+  do "test.same" with "rep stosb", the r and "f3aa" as z
+  do "ix.hex" with "movups xmm9, [rax+r9]" as r
+  do "test.same" with "movups xmm9, [rax+r9]", the r and "460f100c08" as z
+  do "ix.hex" with "movups [rsp+16], xmm15" as r
+  do "test.same" with "movups [rsp+16], xmm15", the r and "440f117c2410" as z
+  do "ix.hex" with "xorps xmm1, xmm9" as r
+  do "test.same" with "xorps xmm1, xmm9", the r and "410f57c9" as z
+  do "ix.hex" with ".byte 1, 255, 0x10" as r
+  do "test.same" with ".byte 1, 255, 0x10", the r and "01ff10" as z
+  do "ix.hex" with ".long 1, -1" as r
+  do "test.same" with ".long 1, -1", the r and "01000000ffffffff" as z
+  do "ix.hex" with "nop; nop" as r
+  do "test.same" with "nop; nop", the r and "9090" as z
+  do "ix.hex" with "x: y: jmp x" as r
+  do "test.same" with "x: y: jmp x", the r and "ebfe" as z
+  do "ix.hex" with "jmp e\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\ne: ret" as r
+  do "test.same" with "jmp e over 19 lines", the r and "eb7e498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000c3" as z
+  do "ix.hex" with "jmp e\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\ne: ret" as r
+  do "test.same" with "jmp e over 20 lines", the r and "e985000000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000c3" as z
+  do "ix.hex" with "s: mov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\njne s" as r
+  do "test.same" with "s: mov rax, [r8+512] over 18 lines", the r and "498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b80000200007580" as z
+  do "ix.hex" with "s: mov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nnop\njne s" as r
+  do "test.same" with "s: mov rax, [r8+512] over 18 lines", the r and "498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000907586" as z
+  do "ix.hex" with "s: mov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\njb s" as r
+  do "test.same" with "s: mov rax, [r8+512] over 19 lines", the r and "498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b80000200000f8275ffffff" as z
+  do "ix.hex" with "ja m\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\njmp e\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nm: nop\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\nmov rax, [r8+512]\ne: ret" as r
+  do "test.same" with "ja m over 30 lines", the r and "0f8780000000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000eb7f498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b800002000090498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000498b8000020000c3" as z
+  do "ix.hex" with "lea rax, [rip+e]\nnop\ne: ret" as r
+  do "test.same" with "lea rax, [rip+e]\nnop\ne: ret", the r and "488d050100000090c3" as z
+  do "ix.hex" with "mov rax" as r
+  do "test.same" with "refuses mov rax", the r and "ERROR mov rax" as z
+  do "ix.hex" with "mov rax, eax" as r
+  do "test.same" with "refuses mov rax, eax", the r and "ERROR mov rax, eax" as z
+  do "ix.hex" with "mov al, rax" as r
+  do "test.same" with "refuses mov al, rax", the r and "ERROR mov al, rax" as z
+  do "ix.hex" with "mov rax, [rcx" as r
+  do "test.same" with "refuses mov rax, [rcx", the r and "ERROR mov rax, [rcx" as z
+  do "ix.hex" with "mov rax, [rcx+rsp*2]" as r
+  do "test.same" with "refuses mov rax, [rcx+rsp*2]", the r and "ERROR mov rax, [rcx+rsp*2]" as z
+  do "ix.hex" with "mov rax, [rcx+rdx*3]" as r
+  do "test.same" with "refuses mov rax, [rcx+rdx*3]", the r and "ERROR mov rax, [rcx+rdx*3]" as z
+  do "ix.hex" with "mov [rax], 1" as r
+  do "test.same" with "refuses mov [rax], 1", the r and "ERROR mov [rax], 1" as z
+  do "ix.hex" with "mov rax, 4294967296" as r
+  do "test.same" with "refuses mov rax, 4294967296", the r and "ERROR mov rax, 4294967296" as z
+  do "ix.hex" with "foo rax" as r
+  do "test.same" with "refuses foo rax", the r and "ERROR foo rax" as z
+  do "ix.hex" with "jmp nowhere" as r
+  do "test.same" with "refuses jmp nowhere", the r and "ERROR jmp nowhere" as z
+  do "ix.hex" with "add xmm1, 2" as r
+  do "test.same" with "refuses add xmm1, 2", the r and "ERROR add xmm1, 2" as z
+  do "ix.hex" with "movzx eax, cx" as r
+  do "test.same" with "refuses movzx eax, cx", the r and "ERROR movzx eax, cx" as z
+  do "ix.hex" with "lea eax, ecx" as r
+  do "test.same" with "refuses lea eax, ecx", the r and "ERROR lea eax, ecx" as z
+  do "ix.hex" with "mov rax, rcx rdx" as r
+  do "test.same" with "refuses mov rax, rcx rdx", the r and "ERROR mov rax, rcx rdx" as z
+  do "ix.hex" with "setq al" as r
+  do "test.same" with "refuses setq al", the r and "ERROR setq al" as z
+  do "ix.hex" with "sete rax" as r
+  do "test.same" with "refuses sete rax", the r and "ERROR sete rax" as z
+  do "ix.hex" with "inc al, 1" as r
+  do "test.same" with "refuses inc al, 1", the r and "ERROR inc al, 1" as z
+  do "ix.hex" with "mov rax, rcx," as r
+  do "test.same" with "refuses mov rax, rcx,", the r and "ERROR mov rax, rcx," as z
+  do "ix.hex" with "push eax" as r
+  do "test.same" with "refuses push eax", the r and "ERROR push eax" as z
+  do "test.done" as z

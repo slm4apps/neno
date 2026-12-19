@@ -1,5 +1,5 @@
-# translate-x86.neno: arm64 code to x86-64 code, instruction by instruction, written in Neno 0.1.1.
-# Checked so far on two test units: the x86-64 bytes it writes are byte for byte equal to the expected bytes.
+# translate-x86.neno: arm64 code to x86-64 code, instruction by instruction, in the 0.1.1 sentences.
+# Rewritten from the 0.2 draft (examples/x86/translate.neno, commit ced8c5a). Same algorithm as tools/x86/xlate.py.
 #   neno build examples/tools/translate-x86.neno, then run it as: translate-x86 -- in.arm out.x86
 # It reads a file of arm64 words (the unit code the model wrote) and writes the x86-64 bytes.
 #   pass 1  every word: read its bit fields, write the x86-64 form, remember where it went; a jump is written
@@ -30,17 +30,17 @@ define "emit" taking b
 
 # write a 32 bit number, little endian
 define "emit32" taking v
-  calculate the v and bits 255 as part
-  do "emit" with the part
+  calculate the v and bits 255 as piece
+  do "emit" with the piece
   calculate the v shifted right by 8 as sh
-  calculate the sh and bits 255 as part
-  do "emit" with the part
+  calculate the sh and bits 255 as piece
+  do "emit" with the piece
   calculate the v shifted right by 16 as sh
-  calculate the sh and bits 255 as part
-  do "emit" with the part
+  calculate the sh and bits 255 as piece
+  do "emit" with the piece
   calculate the v shifted right by 24 as sh
-  calculate the sh and bits 255 as part
-  do "emit" with the part
+  calculate the sh and bits 255 as piece
+  do "emit" with the piece
 
 # arm instruction number I of a buffer as one number (four bytes, little endian)
 define "word" taking buf and i
@@ -52,12 +52,12 @@ define "word" taking buf and i
   remember the byte at the nx of buf as b2
   calculate the pos plus 3 as nx
   remember the byte at the nx of buf as b3
-  calculate the b1 times 256 as part
-  calculate the b0 plus the part as num
-  calculate the b2 times 65536 as part
-  calculate the num plus the part as num
-  calculate the b3 times 16777216 as part
-  calculate the num plus the part as num
+  calculate the b1 times 256 as piece
+  calculate the b0 plus the piece as num
+  calculate the b2 times 65536 as piece
+  calculate the num plus the piece as num
+  calculate the b3 times 16777216 as piece
+  calculate the num plus the piece as num
   give back the num
 
 # bits HIGH down to LOW of a number
@@ -91,12 +91,12 @@ define "rex" taking w, reg, index and base
   calculate the reg shifted right by 3 as r
   calculate the index shifted right by 3 as x
   calculate the base shifted right by 3 as b
-  calculate the w times 8 as part
-  calculate 64 plus the part as pre
-  calculate the r times 4 as part
-  calculate the pre plus the part as pre
-  calculate the x times 2 as part
-  calculate the pre plus the part as pre
+  calculate the w times 8 as piece
+  calculate 64 plus the piece as pre
+  calculate the r times 4 as piece
+  calculate the pre plus the piece as pre
+  calculate the x times 2 as piece
+  calculate the pre plus the piece as pre
   calculate the pre plus the b as pre
   give back the pre
 
@@ -106,9 +106,9 @@ define "rr" taking opcode, w, reg and rm
   do "emit" with the prefix
   do "emit" with the opcode
   calculate the reg and bits 7 as lowreg
-  calculate the lowreg times 8 as part
+  calculate the lowreg times 8 as piece
   calculate the rm and bits 7 as lowrm
-  calculate 192 plus the part as modrm
+  calculate 192 plus the piece as modrm
   calculate the modrm plus the lowrm as modrm
   do "emit" with the modrm
 
@@ -118,14 +118,14 @@ define "rm" taking opcode, w, reg, base and disp
   do "emit" with the prefix
   do "emit" with the opcode
   calculate the reg and bits 7 as lowreg
-  calculate the lowreg times 8 as part
+  calculate the lowreg times 8 as piece
   calculate the base and bits 7 as lowbase
   calculate 0 minus 128 as lowest
   remember 2 as mod
   if the disp is at least the lowest and the disp is at most 127, remember 1 as mod
   if the disp is 0 and the lowbase is not 5, remember 0 as mod
   calculate the mod times 64 as modbits
-  calculate the modbits plus the part as modrm
+  calculate the modbits plus the piece as modrm
   if the lowbase is 4
     calculate the modrm plus 4 as modrm
     do "emit" with the modrm
@@ -276,8 +276,8 @@ define "branch register" taking reg and ext
   if the high is 1, do "emit" with 65
   do "emit" with 255
   calculate the reg and bits 7 as low
-  calculate the ext times 8 as part
-  calculate 192 plus the part as modrm
+  calculate the ext times 8 as piece
+  calculate 192 plus the piece as modrm
   calculate the modrm plus the low as modrm
   do "emit" with the modrm
 
@@ -305,20 +305,20 @@ define "refuse" taking w
 
 # write a 32 bit number into a buffer at a place
 define "put word" taking buf, pos and v
-  calculate the v and bits 255 as part
-  put the byte the part at the pos of buf
+  calculate the v and bits 255 as piece
+  put the byte the piece at the pos of buf
   calculate the v shifted right by 8 as sh
-  calculate the sh and bits 255 as part
+  calculate the sh and bits 255 as piece
   calculate the pos plus 1 as p
-  put the byte the part at the p of buf
+  put the byte the piece at the p of buf
   calculate the v shifted right by 16 as sh
-  calculate the sh and bits 255 as part
+  calculate the sh and bits 255 as piece
   calculate the pos plus 2 as p
-  put the byte the part at the p of buf
+  put the byte the piece at the p of buf
   calculate the v shifted right by 24 as sh
-  calculate the sh and bits 255 as part
+  calculate the sh and bits 255 as piece
   calculate the pos plus 3 as p
-  put the byte the part at the p of buf
+  put the byte the piece at the p of buf
 
 # ---- the program: both passes
 when the program starts

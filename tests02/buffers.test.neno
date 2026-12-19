@@ -1,0 +1,85 @@
+# tests buffers and bytes: zero-filled buffers, byte access, text lengths, parts, and copying
+# text bytes are copied into a buffer one at a time and read back
+use the test plugin
+
+make a buffer of 10 bytes as b
+make a buffer of 10 bytes as fresh
+make a buffer of 5 bytes as copybuf
+
+when the program starts
+  remember the length of the b as len
+  do "test.same" with "buffer length", the len and 10 as x
+
+  remember the byte at 0 of b as c
+  do "test.same" with "new buffer starts with zero", the c and 0 as x
+  remember the byte at 9 of b as c
+  do "test.same" with "new buffer ends with zero", the c and 0 as x
+
+  put the byte 65 at 0 of b
+  remember the byte at 0 of b as c
+  do "test.same" with "write and read byte 65", the c and 65 as x
+
+  put the byte 200 at 7 of b
+  remember the byte at 7 of b as c
+  do "test.same" with "write and read byte 200", the c and 200 as x
+
+  put the byte 255 at 8 of b
+  remember the byte at 8 of b as c
+  do "test.same" with "write and read byte 255", the c and 255 as x
+
+  put the byte 0 at 8 of b
+  remember the byte at 8 of b as c
+  do "test.same" with "write and read byte zero", the c and 0 as x
+
+  remember the byte at 0 of fresh as c
+  do "test.same" with "fresh buffer first byte is zero", the c and 0 as x
+  remember the byte at 1 of fresh as c
+  do "test.same" with "fresh buffer second byte is zero", the c and 0 as x
+  remember the length of the b as len
+  do "test.same" with "buffer length stays ten", the len and 10 as x
+
+  remember "hello" as s
+  remember the length of the s as len
+  do "test.same" with "hello text length", the len and 5 as x
+  remember "" as blank
+  remember the length of the blank as len
+  do "test.same" with "empty text length", the len and 0 as x
+
+  remember "abc" as s
+  remember the length of the s as len
+  do "test.same" with "abc text length", the len and 3 as x
+  remember the byte at 1 of s as c
+  do "test.same" with "text byte at one", the c and 98 as x
+
+  do "part of" with "hello world", 0 and 5 as p
+  do "test.same" with "text part from zero to five", the p and "hello" as x
+  do "part of" with "hello world", 6 and 11 as p
+  do "test.same" with "text part from six to eleven", the p and "world" as x
+  do "part of" with "hello world", 2 and 5 as p
+  do "test.same" with "text part from two to five", the p and "llo" as x
+  do "part of" with "hello world", 5 and 5 as p
+  do "test.same" with "empty text part", the p and "" as x
+  do "part of" with "hello world", 10 and 11 as p
+  do "test.same" with "text part includes final byte", the p and "d" as x
+
+  remember "hello" as s
+  remember the length of the s as len
+  do "test.same" with "copy source length", the len and 5 as x
+  for each i from 0 to 4
+    remember the byte at the i of s as c
+    put the byte the c at the i of copybuf
+
+  remember the length of the copybuf as len
+  do "test.same" with "copy buffer length", the len and 5 as x
+  remember the byte at 0 of copybuf as c
+  do "test.same" with "copied first byte", the c and 104 as x
+  remember the byte at 1 of copybuf as c
+  do "test.same" with "copied second byte", the c and 101 as x
+  remember the byte at 2 of copybuf as c
+  do "test.same" with "copied third byte", the c and 108 as x
+  remember the byte at 3 of copybuf as c
+  do "test.same" with "copied fourth byte", the c and 108 as x
+  remember the byte at 4 of copybuf as c
+  do "test.same" with "copied fifth byte", the c and 111 as x
+
+  do "test.done" as x

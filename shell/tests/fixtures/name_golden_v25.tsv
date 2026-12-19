@@ -32,6 +32,10 @@ use the bytes plugin	use the bytes plugin
 when the program starts	when the program starts
 make a buffer of the n bytes as scratch	make a buffer of the ^A1 bytes as ^A2
 log the argument 2	log the argument ^A1
+repeat while the i is less than the length of the data	repeat while the ^A1 is less than the length of the ^A2
+repeat while the n is at most 0x10 and the done is not 1	repeat while the ^A1 is at most ^A2 and the ^A3 is not ^A4
+there is a table hits with key and count as a number, kept in memory	there is a table ^A1 with ^A2 and ^A3 as a number, kept in memory
+there is a table cells with line as a number defaulting to 0, name, kept in memory	there is a table ^A1 with ^A2 as a number defaulting to ^A3, ^A4, kept in memory
 there is a table todos with title, done as true or false defaulting to false, position as a number, created as a time	there is a table ^A1 with ^A2, ^A3 as true or false defaulting to false, ^A4 as a number, ^A5 as a time
 there is a table links with short as unique, url, hits as a number defaulting to 0, kind defaulting to "web"	there is a table ^A1 with ^A2 as unique, ^A3, ^A4 as a number defaulting to ^A5, ^A6 defaulting to "^A7"
 there is a table u with email as unique and password	there is a table ^A1 with ^A2 as unique and ^A3
@@ -1594,7 +1598,3 @@ when someone PATCHes /pika/:cherimi	when someone PATCHes ^A1
   set the header "Juju-Loselgu-Vovosel" to ", xAXgufegucyRDMamilovomipida 684@ neselhan  [PERiPo→FJJCYJVQpEUoqQQo177902ToselradortD789  vothato857jac"	  set the header "^A1" to "^A2"
   the body must have a role, an id and an id	  the body must have a ^A1, an ^A2 and an ^A3
   reply 405 with "YKt fE 277, NhgHCGy"	  reply ^A1 with "^A2"
-  set the header "Hanfe-Chelone-Hanthasu" to "\\$272144 radorritharara964[_ NUSCiZmiRNYmidane__pichetodacheraJMxsbrigupi dasuhanmikahan}( EuCgwTi"	  set the header "^A1" to "^A2"
-  set the header "Hanmida" to "474ViRqneselra<stWpWSighanbolo"	  set the header "^A1" to "^A2"
-when someone PATCHes /lofelo15/selsufe/665/:kasusel	when someone PATCHes ^A1
-  reply 201	  reply ^A1

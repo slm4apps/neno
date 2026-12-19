@@ -1,0 +1,154 @@
+# Test of the crypto plugin. No built in word does SHA-256 or HMAC (the C words only hash passwords and sign tokens), so each result is compared with a known vector
+# (FIPS 180-4 examples, RFC 4231 cases 1 and 2, the 1000 byte message against hashlib) and an ok or bad line is printed.
+use the crypto plugin
+
+define "same" taking name, got and want
+  if the got is the want
+    join "ok " and the name as line
+    log the line
+  otherwise
+    join "bad " and the name as line
+    log the line
+    log the got
+  give back 1
+
+when the program starts
+  do "sha256 of" with "" as d
+  do "hex of" with the d as h
+  do "same" with "sha256 empty", the h and "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" as r
+  remember the length of the d as dl
+  do "same" with "digest length 32", the dl and 32 as r
+
+  do "sha256 of" with "abc" as d
+  do "hex of" with the d as h
+  do "same" with "sha256 abc", the h and "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" as r
+
+  do "sha256 of" with "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq" as d
+  do "hex of" with the d as h
+  do "same" with "sha256 56 bytes", the h and "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1" as r
+
+  make a buffer of 1000 bytes as big
+  for each i from 0 to 999
+    calculate the i times 7 as v
+    calculate the v plus 3 as v
+    calculate the v remainder 251 as v
+    put the byte the v at the i of big
+  do "sha256 of" with the big as d
+  do "hex of" with the d as h
+  do "same" with "sha256 1000 bytes", the h and "a9425c416f534025a4e2422bd14adba4ec3d4a68d10c3329be8df612964d2b6e" as r
+
+  make a buffer of 20 bytes as key1
+  for each i from 0 to 19
+    put the byte 11 at the i of key1
+  do "hmac sha256 of" with the key1 and "Hi There" as d
+  do "hex of" with the d as h
+  do "same" with "hmac rfc4231 case 1", the h and "b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7" as r
+
+  do "hmac sha256 of" with "Jefe" and "what do ya want for nothing?" as d
+  do "hex of" with the d as h
+  do "same" with "hmac rfc4231 case 2", the h and "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843" as r
+
+  # block edges of the padding (55, 56, 63, 64, 65, 119, 120 bytes) against hashlib, and HMAC with a longer than block key or message (RFC 4231 cases 3, 6, 7)
+  make a buffer of 55 bytes as edge
+  for each i from 0 to 54
+    calculate the i times 7 as v
+    calculate the v plus 3 as v
+    calculate the v remainder 251 as v
+    put the byte the v at the i of edge
+  do "sha256 of" with the edge as d
+  do "hex of" with the d as h
+  do "same" with "sha256 55 bytes", the h and "1deace58c745f3ecadde68a5923f494c3703fa73f0306483ccb898a5826e8d70" as r
+  make a buffer of 56 bytes as edge
+  for each i from 0 to 55
+    calculate the i times 7 as v
+    calculate the v plus 3 as v
+    calculate the v remainder 251 as v
+    put the byte the v at the i of edge
+  do "sha256 of" with the edge as d
+  do "hex of" with the d as h
+  do "same" with "sha256 56 bytes", the h and "06dbe23685750e4d3881ded95047abaf93fa8f9c5d3501dc57c717a72ff1398e" as r
+  make a buffer of 63 bytes as edge
+  for each i from 0 to 62
+    calculate the i times 7 as v
+    calculate the v plus 3 as v
+    calculate the v remainder 251 as v
+    put the byte the v at the i of edge
+  do "sha256 of" with the edge as d
+  do "hex of" with the d as h
+  do "same" with "sha256 63 bytes", the h and "47fb38b12335c9298d09280515c0666489a189d1554bb0ac1a0740806ce9d8b6" as r
+  make a buffer of 64 bytes as edge
+  for each i from 0 to 63
+    calculate the i times 7 as v
+    calculate the v plus 3 as v
+    calculate the v remainder 251 as v
+    put the byte the v at the i of edge
+  do "sha256 of" with the edge as d
+  do "hex of" with the d as h
+  do "same" with "sha256 64 bytes", the h and "dfa798724b1a8014994f363e5da7474ed26ce3757fb29e07aa47ad5a9352d37b" as r
+  make a buffer of 65 bytes as edge
+  for each i from 0 to 64
+    calculate the i times 7 as v
+    calculate the v plus 3 as v
+    calculate the v remainder 251 as v
+    put the byte the v at the i of edge
+  do "sha256 of" with the edge as d
+  do "hex of" with the d as h
+  do "same" with "sha256 65 bytes", the h and "dd2eab5a5507d7717c63ce953d9ac61752c21e664425ad1227054722a0d97f69" as r
+  make a buffer of 119 bytes as edge
+  for each i from 0 to 118
+    calculate the i times 7 as v
+    calculate the v plus 3 as v
+    calculate the v remainder 251 as v
+    put the byte the v at the i of edge
+  do "sha256 of" with the edge as d
+  do "hex of" with the d as h
+  do "same" with "sha256 119 bytes", the h and "c6e0f435df5d7d265baacca31e0602c00aa22fa6d3819aed664649294c743756" as r
+  make a buffer of 120 bytes as edge
+  for each i from 0 to 119
+    calculate the i times 7 as v
+    calculate the v plus 3 as v
+    calculate the v remainder 251 as v
+    put the byte the v at the i of edge
+  do "sha256 of" with the edge as d
+  do "hex of" with the d as h
+  do "same" with "sha256 120 bytes", the h and "17eb8960823a644bde3065620bb9d45931fe8993fd8eb692a17aff0fd725db6a" as r
+  make a buffer of 20 bytes as key3
+  for each i from 0 to 19
+    put the byte 170 at the i of key3
+  make a buffer of 50 bytes as data3
+  for each i from 0 to 49
+    put the byte 221 at the i of data3
+  do "hmac sha256 of" with the key3 and the data3 as d
+  do "hex of" with the d as h
+  do "same" with "hmac rfc4231 case 3", the h and "773ea91e36800e46854db8ebd09181a72959098b3ef8c122d9635514ced565fe" as r
+  make a buffer of 131 bytes as key6
+  for each i from 0 to 130
+    put the byte 170 at the i of key6
+  do "hmac sha256 of" with the key6 and "Test Using Larger Than Block-Size Key - Hash Key First" as d
+  do "hex of" with the d as h
+  do "same" with "hmac rfc4231 case 6", the h and "60e431591ee0b67f0d8a26aacbf5b77f8e0bc6213728c5140546040f0ee37f54" as r
+  do "hmac sha256 of" with the key6 and "This is a test using a larger than block-size key and a larger than block-size data. The key needs to be hashed before being used by the HMAC algorithm." as d
+  do "hex of" with the d as h
+  do "same" with "hmac rfc4231 case 7", the h and "9b09ffa71b942fcb27635fbcd5b0e944bfdc63644f0713938a7f51535c3a35e2" as r
+
+  do "base64 of" with "" as d
+  do "same" with "base64 empty", the d and "" as r
+  do "base64 of" with "f" as d
+  do "same" with "base64 f", the d and "Zg==" as r
+  do "base64 of" with "fo" as d
+  do "same" with "base64 fo", the d and "Zm8=" as r
+  do "base64 of" with "foo" as d
+  do "same" with "base64 foo", the d and "Zm9v" as r
+  do "base64 of" with "foobar" as d
+  do "same" with "base64 foobar", the d and "Zm9vYmFy" as r
+  do "base64 of" with the key1 as d
+  do "same" with "base64 of 20 bytes", the d and "CwsLCwsLCwsLCwsLCwsLCwsLCws=" as r
+  make a buffer of 2 bytes as hi
+  put the byte 251 at 0 of hi
+  put the byte 255 at 1 of hi
+  do "base64 of" with the hi as d
+  do "same" with "base64 standard +/", the d and "+/8=" as r
+  do "base64url of" with the hi as d
+  do "same" with "base64url no padding", the d and "-_8" as r
+  do "hex of" with the hi as h
+  do "same" with "hex of two bytes", the h and "fbff" as r

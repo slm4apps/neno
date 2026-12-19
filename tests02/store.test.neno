@@ -1,0 +1,113 @@
+# tests store tables: rows, lookup, updates, removal, unique fields, and persistence
+# uses a unique log file so the stored rows can be checked after reopening
+use the test plugin
+use the store plugin
+use the json plugin
+
+define "mk" taking src
+  remember the length of the src as len
+  make a buffer of the len bytes as out
+  calculate the len minus 1 as last
+  for each i from 0 to the last
+    remember the byte at the i of src as c
+    if the c is 39
+      remember 34 as c
+    if the c is 94
+      remember 92 as c
+    if the c is 126
+      remember 10 as c
+    put the byte the c at the i of out
+  give back the out
+
+when the program starts
+  do "store.open" with "t_tables.log" and "items:name,age#n,note;solo:name;users:email#t#u,name" as opened
+  do "test.same" with "store opens", the opened and 1 as x
+
+  do "mk" with "{'name':'Ada','age':36,'note':'first'}" as b1
+  do "store.add" with "items" and the b1 as r1
+  do "json.field" with the r1 and "id" as id1
+  do "test.same" with "first item id", the id1 and 1 as x
+
+  do "mk" with "{'name':'Bob','age':28,'note':'second'}" as b2
+  do "store.add" with "items" and the b2 as r2
+  do "json.field" with the r2 and "id" as id2
+  do "test.same" with "second item id", the id2 and 2 as x
+
+  do "mk" with "{'name':'Cy','age':41,'note':'third'}" as b3
+  do "store.add" with "items" and the b3 as r3
+  do "json.field" with the r3 and "id" as id3
+  do "test.same" with "third item id", the id3 and 3 as x
+
+  do "store.count" with "items" as itemcount
+  do "test.same" with "three items added", the itemcount and 3 as x
+
+  do "store.row" with "items" and 1 as row1
+  do "json.field" with the row1 and "name" as rowname
+  do "test.same" with "find item by id", the rowname and "Ada" as x
+
+  do "store.find" with "items", "name" and "Ada" as foundada
+  do "json.field" with the foundada and "id" as foundid
+  do "test.same" with "find name returns ada", the foundid and 1 as x
+
+  do "store.find" with "items", "name" and "ada" as foundlower
+  do "test.missing" with "lowercase name does not match", the foundlower as x
+
+  do "store.row" with "items" and 99 as missingrow
+  do "test.missing" with "missing item id is missing", the missingrow as x
+
+  do "mk" with "{'note':'changed'}" as upd
+  do "store.update" with "items", 1 and the upd as updated
+  do "store.row" with "items" and 1 as updatedrow
+  do "json.field" with the updatedrow and "note" as updatednote
+  do "test.same" with "update changes note", the updatednote and "changed" as x
+
+  do "store.remove" with "items" and 2 as removed
+  do "store.count" with "items" as afterremove
+  do "test.same" with "remove lowers count", the afterremove and 2 as x
+  do "store.row" with "items" and 2 as removedrow
+  do "test.missing" with "removed item is missing", the removedrow as x
+
+  do "mk" with "{'name':'Dee','age':33,'note':'fourth'}" as b4
+  do "store.add" with "items" and the b4 as r4
+  do "json.field" with the r4 and "id" as id4
+  do "test.same" with "item ids are not reused", the id4 and 4 as x
+  do "store.count" with "items" as afteradd
+  do "test.same" with "add restores count", the afteradd and 3 as x
+
+  do "mk" with "{'email':'a@x','name':'A'}" as user1
+  do "store.add" with "users" and the user1 as userrow1
+  do "json.field" with the userrow1 and "id" as userid1
+  do "test.same" with "first unique email row added", the userid1 and 1 as x
+
+  do "mk" with "{'email':'a@x','name':'Duplicate'}" as user2
+  do "store.add" with "users" and the user2 as duplicate
+  do "test.missing" with "duplicate email is refused", the duplicate as x
+  do "store.error" as storeerror
+  do "test.same" with "duplicate email reports already exists", the storeerror and "already exists" as x
+  do "store.count" with "users" as usercount
+  do "test.same" with "refused email is not added", the usercount and 1 as x
+
+  do "store.remove all" with "items" as cleared
+  do "store.count" with "items" as emptycount
+  do "test.same" with "remove all clears items", the emptycount and 0 as x
+
+  do "mk" with "{'name':'Eve','age':25,'note':'after clear'}" as b5
+  do "store.add" with "items" and the b5 as r5
+  do "json.field" with the r5 and "id" as id5
+  do "test.same" with "ids continue after remove all", the id5 and 5 as x
+  do "store.count" with "items" as countbeforeclose
+  do "test.same" with "one item before close", the countbeforeclose and 1 as x
+
+  do "store.close" as closed
+  do "store.open" with "t_tables.log" and "items:name,age#n,note;solo:name;users:email#t#u,name" as reopened
+  do "test.same" with "store reopens", the reopened and 1 as x
+  do "store.count" with "items" as countafteropen
+  do "test.same" with "item persists after reopen", the countafteropen and 1 as x
+  do "store.row" with "items" and 5 as persisted
+  do "json.field" with the persisted and "name" as persistedname
+  do "test.same" with "stored row persists after reopen", the persistedname and "Eve" as x
+  do "store.row" with "items" and 2 as stillmissing
+  do "test.missing" with "removed row stays missing after reopen", the stillmissing as x
+
+  do "store.close" as closedagain
+  do "test.done" as x

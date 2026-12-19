@@ -14,15 +14,20 @@
 mod abi;
 mod abi_table;
 mod asm;
+mod boxy;
 mod cache;
 mod check;
 mod engine;
 mod format;
 mod link;
+mod native02;
+mod lint;
 mod sha256;
 mod lines;
 mod plugins;
+mod runtime_cmd;
 mod source;
+mod testcmd;
 mod validate;
 
 use engine::Model;
@@ -93,12 +98,14 @@ struct Opts {
     /// `--target android-arm64`: build an Android (Linux ELF, arm64) program on this machine; `--cc` is the NDK clang,
     /// `--sqlite-c` the SQLite amalgamation's sqlite3.c (both found automatically when possible).
     target: Option<String>,
+    /// `--plugins FOLDER`, else NENO_PLUGINS: the folder searched first for plugins.
+    plugins: Option<PathBuf>,
     cc: Option<String>,
     sqlite_c: Option<String>,
 }
 
 fn opts(a: &[String]) -> Result<Opts, String> {
-    let mut o = Opts { file: String::new(), out: None, model: None, secs: 60, show: false, explain: false, yes: false, direct: false, forever: false, watch: false, lines: false, jobs: None, log: false, target: None, cc: None, sqlite_c: None };
+    let mut o = Opts { file: String::new(), plugins: None, out: None, model: None, secs: 60, show: false, explain: false, yes: false, direct: false, forever: false, watch: false, lines: false, jobs: None, log: false, target: None, cc: None, sqlite_c: None };
     let mut i = 0;
     while i < a.len() {
         match a[i].as_str() {
@@ -139,13 +146,19 @@ fn opts(a: &[String]) -> Result<Opts, String> {
                 o.jobs = Some(v.parse::<usize>().ok().filter(|&n| n > 0).ok_or("--jobs needs a number of cores, 1 or more")?);
                 i += 2;
             }
+            "--plugins" => {
+                o.plugins = Some(PathBuf::from(a.get(i + 1).ok_or("--plugins needs a folder")?));
+                i += 2;
+            }
             "--target" | "--cc" | "--sqlite-c" => {
                 let v = a.get(i + 1).ok_or(format!("{} needs a value", a[i]))?.clone();
                 match a[i].as_str() {
                     "--target" => {
-                        if v != "android-arm64" && v != "linux-arm64" && v != "native" {
-                            return Err(format!("unknown target {v}: use native, linux-arm64 or android-arm64"));
+                        if !["android-arm64", "native", "linux-arm64", "linux-x86", "macos-arm64"].contains(&v.as_str()) {
+                            return Err(format!("unknown target {v}: use native, linux-arm64, linux-x86, macos-arm64 or android-arm64"));
                         }
+                        // an Android phone runs the Linux arm64 program as it is: the name is kept so that old command lines still work
+                        let v = if v == "android-arm64" { "linux-arm64".to_string() } else { v };
                         o.target = if v == "native" { None } else { Some(v) };
                     }
                     "--cc" => o.cc = Some(v),
@@ -243,9 +256,48 @@ fn collect_files(src_file: &str, text: &str) -> link::Files {
     files
 }
 
+/// Unit format of the model: 0.2 models (context 16384) write instruction groups, 0.1 models write 12-byte chunks.
+/// NENO_FORMAT=0.2 or NENO_FORMAT=0.1 overrides the guess.
+fn unit_format_v2(model: &Model) -> bool {
+    match env::var("NENO_FORMAT").as_deref() {
+        Ok("0.2") => true,
+        Ok("0.1") => false,
+        _ => model.ctx_len > 8192,
+    }
+}
+
+/// 0.1: the C runtime and the system C compiler. 0.2: the native linker (native02.rs), no C anywhere.
+fn link_program(units: &[abi::Unit], out: &PathBuf, files: &link::Files) -> Result<(), String> {
+    if !abi::v2() {
+        return link::link_with(units, out, files);
+    }
+    native02::write_program(units, &native02::default_target(), out)?;
+    if !files.is_empty() {
+        // 0.2 programs read the served folder at run time (relative to the folder they start in), as tools/native/check_native.py assemble does:
+        // the files are written next to the program, under the folder name of the `serve the files in` sentence.
+        let folder = units.iter().filter_map(|u| native02::lift(u).ok()).find_map(|u| u.ops.iter().scan(0usize, |cur, &o| { let at = *cur; *cur += abi_table::OPS[o].nstr; Some((o, at)) }).find(|(o, _)| abi_table::OPS[*o].name == "d_files").map(|(_, at)| String::from_utf8_lossy(&u.strings[at]).into_owned()))
+            .ok_or("the program serves files but has no folder name")?;
+        if folder.starts_with('/') || folder.split('/').any(|p| p == "..") {
+            return Err(format!("files folder {folder:?} is not a plain relative folder"));
+        }
+        let base = out.parent().map(|p| p.to_path_buf()).unwrap_or_default();
+        for (url, data) in files {
+            let f = base.join(&folder).join(url.trim_start_matches('/'));
+            if let Some(d) = f.parent() { fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?; }
+            fs::write(&f, data).map_err(|e| format!("{}: {e}", f.display()))?;
+        }
+        println!("neno: the served files are in {}; start the program from {} so that it finds them", base.join(&folder).display(), if base.as_os_str().is_empty() { ".".to_string() } else { base.display().to_string() });
+    }
+    Ok(())
+}
+
 fn build(o: &Opts, out: &PathBuf) -> Result<i32, String> {
     let text = fs::read_to_string(&o.file).map_err(|e| format!("{}: {e}", o.file))?;
-    let text = plugins::expand(&text, std::path::Path::new(&o.file), neno_home().as_deref())?;      // `use the NAME plugin` (0.1.1)
+    let chosen = o.plugins.clone().or_else(|| env::var_os("NENO_PLUGINS").filter(|v| !v.is_empty()).map(PathBuf::from));
+    if let Some(c) = chosen.as_ref().filter(|c| !c.is_dir()) {
+        return Err(format!("the plugins folder was not found: {}", c.display()));
+    }
+    let text = plugins::expand(&text, std::path::Path::new(&o.file), chosen.as_deref(), neno_home().as_deref())?;      // `use the NAME plugin` (0.1.1)
     let src = source::read(&text)?;
     if src.lines.is_empty() {
         return Err(format!("{}: there is nothing to build: the file has no sentences (only blank lines and # comments, or nothing at all). A server needs at least `serve on port 8080`; see examples/hello.neno", o.file));
@@ -256,6 +308,7 @@ fn build(o: &Opts, out: &PathBuf) -> Result<i32, String> {
     let mp = find_model(o.model.as_deref())?;
     let model = Model::load(&mp)?;
     println!("neno: {} blocks, model {} ({} parameters)", src.blocks.len(), mp, model.params());
+    abi::set_v2(unit_format_v2(&model));
     // a model file says which format it speaks: v2.1 and v2.2 line models (NENOW2, NENOW3) always take the line path
     if o.lines || model.naming >= 2 {
         return build_lines(o, out, &src, &model);
@@ -308,7 +361,7 @@ fn build(o: &Opts, out: &PathBuf) -> Result<i32, String> {
         }
         units.push(unit);
     }
-    link::link_with(&units, out, &collect_files(&o.file, &text))?;
+    link_program(&units, out, &collect_files(&o.file, &text))?;
     println!("built {}", out.display());
     Ok(0)
 }
@@ -360,6 +413,10 @@ fn build_lines(o: &Opts, out: &PathBuf, src: &source::Source, model: &Model) -> 
         println!("your source contains the control character 0x01, which Neno uses internally; please remove it");
         return Ok(1);
     }
+    if src.lines.iter().any(|l| l.text.as_bytes().contains(&2)) {
+        println!("your source contains the control character 0x02, which Neno uses internally; please remove it");
+        return Ok(1);
+    }
     // A wide table line is cut into one line per clause first (lines::split_table_line): the model never has to count a
     // long run of field ops. Each piece keeps the number of the line it came from.
     // A condition chain (`if A or B or C, ...`) is cut the same way into one single-condition line per condition
@@ -368,12 +425,12 @@ fn build_lines(o: &Opts, out: &PathBuf, src: &source::Source, model: &Model) -> 
     let mut src_lines: Vec<source::LineItem> = Vec::new();
     let mut chain_of: Vec<Option<(bool, usize)>> = Vec::new();
     for l in &src.lines {
-        let pieces = lines::split_table_line(&l.text);
+        let pieces = if abi::v2() { vec![l.text.clone()] } else { lines::split_table_line(&l.text) };
         if pieces.len() > 1 {
             println!("line {}: a table with {} clauses is read one clause at a time", l.lineno, pieces.len());
         }
         for text in pieces {
-            match lines::split_chain_line(&text) {
+            match if abi::v2() { None } else { lines::split_chain_line(&text) } {
                 Some((is_or, parts)) => {
                     println!("line {}: a chain of {} conditions is read one condition at a time", l.lineno, parts.len());
                     let n = parts.len();
@@ -408,13 +465,12 @@ fn build_lines(o: &Opts, out: &PathBuf, src: &source::Source, model: &Model) -> 
         let mut todo: Vec<(Vec<u8>, Vec<usize>)> = Vec::new();
         for l in &src_lines {
             let (named, _) = lines::name_literals_v(&l.text, model.naming.saturating_sub(2));
-            let ctx = lines::line_ctx(l.depth, &named, model.naming);
-            let input = format::input_tokens(ctx, &named);
-            let key = lines::line_key(ctx, &named);
-            if input.len() >= model.ctx_len || lcache.get(&key).is_some() || !seen.insert(key.clone()) {
+            let named = if model.naming >= 7 || abi::v2() { lines::top_mark(l.depth, named) } else { named };
+            let input = format::input_tokens(&[], &named);
+            if input.len() >= model.ctx_len || lcache.get(&named).is_some() || !seen.insert(named.clone()) {
                 continue;
             }
-            todo.push((key, input));
+            todo.push((named, input));
         }
         let (jobs, cores) = pick_jobs(o.jobs, todo.len());
         if jobs > 1 {
@@ -423,15 +479,20 @@ fn build_lines(o: &Opts, out: &PathBuf, src: &source::Source, model: &Model) -> 
         if !todo.is_empty() {
             println!("neno: reading {} new distinct line(s) on {jobs} of {cores} core(s); the rest are cached or repeats", todo.len());
         }
+        let progress = env::var_os(boxy::PROGRESS).is_some();
+        let read = std::sync::atomic::AtomicUsize::new(0);
         let next = std::sync::atomic::AtomicUsize::new(0);
         let done: Vec<Vec<(usize, Vec<usize>, Vec<f32>, u128)>> = std::thread::scope(|sc| {
             let workers: Vec<_> = (0..jobs).map(|_| sc.spawn(|| {
                 let mut mine = Vec::new();
                 loop {
                     let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                    let Some((_, input)) = todo.get(i) else { break };
+                    let Some((named, input)) = todo.get(i) else { break };
                     let t0 = Instant::now();
                     let (toks, conf) = model.greedy_scored(input, model.ctx_len - input.len(), format::END);
+                    if progress {
+                        boxy::tell(read.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1, todo.len(), named.as_ref());
+                    }
                     mine.push((i, toks, conf, t0.elapsed().as_millis()));
                 }
                 mine
@@ -453,17 +514,15 @@ fn build_lines(o: &Opts, out: &PathBuf, src: &source::Source, model: &Model) -> 
     let lock_before = lock.len();
     for (li, l) in src_lines.iter().enumerate() {
         let (named, lits) = lines::name_literals_v(&l.text, model.naming.saturating_sub(2));
-        // the line model is trained with an empty context line: the table and field words are named in the line itself (format v2.3);
-        // only a top-level remember / make a buffer has one (format v2.7, NENOW7 models: lines::line_ctx)
-        let ctx = lines::line_ctx(l.depth, &named, model.naming);
-        let key = lines::line_key(ctx, &named);
-        let input = format::input_tokens(ctx, &named);
+        let named = if model.naming >= 7 || abi::v2() { lines::top_mark(l.depth, named) } else { named };
+        // the line model is trained with an empty context line: the table and field words are named in the line itself (format v2.3)
+        let input = format::input_tokens(&[], &named);
         if input.len() >= model.ctx_len {
             println!("line {}: this line is too long for the model; did you mean to split it?", l.lineno);
             return Ok(1);
         }
         // a damaged cache entry list can never lack a line that phase 1 read, but if it does, read the line now
-        let reading = match lcache.get(&key) {
+        let reading = match lcache.get(&named) {
             Some(r) => r.clone(),
             None => {
                 let (toks, conf) = model.greedy_scored(&input, model.ctx_len - input.len(), format::END);
@@ -471,11 +530,11 @@ fn build_lines(o: &Opts, out: &PathBuf, src: &source::Source, model: &Model) -> 
             }
         };
         let (toks, conf) = (reading.toks, reading.conf);
-        let ms = fresh_ms.get(&key).copied();
+        let ms = fresh_ms.get(&named).copied();
         if o.explain {
             explain_line(l.lineno, &l.text, &conf);
         }
-        let lock_key = (model.id, cache::fnv64(&[key.as_slice()]));
+        let lock_key = (model.id, cache::fnv64(&[named.as_slice()]));
         let accepted = lock.contains(&lock_key);
         let mut needed_ok = false;                   // this reading needed your OK (and got it): remember it
         let mut fixed_line: Option<String> = None;   // the line the model rewrote, if it did: the name checks below read it too
@@ -595,7 +654,7 @@ fn build_lines(o: &Opts, out: &PathBuf, src: &source::Source, model: &Model) -> 
             return Ok(1);
         }
     }
-    link::link_with(&units, out, &collect_files(&o.file, &fs::read_to_string(&o.file).unwrap_or_default()))?;
+    link_program(&units, out, &collect_files(&o.file, &fs::read_to_string(&o.file).unwrap_or_default()))?;
     if lock.len() != lock_before {
         write_lock(&lock_path, &lock);
         println!("neno: {} accepted line(s) remembered in {lock_path}", lock.len() - lock_before);
@@ -638,17 +697,19 @@ fn show_unit(u: &abi::Unit, depth: usize) {
 
 /// Where install.sh puts things: $NENO_HOME, else ~/.neno.
 fn neno_home() -> Option<PathBuf> {
-    cache::home_dir()
+    if let Ok(h) = env::var("NENO_HOME") {
+        return Some(PathBuf::from(h));
+    }
+    env::var("HOME").ok().map(|h| PathBuf::from(h).join(".neno"))
 }
 
 /// Where to get the model file: the file is named by what it is, the version is only in the tag.
-const MODEL_URL: &str = "https://huggingface.co/slm4apps/Neno/resolve/v0.1.1/neno.nmw";
+const MODEL_URL: &str = "https://huggingface.co/slm4apps/Neno/resolve/v0.2.0/neno.nmw";
 
 fn model_help() -> String {
     let home = neno_home().map(|h| h.join("models/default.nmw").display().to_string()).unwrap_or_else(|| "~/.neno/models/default.nmw".into());
     let get = format!("Download the model file (a .nmw file) from {MODEL_URL}");
-    let put = if cfg!(windows) { format!("copy it to {home}") } else { format!("run `./install.sh --model PATH/TO/MODEL.nmw` (copies it to {home})") };
-    format!("{get}, then either {put}, or pass it to this command with --model PATH/TO/MODEL.nmw, or set NENO_MODEL=PATH/TO/MODEL.nmw")
+    format!("{get}, then either run `./install.sh --model PATH/TO/MODEL.nmw` (copies it to {home}), or pass it to this command with --model PATH/TO/MODEL.nmw, or set NENO_MODEL=PATH/TO/MODEL.nmw")
 }
 
 /// The model file to use: --model, else NENO_MODEL, else the installed one. The error says where each was looked for.
@@ -705,51 +766,10 @@ fn nap(ms: u64) {
     std::thread::sleep(std::time::Duration::from_millis(ms));
 }
 
-/// What starts a built program on this machine. A Linux x86-64 machine runs the arm64 program through qemu-aarch64 (found in
-/// NENO_QEMU, NENO_HOME/tools/qemu, or the PATH); an arm64 Linux machine and a Mac run it as it is. Empty: run it directly.
-fn host_runner() -> Result<Option<PathBuf>, String> {
-    if !cfg!(all(target_os = "linux", not(target_arch = "aarch64"))) && !cfg!(windows) {
-        return Ok(None);
-    }
-    if cfg!(windows) {
-        return Err("neno run starts the program on Linux or macOS. On Windows, neno build writes a Linux arm64 program: copy it to a Linux arm64 machine or an Android phone, or run neno inside WSL".to_string());
-    }
-    if let Ok(q) = env::var("NENO_QEMU") {
-        if PathBuf::from(&q).is_file() {
-            return Ok(Some(PathBuf::from(q)));
-        }
-    }
-    if let Some(h) = neno_home() {
-        let c = h.join("tools/qemu/qemu-aarch64");
-        if c.is_file() {
-            return Ok(Some(c));
-        }
-    }
-    if let Some(path) = env::var_os("PATH") {
-        for d in env::split_paths(&path) {
-            for n in ["qemu-aarch64", "qemu-aarch64-static"] {
-                let c = d.join(n);
-                if c.is_file() {
-                    return Ok(Some(c));
-                }
-            }
-        }
-    }
-    Err("neno run on this machine starts the arm64 program through qemu-aarch64, which was not found: run the installer again (it puts a copy in ~/.neno/tools/qemu), or install your distribution's qemu-user package (sudo apt install qemu-user-static)".to_string())
-}
-
 fn spawn_app(o: &Opts, sandbox: &Option<PathBuf>, out: &PathBuf) -> Result<Child, String> {
-    let runner = host_runner()?;
     match sandbox {
         None => {
-            let mut c = match &runner {
-                Some(q) => {
-                    let mut c = Command::new(q);
-                    c.arg(out);
-                    c
-                }
-                None => Command::new(out),
-            };
+            let mut c = Command::new(out);
             if o.log {
                 c.arg("--log");
             }
@@ -758,9 +778,6 @@ fn spawn_app(o: &Opts, sandbox: &Option<PathBuf>, out: &PathBuf) -> Result<Child
         Some(sb) => {
             let secs = if o.forever { FOREVER_SECS } else { o.secs };
             let mut c = Command::new(sb);
-            if let Some(q) = &runner {
-                c.env("NENO_QEMU", q);
-            }
             c.arg("-t").arg(secs.to_string()).arg(out);
             if o.log {
                 c.arg("--log");
@@ -772,7 +789,6 @@ fn spawn_app(o: &Opts, sandbox: &Option<PathBuf>, out: &PathBuf) -> Result<Child
 
 /// Asks the program to stop (so the sandbox cleans up after it), then forces it after two seconds.
 fn stop_app(c: &mut Child) {
-    #[cfg(unix)]
     let _ = Command::new("kill").arg("-TERM").arg(c.id().to_string()).status();
     for _ in 0..40 {
         if matches!(c.try_wait(), Ok(Some(_))) {
@@ -798,7 +814,6 @@ fn run(o: &Opts) -> Result<i32, String> {
 }
 
 fn run_in(o: &Opts, dir: &std::path::Path) -> Result<i32, String> {
-    host_runner()?;   // say at once when this machine cannot start the program
     let sandbox = if o.direct {
         None
     } else {
@@ -829,9 +844,13 @@ fn run_in(o: &Opts, dir: &std::path::Path) -> Result<i32, String> {
         if let Some(c) = child.as_mut() {
             if let Some(st) = c.try_wait().map_err(|e| e.to_string())? {
                 if !o.watch {
-                    break st.code().unwrap_or(1);
+                    let c = end_code(&st);
+                    if let Some(why) = ended_by(c) {
+                        eprintln!("neno: {why}");
+                    }
+                    break c;
                 }
-                println!("neno: the program exited ({st}); waiting for a change");
+                println!("neno: {}; waiting for a change", ended_by(end_code(&st)).map_or(format!("the program exited ({st})"), str::to_string));
                 child = None;
             }
         }
@@ -874,6 +893,58 @@ fn run_in(o: &Opts, dir: &std::path::Path) -> Result<i32, String> {
     };
     let _ = fs::remove_file(&out);
     Ok(result)
+}
+
+/// Builds one test file and runs it in the sandbox with its log caught in a file: the log and how the program ended.
+fn run_test(o: &Opts, dir: &std::path::Path) -> Result<(String, testcmd::End), String> {
+    let sb = find_sandbox().ok_or("cannot find the sandbox (tools/sandbox/neno-sandbox in NENO_HOME, or next to the neno program)")?;
+    let (out, log) = (dir.join("app"), dir.join("log"));
+    let code = build(o, &out)?;
+    if code != 0 {
+        return Err(format!("the build ended with code {code} (the reason is above)"));
+    }
+    let f = fs::File::create(&log).map_err(|e| e.to_string())?;
+    let t0 = Instant::now();
+    let st = Command::new(sb).arg("-t").arg(o.secs.to_string()).arg(&out).stdin(process::Stdio::null()).stdout(f).status().map_err(|e| e.to_string())?;
+    let text = String::from_utf8_lossy(&fs::read(&log).map_err(|e| e.to_string())?).into_owned();
+    // the sandbox ends with 124 when its timer ran out; a program that itself ends with 124 earlier is an exit code
+    let end = match st.code() {
+        Some(124) if t0.elapsed().as_secs() >= o.secs as u64 => testcmd::End::Timeout(o.secs),
+        c => testcmd::End::Code(c.unwrap_or(1)),
+    };
+    Ok((text, end))
+}
+
+/// the exit code of a program; one ended by a signal counts as 128 + the signal, as in a terminal (the sandbox reports it the same way)
+fn end_code(st: &process::ExitStatus) -> i32 {
+    use std::os::unix::process::ExitStatusExt;
+    st.code().unwrap_or_else(|| 128 + st.signal().unwrap_or(0))
+}
+
+/// what to tell the user when the program did not end by itself
+fn ended_by(code: i32) -> Option<&'static str> {
+    match code {
+        137 => Some("the system stopped the program; the usual reason is that it needed more memory than it may use"),
+        133 => Some("the program stopped at an error: a value or position was out of range, or the system gave it no more memory"),
+        138 | 139 => Some("the program crashed: it used memory that is not its own, or too many phrases were called inside each other"),
+        _ => None,
+    }
+}
+
+/// `neno test [FILE or FOLDER] [--model W.nmw] [--time SECS]`
+fn test(a: &[String]) -> Result<i32, String> {
+    let has_path = a.first().is_some_and(|x| !x.starts_with('-'));
+    let path = if has_path { a[0].clone() } else { ".".to_string() };
+    let rest = if has_path { &a[1..] } else { a };
+    // a wrong option is a usage error (exit 2) once, not a failure of every file
+    opts(&std::iter::once(path.clone()).chain(rest.iter().cloned()).collect::<Vec<_>>())?;
+    testcmd::run(std::path::Path::new(&path), |f| {
+        let o = opts(&std::iter::once(f.to_string_lossy().into_owned()).chain(rest.iter().cloned()).collect::<Vec<_>>())?;
+        let dir = link::fresh_dir("neno-test")?;
+        let r = run_test(&o, &dir);
+        let _ = fs::remove_dir_all(&dir);
+        r
+    })
 }
 
 /// The files of `neno new`, compiled in so the installed program needs nothing else. (path in the project, text)
@@ -925,18 +996,29 @@ const USAGE: &str = "usage:
   neno new NAME               create the folder NAME with a small working app (app.neno, public/, README.md)
         example: neno new my-app
   neno build FILE.neno [-o OUT] [--model W.nmw] [--show] [--explain] [--yes] [--jobs N]
-                       [--target linux-arm64|android-arm64 [--cc CLANG_OR_ZIG] [--sqlite-c sqlite3.c]]
+                       [--target linux-arm64|linux-x86|android-arm64]   (android-arm64 is the linux-arm64 program: no NDK, no --cc, no SQLite file)
+                       [--target linux-x86]   (0.2 models: the model's arm64 operations written again as x86-64 groups; Linux x86-64 program)
         compile FILE.neno into one program (OUT, default: the file name without .neno, in the current folder)
         example: neno build examples/hello.neno
   neno run FILE.neno [--model W.nmw] [--log] [--time SECS|0] [--forever] [--watch] [--direct]
         build, then run it in the sandbox for 60 s (--time SECS, 0 or --forever: until Ctrl-C;
         --direct: no sandbox, listens on all interfaces)
+        the sandbox (tools/sandbox/neno-sandbox): on a Mac it allows outbound network only to this machine and writes
+        only to a scratch folder; on Linux it makes the file system read-only except the scratch folder when bwrap
+        (bubblewrap) is installed, and otherwise only enforces the time limit and the scratch folder (no file or network
+        guard, it says so when it starts). The network is not restricted on Linux. Reading is never restricted.
         example: neno run --time 15 examples/hello.neno
+  neno lint FILE.neno [--write]   correct capitals and spaces, ask about words that look misspelled
   neno dev FILE.neno          run forever and rebuild when the file is saved (Ctrl-C stops it)
+  neno test [FILE|FOLDER] [--model W.nmw] [--time SECS]
+        run every *.test.neno file in the sandbox and count the checks; exit code 0 only if all pass
+  neno runtime build --model W.nmw --loop F --plugins D --values F --bytes F --out OUT
+        compile the runtime files of a 0.2 release with the model, line by line (shell/tools/gen_native02.py calls it)
   neno info W.nmw             show the shape and size of a model file
   neno selftest W.nmw GOLDEN  check the engine against recorded cases
   neno help | --help | -h     show this text
   neno --version              show the version
+Plugins come from --plugins FOLDER (else the NENO_PLUGINS variable), then plugins/ beside FILE.neno, then ~/.neno/plugins.
 The model file comes from --model, else the NENO_MODEL variable, else ~/.neno/models/default.nmw (NENO_HOME moves ~/.neno).
 Install it once with ./install.sh --model W.nmw.";
 
@@ -945,9 +1027,9 @@ Install it once with ./install.sh --model W.nmw.";
 const LANGUAGE_VERSION: u32 = 3;
 
 /// What a built program contains besides the model's code: 0.1 links the C runtime (`model + runtime`); 0.2 is planned as `model only`.
-const EDITION: &str = "model + runtime";
+const EDITION: &str = "model only";
 
-/// `neno --version`: six lines. The edition (what is shipped inside every program: 0.1 is `model + runtime`), the version of the shell (Cargo.toml), language version, ABI version of the chunk table
+/// `neno --version`: six lines. The edition (what is shipped inside every program: 0.1 is `model + runtime`, 0.2 is `model only`), the version of the shell (Cargo.toml), language version, ABI version of the chunk table
 /// (the one the runtime checks at start), the newest model file marker this shell reads, and the compiler hash
 /// (sha256 of the runtime source embedded in this shell, see `link::runtime_hash`).
 fn version_text() -> String {
@@ -965,13 +1047,28 @@ fn version_text() -> String {
 fn main() {
     let a: Vec<String> = env::args().collect();
     let sub = a.get(1).map(String::as_str);
-    if matches!(sub, Some("help" | "--help" | "-h")) || (matches!(sub, Some("build" | "run" | "dev" | "info" | "selftest" | "new")) && a[2..].iter().any(|x| x == "--help" || x == "-h")) {
+    if matches!(sub, Some("help" | "--help" | "-h")) || (matches!(sub, Some("build" | "run" | "dev" | "test" | "info" | "selftest" | "new")) && a[2..].iter().any(|x| x == "--help" || x == "-h")) {
         println!("{USAGE}");
         process::exit(0);
     }
     if matches!(sub, Some("--version" | "-V" | "version")) {
         print!("{}", version_text());
         process::exit(0);
+    }
+    if matches!(sub, Some("build" | "test")) && a.iter().any(|x| x == "--boxy") {
+        let rest: Vec<String> = a[1..].iter().filter(|x| *x != "--boxy").cloned().collect();
+        process::exit(boxy::beside(&rest).unwrap_or_else(|e| {
+            eprintln!("neno: {e}");
+            2
+        }));
+    }
+    if sub == Some("link02") {
+        // test tool: neno link02 TARGET OUT UNITS.txt (op level units, no model)
+        let r = match a.get(2..5) {
+            Some([t, o, u]) => fs::read_to_string(u).map_err(|e| format!("{u}: {e}")).and_then(|txt| native02::link_text(t, std::path::Path::new(o), &txt)),
+            _ => Err("usage: neno link02 TARGET OUT UNITS.txt".to_string()),
+        };
+        match r { Ok(()) => process::exit(0), Err(e) => { eprintln!("neno: {e}"); process::exit(2) } }
     }
     let res = match sub {
         Some("build") => opts(&a[2..]).and_then(|o| {
@@ -989,7 +1086,11 @@ fn main() {
         }),
         Some("new") if a.len() == 3 => new_project(&a[2]).map(|()| 0),
         Some("new") => Err("neno new needs one name: neno new my-app".into()),
+        Some("test") => test(&a[2..]),
         Some("selftest") if a.len() == 4 => selftest(&a[2], &a[3]).map(|ok| if ok { 0 } else { 1 }),
+        Some("boxy") => boxy::play(),
+        Some("lint") => lint::command(&a[2..]),
+        Some("runtime") => runtime_cmd::command(&a[2..]),
         Some("info") if a.len() == 3 => Model::load(&a[2]).map(|m| {
             println!("d={} layers={} heads={} vocab={} ctx={} params={}", m.d, m.layers, m.heads, m.vocab, m.ctx_len, m.params());
             0
@@ -1066,7 +1167,7 @@ mod tests {
         let lines: Vec<&str> = v.lines().collect();
         assert_eq!(lines.len(), 6, "{v}");
         assert_eq!(lines[0], format!("neno {}", env!("CARGO_PKG_VERSION")));
-        assert_eq!(lines[1], "edition model + runtime");
+        assert_eq!(lines[1], "edition model only");
         assert_eq!(lines[2], format!("language {LANGUAGE_VERSION}"));
         assert_eq!(lines[3], format!("abi {}", abi_table::ABI_VERSION));
         assert_eq!(lines[4], "model format NENOW7");
@@ -1122,5 +1223,27 @@ mod tests {
         assert!(readme.contains("neno run app.neno") && readme.contains("neno build app.neno"));
         assert!(ignore.lines().any(|l| l == "/app"));
         assert!(twice.is_err());
+    }
+
+    #[test]
+    fn the_android_target_is_the_linux_arm64_program() {
+        let o = opts(&["f.neno".into(), "--target".into(), "android-arm64".into()]).unwrap();
+        assert_eq!(o.target.as_deref(), Some("linux-arm64"));
+    }
+}
+
+#[cfg(test)]
+mod ending_tests {
+    use super::*;
+    #[test]
+    fn a_stopped_program_is_explained() {
+        for (sig, code) in [("KILL", 137), ("TRAP", 133), ("SEGV", 139)] {
+            let st = Command::new("sh").arg("-c").arg(format!("kill -{sig} $$")).status().unwrap();
+            assert_eq!(end_code(&st), code);
+            assert!(ended_by(code).is_some());
+        }
+        let st = Command::new("sh").arg("-c").arg("exit 3").status().unwrap();
+        assert_eq!(end_code(&st), 3);
+        assert!(ended_by(3).is_none() && ended_by(0).is_none());
     }
 }

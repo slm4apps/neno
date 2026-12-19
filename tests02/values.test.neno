@@ -1,0 +1,84 @@
+# Tests remembered values, variable use and changes, shared and phrase-local values, missing values, and joins
+use the test plugin
+
+remember "visible everywhere" as shared_value
+
+define "read shared value" taking unused
+  give back the shared_value
+
+define "change local value" taking x
+  remember 99 as x
+  give back the x
+
+when the program starts
+  remember 12 as number_value
+  do "test.same" with "remember a number", the number_value and 12 as x
+
+  remember "hello" as text_value
+  do "test.same" with "remember a text", the text_value and "hello" as x
+
+  remember "2.5" as decimal_value
+  do "test.same" with "remember a decimal", the decimal_value and "2.5" as x
+
+  calculate the number_value plus 3 as number_sum
+  do "test.same" with "use a number in a calculation", the number_sum and 15 as x
+
+  calculate the number_value times 2 as number_product
+  do "test.same" with "multiply a remembered number", the number_product and 24 as x
+
+  remember 7 as number_value
+  do "test.same" with "change a number by remembering again", the number_value and 7 as x
+
+  remember "goodbye" as text_value
+  do "test.same" with "change a text by remembering again", the text_value and "goodbye" as x
+
+  remember "3.75" as decimal_value
+  do "test.same" with "change a decimal by remembering again", the decimal_value and "3.75" as x
+
+  do "read shared value" with 1 as shared_result
+  do "test.same" with "a define can see a top level value", the shared_result and "visible everywhere" as x
+
+  do "read shared value" with 2 as another_shared_result
+  do "test.same" with "a top level value is shared with every call", the another_shared_result and "visible everywhere" as x
+
+  do "test.missing" with "a name never held is missing", the never_held as x
+
+  remember the unset as gone
+  do "test.missing" with "remember the unset is missing", the gone as x
+
+  remember 7 as outer_value
+  do "test.same" with "the outer value before a phrase call", the outer_value and 7 as x
+
+  do "change local value" with the outer_value as local_result
+  do "test.same" with "a phrase returns its changed local value", the local_result and 99 as x
+
+  do "test.same" with "changing a phrase local does not change the outer value", the outer_value and 7 as x
+
+  join "hello" and " world" as joined_text
+  do "test.same" with "join two texts", the joined_text and "hello world" as x
+
+  join 42 and " cats" as joined_number
+  do "test.same" with "join a number and text using the number digits", the joined_number and "42 cats" as x
+
+  join the decimal_value and " percent" as joined_decimal
+  do "test.same" with "join a remembered decimal text", the joined_decimal and "3.75 percent" as x
+
+  join "" and "start" as joined_empty
+  do "test.same" with "join empty text and text", the joined_empty and "start" as x
+
+  remember "0.1" as decimal_a
+  remember "0.2" as decimal_b
+  calculate the decimal_a plus the decimal_b as decimal_sum
+  do "test.same" with "add remembered decimals", the decimal_sum and "0.3" as x
+
+  calculate 20 minus 6 as number_difference
+  do "test.same" with "subtract numbers", the number_difference and 14 as x
+
+  remember 30 as changed_number
+  remember 31 as changed_number
+  do "test.same" with "remember again changes the held number", the changed_number and 31 as x
+
+  join "age " and 42 as text_and_number
+  do "test.same" with "join text and a number using its digits", the text_and_number and "age 42" as x
+
+  do "test.done" as x

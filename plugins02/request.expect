@@ -1,0 +1,100 @@
+ok plain get
+ok no headers
+ok query two values
+ok query percent and plus
+ok query key decoded
+ok query empty value and no equals
+ok query key only
+ok query duplicate name first wins
+ok query bad percent kept
+ok query percent at the very end
+ok query percent one digit at end
+ok query percent high bytes
+ok query bare question mark
+ok query second question mark in value
+ok query hash stays in value
+ok query stray ampersands
+ok query equals in value
+ok query name is cut at the first equals only
+ok header names in any case
+ok header lower case name
+ok header leading spaces cut
+ok header empty value
+ok header only spaces value
+ok header no space after colon
+ok header tab kept and trailing spaces kept
+ok header repeated first wins
+ok header line without colon skipped
+ok header empty name skipped over
+ok header value has a colon
+ok header space before colon is 400
+ok header folded line with colon is 400
+ok header name with a control byte is 400
+ok header name with DEL is 400
+ok post with a body
+ok post body longer than the length is cut
+ok post length zero
+ok post no length and bytes after
+ok post length in capitals no space
+ok post length with leading zero
+ok post length trailing spaces and tab
+ok post body with a blank line inside
+ok post body with high bytes
+ok post second request after the body ignored
+ok get with a body
+ok length not a number is 400
+ok length empty is 400
+ok length negative is 400
+ok length plus sign is 400
+ok length hex is 400
+ok length twice is 400
+ok length twice and bad name first is 400
+ok length 19 digits is 413
+ok length 18 digits over the limit is 413
+ok length one over the body limit is 413
+ok chunked is 501
+ok chunked in capitals is 501
+ok transfer encoding identity passes
+ok chunked before a bad length is 501
+ok bad length before chunked is 400
+ok request line one word is dropped
+ok request line spaces only is dropped
+ok request line two spaces between words
+ok request line tab between words
+ok request line no version
+ok request line lower case method is 405 or 404
+ok request line method of 20 letters splits at 15
+ok request line method of 15 letters
+ok request line head method
+ok request line delete method
+ok request line trailing slash
+ok request line other case path
+ok request line absolute form
+ok request line percent in the path is kept
+ok request line other path
+ok request line zero byte ends it
+ok request line zero byte inside a header value
+ok request line zero byte before the headers
+ok headers 128 are fine
+ok headers 128 are fine length
+ok headers 129 are 431
+ok headers without a colon are not counted
+ok headers without a colon are not counted length
+ok target of 2046 bytes is fine
+ok target of 2047 bytes is 414
+ok target of 2048 bytes is 414
+ok target of 2046 bytes with a query is fine
+ok target of 2046 bytes with a query is fine length
+ok target of 2047 bytes with a query is 414
+ok head of 16300 bytes is fine
+ok head of 16300 bytes is fine length
+ok head over 16383 with no blank line is 431
+ok head blank line ends at byte 16383
+ok head blank line ends at byte 16383 length
+ok head blank line ends at byte 16384 is 431
+ok incomplete: nothing yet
+ok incomplete: request line only
+ok incomplete: headers without the blank line
+ok incomplete: blank line half
+ok incomplete: body one byte short
+ok incomplete: body not started

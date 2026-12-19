@@ -1,0 +1,876 @@
+# values: the cold paths of the fixed groups, written in Neno. A group takes its direct path when both values are whole numbers (or both texts for equality) and calls one of these
+# phrases otherwise: a number that meets a text, a missing value, a result that does not fit 64 bits, a decimal. Only sentences whose direct path cannot reach back into these
+# phrases are used here: they work on values the phrase has already made whole numbers or texts (a number sentence over two whole numbers, a text test over two texts).
+# Known gaps against the C runtime: decimals ("2.5") count as not a number; a result past 64 bits, a product past 3037000499 on a side, a quotient that is not whole,
+# and a number of more than 18 digits give a missing value (the C runtime gives a rounded decimal text); bit results past 2^63 print as signed.
+
+define "text of number" taking n
+  remember 0 as neg
+  remember the n as w
+  if the n is more than 0
+    calculate 0 minus the n as w
+  if the n is less than 0
+    remember 1 as neg
+  calculate 0 minus 9 as low
+  remember the w as t
+  remember 1 as count
+  repeat while the t is less than the low
+    calculate the t remainder 10 as r
+    calculate the t minus the r as t2
+    calculate the t2 divided by 10 as t
+    calculate the count plus 1 as count
+  calculate the count plus the neg as size
+  make a buffer of the size bytes as out
+  if the neg is 1
+    put the byte 45 at 0 of out
+  remember the size as pos
+  remember the w as t
+  repeat while the pos is more than the neg
+    calculate the pos minus 1 as pos
+    calculate the t remainder 10 as r
+    calculate 48 minus the r as dg
+    put the byte the dg at the pos of out
+    calculate the t minus the r as t2
+    calculate the t2 divided by 10 as t
+  give back the out
+
+# "to number": a whole number from a value and its tag (0 missing, 1 number, 2 bytes): a number is itself, a text of digits with an optional minus sign is the number it
+# writes (at most 18 digits), anything else (missing, empty, decimals, other text) is the unset.
+define "to number" taking x and tag
+  if the tag is 0, give back the unset
+  if the tag is 1, give back the x
+  remember the length of the x as len
+  remember 0 as i
+  remember 0 as neg
+  if the byte at 0 of x is 45
+    remember 1 as neg
+    remember 1 as i
+  if the i is at least the len, give back the unset
+  calculate the len minus the i as digits
+  if the digits is more than 18, give back the unset
+  remember 0 as v
+  repeat while the i is less than the len
+    remember the byte at the i of x as c
+    if the c is less than 48, give back the unset
+    if the c is more than 57, give back the unset
+    calculate the v times 10 as v10
+    calculate the c minus 48 as d
+    calculate the v10 plus the d as v
+    calculate the i plus 1 as i
+  if the neg is 1
+    calculate 0 minus the v as v
+  give back the v
+
+# the two numbers of a cold call: the first and the second value, made whole (the unset when one is not a number); kinds = 4 * tag of the first + tag of the second
+define "first number" taking kinds and left
+  calculate the kinds shifted right by 2 as ta
+  do "to number" with the left and the ta as x
+  give back the x
+
+define "second number" taking kinds and right
+  calculate the kinds and bits 3 as tb
+  do "to number" with the right and the tb as y
+  give back the y
+
+define "cold equal" taking left, right and kinds
+  calculate the kinds shifted right by 2 as ta
+  calculate the kinds and bits 3 as tb
+  if the ta is 0, give back 0
+  if the tb is 0, give back 0
+  remember the left as tl
+  remember the right as tr
+  if the ta is 1
+    do "text of number" with the left as tl
+  if the tb is 1
+    do "text of number" with the right as tr
+  if the tl is the tr, give back 1
+  give back 0
+
+# "decimal shape": 0 when the text is not a plain decimal ([-]digits[.digits], as the C numeric()), else the place of the point (the length when there is none).
+define "decimal shape" taking s
+  remember the length of the s as len
+  remember 0 as i
+  if the len is 0, give back 0
+  if the byte at 0 of s is 45
+    remember 1 as i
+  remember the i as begin
+  remember the len as point
+  remember 0 as points
+  repeat while the i is less than the len
+    remember the byte at the i of s as c
+    if the c is 46
+      if the i is the begin, give back 0
+      calculate the points plus 1 as points
+      if the points is more than 1, give back 0
+      remember the i as point
+    otherwise
+      if the c is less than 48, give back 0
+      if the c is more than 57, give back 0
+    calculate the i plus 1 as i
+  calculate the point plus 1 as after
+  if the after is the len, give back 0
+  if the begin is the len, give back 0
+  give back the point
+
+# the first place from `i` up to `point` whose digit is not 0
+define "past zeros" taking s, i and point
+  repeat while the i is less than the point
+    if the byte at the i of s is not 48, give back the i
+    calculate the i plus 1 as i
+  give back the i
+
+# the size of two decimals without their signs: 0 the same, 1 the left is larger, 2 the right is larger (digit by digit, so no digit is lost)
+define "larger size" taking l, lp, r and rp
+  remember 0 as ls
+  remember 0 as rs
+  if the byte at 0 of l is 45
+    remember 1 as ls
+  if the byte at 0 of r is 45
+    remember 1 as rs
+  do "past zeros" with the l, the ls and the lp as li
+  do "past zeros" with the r, the rs and the rp as ri
+  calculate the lp minus the li as ln
+  calculate the rp minus the ri as rn
+  if the ln is more than the rn, give back 1
+  if the ln is less than the rn, give back 2
+  repeat while the li is less than the lp
+    remember the byte at the li of l as lc
+    remember the byte at the ri of r as rc
+    if the lc is more than the rc, give back 1
+    if the lc is less than the rc, give back 2
+    calculate the li plus 1 as li
+    calculate the ri plus 1 as ri
+  remember the length of the l as ll
+  remember the length of the r as rl
+  remember 1 as going
+  repeat while the going is 1
+    calculate the li plus 1 as li
+    calculate the ri plus 1 as ri
+    remember 0 as going
+    remember 48 as lc
+    remember 48 as rc
+    if the li is less than the ll
+      remember the byte at the li of l as lc
+      remember 1 as going
+    if the ri is less than the rl
+      remember the byte at the ri of r as rc
+      remember 1 as going
+    if the lc is more than the rc, give back 1
+    if the lc is less than the rc, give back 2
+  give back 0
+
+# "decimal order": 0 the same, 1 the left is more, 2 the left is less, the unset when one is not a plain decimal. kinds as in the cold calls.
+define "decimal order" taking left, right and kinds
+  calculate the kinds shifted right by 2 as ta
+  calculate the kinds and bits 3 as tb
+  if the ta is 0, give back the unset
+  if the tb is 0, give back the unset
+  remember the left as l
+  remember the right as r
+  if the ta is 1
+    do "text of number" with the left as l
+  if the tb is 1
+    do "text of number" with the right as r
+  do "decimal shape" with the l as lp
+  if the lp is 0, give back the unset
+  do "decimal shape" with the r as rp
+  if the rp is 0, give back the unset
+  do "larger size" with the l, the lp, the r and the rp as size
+  remember 0 as ln
+  remember 0 as rn
+  if the byte at 0 of l is 45
+    remember 1 as ln
+  if the byte at 0 of r is 45
+    remember 1 as rn
+  if the ln is the rn
+    if the size is 0, give back 0
+    if the ln is 0, give back the size
+    calculate 3 minus the size as size
+    give back the size
+  # two signs: -0 and 0 are the same number
+  if the size is 0
+    do "larger size" with the l, the lp, "0" and 1 as zero
+    if the zero is 0, give back 0
+  if the ln is 1, give back 2
+  give back 1
+
+define "cold more" taking left, right and kinds
+  do "first number" with the kinds and the left as x
+  do "second number" with the kinds and the right as y
+  if the x is missing
+    do "decimal order" with the left, the right and the kinds as order
+    if the order is missing, give back 0
+    if the order is 1, give back 1
+    give back 0
+  if the y is missing
+    do "decimal order" with the left, the right and the kinds as order
+    if the order is missing, give back 0
+    if the order is 1, give back 1
+    give back 0
+  if the x is more than the y, give back 1
+  give back 0
+
+define "cold less" taking left, right and kinds
+  do "first number" with the kinds and the left as x
+  do "second number" with the kinds and the right as y
+  if the x is missing
+    do "decimal order" with the left, the right and the kinds as order
+    if the order is missing, give back 0
+    if the order is 2, give back 1
+    give back 0
+  if the y is missing
+    do "decimal order" with the left, the right and the kinds as order
+    if the order is missing, give back 0
+    if the order is 2, give back 1
+    give back 0
+  if the x is less than the y, give back 1
+  give back 0
+
+define "cold at least" taking left, right and kinds
+  do "first number" with the kinds and the left as x
+  do "second number" with the kinds and the right as y
+  if the x is missing
+    do "decimal order" with the left, the right and the kinds as order
+    if the order is missing, give back 0
+    if the order is 0, give back 1
+    if the order is 1, give back 1
+    give back 0
+  if the y is missing
+    do "decimal order" with the left, the right and the kinds as order
+    if the order is missing, give back 0
+    if the order is 0, give back 1
+    if the order is 1, give back 1
+    give back 0
+  if the x is at least the y, give back 1
+  give back 0
+
+define "cold at most" taking left, right and kinds
+  do "first number" with the kinds and the left as x
+  do "second number" with the kinds and the right as y
+  if the x is missing
+    do "decimal order" with the left, the right and the kinds as order
+    if the order is missing, give back 0
+    if the order is 0, give back 1
+    if the order is 2, give back 1
+    give back 0
+  if the y is missing
+    do "decimal order" with the left, the right and the kinds as order
+    if the order is missing, give back 0
+    if the order is 0, give back 1
+    if the order is 2, give back 1
+    give back 0
+  if the x is at most the y, give back 1
+  give back 0
+
+# ---- decimals: exact digit arithmetic. The answer keeps every whole digit and is rounded (half up) to 15 digits in all, as the C words show a number.
+# "digit row": the digits (0 to 9, one a byte) of a decimal text without its sign: `ints` whole places, then `fracs` places after the point
+define "digit row" taking s, point, ints and fracs
+  remember the length of the s as len
+  calculate the ints plus the fracs as n
+  make a buffer of the n bytes as row
+  remember 0 as i
+  repeat while the i is less than the n
+    put the byte 0 at the i of row
+    calculate the i plus 1 as i
+  remember 0 as i
+  if the byte at 0 of s is 45
+    remember 1 as i
+  do "past zeros" with the s, the i and the point as i
+  calculate the point minus the i as h_have
+  calculate the ints minus the h_have as a_at
+  repeat while the i is less than the len
+    if the i is not the point
+      remember the byte at the i of s as c
+      calculate the c minus 48 as c
+      put the byte the c at the a_at of row
+      calculate the a_at plus 1 as a_at
+    calculate the i plus 1 as i
+  give back the row
+
+# the whole places and the places after the point of a decimal text
+define "whole places" taking s and point
+  remember 0 as i
+  if the byte at 0 of s is 45
+    remember 1 as i
+  do "past zeros" with the s, the i and the point as i
+  calculate the point minus the i as n
+  give back the n
+
+define "part places" taking s and point
+  remember the length of the s as len
+  if the point is the len, give back 0
+  calculate the len minus the point as n
+  calculate the n minus 1 as n
+  give back the n
+
+# "digits as text": a row of n digits, the last `fracs` of them after the point, as a plain decimal text
+define "digits as text" taking row, n, fracs and neg
+  calculate the n minus the fracs as ints
+  remember 0 as begin
+  remember 1 as going
+  repeat while the going is 1
+    remember 0 as going
+    if the begin is less than the n
+      if the byte at the begin of row is 0
+        calculate the begin plus 1 as begin
+        remember 1 as going
+  if the begin is the n, give back 0
+  # the last digit that is kept: 15 digits from the first one that is not 0, and never fewer than the whole places
+  calculate the begin plus 15 as stop
+  if the stop is less than the ints
+    remember the ints as stop
+  remember 0 as carry
+  if the stop is less than the n
+    if the byte at the stop of row is more than 4
+      remember 1 as carry
+  otherwise
+    remember the n as stop
+  remember the stop as i
+  repeat while the carry is 1
+    if the i is 0
+      remember 2 as carry
+    otherwise
+      calculate the i minus 1 as i
+      remember the byte at the i of row as c
+      if the c is 9
+        put the byte 0 at the i of row
+      otherwise
+        calculate the c plus 1 as c
+        put the byte the c at the i of row
+        remember 0 as carry
+  remember 1 as going
+  repeat while the going is 1
+    remember 0 as going
+    if the stop is more than the ints
+      calculate the stop minus 1 as i
+      if the byte at the i of row is 0
+        remember the i as stop
+        remember 1 as going
+  calculate the stop plus 4 as size
+  make a buffer of the size bytes as out
+  remember 0 as a_at
+  if the neg is 1
+    put the byte 45 at 0 of out
+    remember 1 as a_at
+  remember 0 as shown
+  if the carry is 2
+    put the byte 49 at the a_at of out
+    calculate the a_at plus 1 as a_at
+    remember 1 as shown
+  remember 0 as i
+  repeat while the i is less than the stop
+    if the i is the ints
+      if the shown is 0
+        put the byte 48 at the a_at of out
+        calculate the a_at plus 1 as a_at
+      put the byte 46 at the a_at of out
+      calculate the a_at plus 1 as a_at
+      remember 1 as shown
+    remember the byte at the i of row as c
+    if the c is not 0
+      remember 1 as shown
+    if the shown is 1
+      calculate the c plus 48 as c
+      put the byte the c at the a_at of out
+      calculate the a_at plus 1 as a_at
+    calculate the i plus 1 as i
+  remember the part of the out from 0 to the a_at as result
+  give back the result
+
+# the sum (more is 0) or the difference (more is 1: the left row is not smaller) of two rows of n digits, left in the left row
+define "row sum" taking x, y, n and l_less
+  remember the n as i
+  remember 0 as carry
+  repeat while the i is more than 0
+    calculate the i minus 1 as i
+    remember the byte at the i of x as c
+    remember the byte at the i of y as d
+    if the l_less is 0
+      calculate the c plus the d as c
+      calculate the c plus the carry as c
+      remember 0 as carry
+      if the c is more than 9
+        calculate the c minus 10 as c
+        remember 1 as carry
+    otherwise
+      calculate the c minus the d as c
+      calculate the c minus the carry as c
+      remember 0 as carry
+      if the c is less than 0
+        calculate the c plus 10 as c
+        remember 1 as carry
+    put the byte the c at the i of x
+  give back 1
+
+# 1 when the first n digits of x are not smaller than those of y
+define "row fits" taking x, y and n
+  remember 0 as i
+  repeat while the i is less than the n
+    remember the byte at the i of x as c
+    remember the byte at the i of y as d
+    if the c is more than the d, give back 1
+    if the c is less than the d, give back 0
+    calculate the i plus 1 as i
+  give back 1
+
+# "decimal maths": how 0 plus, 1 minus, 2 times, 3 divided by, 4 remainder; the unset when a value is not a plain decimal or the divisor is 0
+define "decimal maths" taking left, right, kinds and how
+  calculate the kinds shifted right by 2 as ta
+  calculate the kinds and bits 3 as tb
+  if the ta is 0, give back the unset
+  if the tb is 0, give back the unset
+  remember the left as l
+  remember the right as r
+  if the ta is 1
+    do "text of number" with the left as l
+  if the tb is 1
+    do "text of number" with the right as r
+  do "decimal shape" with the l as lp
+  if the lp is 0, give back the unset
+  do "decimal shape" with the r as rp
+  if the rp is 0, give back the unset
+  remember 0 as ln
+  remember 0 as rn
+  if the byte at 0 of l is 45
+    remember 1 as ln
+  if the byte at 0 of r is 45
+    remember 1 as rn
+  do "whole places" with the l and the lp as li
+  do "whole places" with the r and the rp as ri
+  do "part places" with the l and the lp as lf
+  do "part places" with the r and the rp as rf
+  remember the lf as fracs
+  if the rf is more than the fracs
+    remember the rf as fracs
+  remember the li as ints
+  if the ri is more than the ints
+    remember the ri as ints
+  calculate the ints plus 1 as ints
+  calculate the ints plus the fracs as n
+  if the how is less than 2
+    if the how is 1
+      calculate 1 minus the rn as rn
+    do "digit row" with the l, the lp, the ints and the fracs as x
+    do "digit row" with the r, the rp, the ints and the fracs as y
+    if the ln is the rn
+      do "row sum" with the x, the y, the n and 0 as done
+      do "digits as text" with the x, the n, the fracs and the ln as result
+      give back the result
+    do "row fits" with the x, the y and the n as fits
+    if the fits is 1
+      do "row sum" with the x, the y, the n and 1 as done
+      do "digits as text" with the x, the n, the fracs and the ln as result
+      give back the result
+    do "row sum" with the y, the x, the n and 1 as done
+    do "digits as text" with the y, the n, the fracs and the rn as result
+    give back the result
+  remember 1 as neg
+  if the ln is the rn
+    remember 0 as neg
+  if the how is 2
+    do "digit row" with the l, the lp, the li and the lf as x
+    do "digit row" with the r, the rp, the ri and the rf as y
+    calculate the li plus the lf as xn
+    calculate the ri plus the rf as yn
+    calculate the xn plus the yn as n
+    calculate the lf plus the rf as fracs
+    make a buffer of the n bytes as row
+    remember 0 as i
+    repeat while the i is less than the n
+      put the byte 0 at the i of row
+      calculate the i plus 1 as i
+    remember the xn as i
+    repeat while the i is more than 0
+      calculate the i minus 1 as i
+      remember the byte at the i of x as c
+      remember the yn as j
+      remember 0 as carry
+      repeat while the j is more than 0
+        calculate the j minus 1 as j
+        remember the byte at the j of y as d
+        calculate the c times the d as d
+        calculate the i plus the j as a_at
+        calculate the a_at plus 1 as a_at
+        remember the byte at the a_at of row as old
+        calculate the d plus the old as d
+        calculate the d plus the carry as d
+        calculate the d remainder 10 as low
+        calculate the d minus the low as d
+        calculate the d divided by 10 as carry
+        put the byte the low at the a_at of row
+      put the byte the carry at the i of row
+    do "digits as text" with the row, the n, the fracs and the neg as result
+    give back the result
+  # division: both as whole numbers with the same places after the point, one digit of the answer at a time
+  do "digit row" with the l, the lp, the ints and the fracs as x
+  do "digit row" with the r, the rp, the ints and the fracs as y
+  make a buffer of the n bytes as rest
+  make a buffer of the n bytes as n_none
+  remember 0 as i
+  repeat while the i is less than the n
+    put the byte 0 at the i of rest
+    put the byte 0 at the i of n_none
+    calculate the i plus 1 as i
+  do "row fits" with the n_none, the y and the n as fits
+  if the fits is 1, give back the unset
+  calculate the n plus 18 as m_more
+  if the how is 4
+    remember 0 as m_more
+  calculate the n plus the m_more as total
+  make a buffer of the total bytes as row
+  remember 0 as i
+  repeat while the i is less than the total
+    remember 1 as j
+    repeat while the j is less than the n
+      remember the byte at the j of rest as c
+      calculate the j minus 1 as k
+      put the byte the c at the k of rest
+      calculate the j plus 1 as j
+    calculate the n minus 1 as k
+    remember 0 as c
+    if the i is less than the n
+      remember the byte at the i of x as c
+    put the byte the c at the k of rest
+    remember 0 as q
+    do "row fits" with the rest, the y and the n as fits
+    repeat while the fits is 1
+      do "row sum" with the rest, the y, the n and 1 as done
+      calculate the q plus 1 as q
+      do "row fits" with the rest, the y and the n as fits
+    put the byte the q at the i of row
+    calculate the i plus 1 as i
+  if the how is 4
+    do "digits as text" with the rest, the n, the fracs and the ln as result
+    give back the result
+  do "digits as text" with the row, the total, the m_more and the neg as result
+  give back the result
+
+define "cold plus" taking left, right and kinds
+  do "first number" with the kinds and the left as x
+  do "second number" with the kinds and the right as y
+  if the x is missing
+    do "decimal maths" with the left, the right, the kinds and 0 as decim
+    give back the decim
+  if the y is missing
+    do "decimal maths" with the left, the right, the kinds and 0 as decim
+    give back the decim
+  calculate 0 minus 1 as ones
+  calculate the ones shifted right by 1 as max
+  calculate 0 minus the max as nmax
+  calculate the nmax minus 1 as min
+  if the y is more than 0
+    calculate the max minus the y as room
+    if the x is more than the room
+      do "decimal maths" with the left, the right, the kinds and 0 as decim
+      give back the decim
+  if the y is less than 0
+    calculate the min minus the y as room
+    if the x is less than the room
+      do "decimal maths" with the left, the right, the kinds and 0 as decim
+      give back the decim
+  calculate the x plus the y as r
+  give back the r
+
+define "cold minus" taking left, right and kinds
+  do "first number" with the kinds and the left as x
+  do "second number" with the kinds and the right as y
+  if the x is missing
+    do "decimal maths" with the left, the right, the kinds and 1 as decim
+    give back the decim
+  if the y is missing
+    do "decimal maths" with the left, the right, the kinds and 1 as decim
+    give back the decim
+  calculate 0 minus 1 as ones
+  calculate the ones shifted right by 1 as max
+  calculate 0 minus the max as nmax
+  calculate the nmax minus 1 as min
+  if the y is more than 0
+    calculate the min plus the y as room
+    if the x is less than the room
+      do "decimal maths" with the left, the right, the kinds and 1 as decim
+      give back the decim
+  if the y is less than 0
+    calculate the max plus the y as room
+    if the x is more than the room
+      do "decimal maths" with the left, the right, the kinds and 1 as decim
+      give back the decim
+  calculate the x minus the y as r
+  give back the r
+
+define "cold times" taking left, right and kinds
+  do "first number" with the kinds and the left as x
+  do "second number" with the kinds and the right as y
+  if the x is missing
+    do "decimal maths" with the left, the right, the kinds and 2 as decim
+    give back the decim
+  if the y is missing
+    do "decimal maths" with the left, the right, the kinds and 2 as decim
+    give back the decim
+  remember the x as ax
+  remember the y as ay
+  if the x is less than 0
+    calculate 0 minus the x as ax
+  if the y is less than 0
+    calculate 0 minus the y as ay
+  if the ax is more than 3037000499
+    do "decimal maths" with the left, the right, the kinds and 2 as decim
+    give back the decim
+  if the ay is more than 3037000499
+    do "decimal maths" with the left, the right, the kinds and 2 as decim
+    give back the decim
+  calculate the x times the y as r
+  give back the r
+
+define "cold divided by" taking left, right and kinds
+  do "first number" with the kinds and the left as x
+  do "second number" with the kinds and the right as y
+  if the x is missing
+    do "decimal maths" with the left, the right, the kinds and 3 as decim
+    give back the decim
+  if the y is missing
+    do "decimal maths" with the left, the right, the kinds and 3 as decim
+    give back the decim
+  if the y is 0, give back the unset
+  calculate 0 minus 1 as m1
+  if the y is the m1
+    calculate 0 minus the x as r
+    give back the r
+  calculate the x remainder the y as rest
+  if the rest is not 0
+    do "decimal maths" with the left, the right, the kinds and 3 as decim
+    give back the decim
+  calculate the x minus the rest as whole
+  calculate the whole divided by the y as q
+  give back the q
+
+define "cold remainder" taking left, right and kinds
+  do "first number" with the kinds and the left as x
+  do "second number" with the kinds and the right as y
+  if the x is missing
+    do "decimal maths" with the left, the right, the kinds and 4 as decim
+    give back the decim
+  if the y is missing
+    do "decimal maths" with the left, the right, the kinds and 4 as decim
+    give back the decim
+  if the y is 0, give back the unset
+  calculate 0 minus 1 as m1
+  if the y is the m1, give back 0
+  calculate the x remainder the y as r
+  give back the r
+
+define "cold and bits" taking left, right and kinds
+  do "first number" with the kinds and the left as x
+  do "second number" with the kinds and the right as y
+  if the x is missing, give back the unset
+  if the y is missing, give back the unset
+  calculate the x and bits the y as r
+  give back the r
+
+define "cold or bits" taking left, right and kinds
+  do "first number" with the kinds and the left as x
+  do "second number" with the kinds and the right as y
+  if the x is missing, give back the unset
+  if the y is missing, give back the unset
+  calculate the x or bits the y as r
+  give back the r
+
+define "cold xor bits" taking left, right and kinds
+  do "first number" with the kinds and the left as x
+  do "second number" with the kinds and the right as y
+  if the x is missing, give back the unset
+  if the y is missing, give back the unset
+  calculate the x xor bits the y as r
+  give back the r
+
+define "cold shifted left" taking left, right and kinds
+  do "first number" with the kinds and the left as x
+  do "second number" with the kinds and the right as y
+  if the x is missing, give back the unset
+  if the y is missing, give back the unset
+  if the y is more than 63, give back the unset
+  calculate the x shifted left by the y as r
+  give back the r
+
+define "cold shifted right" taking left, right and kinds
+  do "first number" with the kinds and the left as x
+  do "second number" with the kinds and the right as y
+  if the x is missing, give back the unset
+  if the y is missing, give back the unset
+  if the y is more than 63, give back the unset
+  calculate the x shifted right by the y as r
+  give back the r
+
+# join as a phrase (the group for `join A and B as NAME` is a phrase call): the bytes of A then the bytes of B, a missing value is empty, a number is its digits
+define "join text" taking left and right
+  remember the length of the left as la
+  remember the length of the right as lb
+  calculate the la plus the lb as total
+  make a buffer of the total bytes as joined
+  if the la is more than 0
+    calculate the la minus 1 as lastl
+    for each i from 0 to the lastl
+      remember the byte at the i of left as c
+      put the byte the c at the i of joined
+  if the lb is more than 0
+    calculate the lb minus 1 as lastr
+    for each j from 0 to the lastr
+      remember the byte at the j of right as c
+      calculate the la plus the j as spot
+      put the byte the c at the spot of joined
+  give back the joined
+
+# the value of a program level name written in the program (`remember 5 as limit`, `remember "x" as name` before the start step): a text of digits is the number it writes, any other text stays
+define "global value" taking x
+  do "to number" with the x and 2 as n
+  if the n is missing, give back the x
+  give back the n
+
+# for each row of a list held as JSON text (an array of objects): "row start" is the place of the next `{` from a position (the unset when there is none),
+# "row after" the place after the matching `}` (0 when there is no further row; quotes and backslashes in texts are skipped), "row at" the text of the row
+define "row start" taking json and pos
+  remember the length of the json as len
+  remember the pos as i
+  repeat while the i is less than the len
+    remember the byte at the i of json as c
+    if the c is 123, give back the i
+    calculate the i plus 1 as i
+  give back the unset
+
+define "row after" taking json and pos
+  do "row start" with the json and the pos as st
+  if the st is missing, give back 0
+  remember the length of the json as len
+  remember the st as i
+  remember 0 as depth
+  remember 0 as quoted
+  repeat while the i is less than the len
+    remember the byte at the i of json as c
+    if the quoted is 1
+      if the c is 92
+        calculate the i plus 1 as i
+      if the c is 34
+        remember 0 as quoted
+    otherwise
+      if the c is 34
+        remember 1 as quoted
+      if the c is 123
+        calculate the depth plus 1 as depth
+      if the c is 125
+        calculate the depth minus 1 as depth
+        if the depth is 0
+          calculate the i plus 1 as end
+          give back the end
+    calculate the i plus 1 as i
+  give back 0
+
+define "row at" taking json and pos
+  do "row start" with the json and the pos as st
+  do "row after" with the json and the pos as en
+  calculate the en minus the st as n
+  make a buffer of the n bytes as out
+  copy the n bytes from the st of json to 0 of out
+  give back the out
+
+# `byte at I of B` when the group's direct path does not apply (kinds = 4 * the tag of B + the tag of I): a number is read as its digits, an index that is not a whole number
+# or is outside gives the unset. The bounds are checked here before the sentence runs, so its direct path is the one taken.
+define "byte slow" taking wv, ix and kinds
+  calculate the kinds and bits 3 as ti
+  if the ti is 2
+    do "to number" with the ix and 2 as ixn
+    if the ixn is missing, give back the unset
+    remember the ixn as ix
+    remember 1 as ti
+  if the ti is not 1, give back the unset
+  calculate the kinds shifted right by 2 as tb
+  if the tb is 0, give back the unset
+  remember the wv as chars
+  if the tb is 1
+    do "text of number" with the wv as chars
+  if the ix is less than 0, give back the unset
+  remember the length of the chars as n
+  if the ix is at least the n, give back the unset
+  remember the byte at the ix of chars as c
+  give back the c
+
+# skip white: the index of the first byte of the text at or after start that is not a space, tab, newline or return (the length when there is none) (C jskip)
+define "skip white" taking doc and start
+  remember the length of the doc as len
+  remember the start as i
+  repeat while the i is less than the len
+    remember the byte at the i of doc as c
+    if the c is 32 or the c is 9 or the c is 10 or the c is 13
+      calculate the i plus 1 as i
+    otherwise
+      give back the i
+  give back the i
+
+# value end: start is at { or [; the index just after the matching close, or missing when the text ends first (C jend: a string is skipped, a backslash
+# skips the byte after it, brackets and braces of both kinds count the same)
+define "value end" taking doc and start
+  remember the length of the doc as len
+  remember 0 as depth
+  remember the start as i
+  repeat while the i is less than the len
+    remember the byte at the i of doc as c
+    if the c is 34
+      remember 1 as inside
+      calculate the i plus 1 as i
+      repeat while the inside is 1
+        if the i is at least the len, give back the unset
+        remember the byte at the i of doc as d
+        if the d is 34
+          calculate the i plus 1 as i
+          remember 0 as inside
+        otherwise
+          if the d is 92
+            calculate the i plus 2 as i
+          otherwise
+            calculate the i plus 1 as i
+    otherwise
+      if the c is 123 or the c is 91
+        calculate the depth plus 1 as depth
+      if the c is 125 or the c is 93
+        calculate the depth minus 1 as depth
+        if the depth is 0
+          calculate the i plus 1 as after
+          give back the after
+      calculate the i plus 1 as i
+  give back the unset
+
+# v_count: what `the number of NAME` gives for the JSON text held under NAME (C op_v_count): 1 for an object, for a list the number of objects the
+# row scan meets (a character that is not { is stepped over one by one, so an object inside a nested list or a string counts too), otherwise 0; a missing text gives 0
+define "v_count" taking doc
+  if the doc is missing, give back 0
+  remember the length of the doc as len
+  do "skip white" with the doc and 0 as p
+  if the p is at least the len, give back 0
+  remember the byte at the p of doc as lead
+  if the lead is 123, give back 1
+  if the lead is not 91, give back 0
+  calculate the p plus 1 as q
+  do "skip white" with the doc and the q as p
+  remember 0 as n
+  remember 1 as going
+  repeat while the going is 1
+    if the p is at least the len
+      remember 0 as going
+    otherwise
+      remember the byte at the p of doc as c
+      if the c is 93
+        remember 0 as going
+      otherwise
+        if the c is not 123
+          calculate the p plus 1 as p
+        otherwise
+          do "value end" with the doc and the p as e
+          if the e is missing
+            remember 0 as going
+          otherwise
+            calculate the n plus 1 as n
+            do "skip white" with the doc and the e as p
+            if the p is less than the len
+              remember the byte at the p of doc as c2
+              if the c2 is 44
+                calculate the p plus 1 as p2
+                do "skip white" with the doc and the p2 as p
+  give back the n

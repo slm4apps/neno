@@ -1,0 +1,18 @@
+# A table kept in memory only: its rows are not written to the data file and are gone when the program stops.
+# Run it: neno run --time 60 examples/kept-in-memory.neno
+serve on port 8080
+
+there is a table hits with key and count as a number, kept in memory
+there is a table notes with title
+
+when someone POSTs /hit
+  add a row to hits with key as the key in the body and count as 1
+  reply with "ok"
+
+when someone GETs /hits
+  find all the rows in hits
+  reply with the rows
+
+when someone POSTs /note
+  add a row to notes with title as the title in the body
+  reply with "ok"

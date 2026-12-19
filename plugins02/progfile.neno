@@ -1,0 +1,822 @@
+# progfile: the program file writer in Neno, so that the Python writers (tools/native/elfwrite.py, tools/native/machwrite.py) are not needed in 0.2. It reads the linked program from its input
+# and writes the finished file (before signing) to its output, byte for byte what the Python writers make. On bad input it writes one line to the error output and ends with status 2.
+# Input, all numbers 4 bytes little endian: 0 target (1 linux x86, 2 linux arm64, 3 macOS arm64), 4 length of the blob, 8 length of the group make_stack_for, 12 offset of the main phrase in the blob,
+# 16 number of jumps N; then N pairs (position of the jump in the group, kind of jump: 1 rel32, 2 adr, 3 pg21, 4 lo12, 5 b26); then the blob, then the group. Nothing may follow.
+# Everything else is worked out here: the padding, the start stub, the start frame, the headers, the segments, the rebase list and the load commands. Numbers are 64 bit; a right shift fills with
+# zeros, so a distance that may be negative is only ever used through a bit mask (the low bits of a shifted two's complement number are the same).
+# State slots (4 bytes each in pf_state): 0 size of the input, 1 target, 2 blob length, 3 group length, 4 main, 5 jumps, 6 group start in the code, 7 landing pad in the group, 8 stub start in the code,
+# 9 code length, 11 size of the output.
+make a buffer of 24000000 bytes as pf_in
+make a buffer of 24100000 bytes as pf_out
+make a buffer of 65536 bytes as pf_chunk
+make a buffer of 64 bytes as pf_state
+make a buffer of 16 bytes as pf_sig
+
+define "pf.get" taking k
+  remember 0 as v
+  remember 3 as i
+  repeat while the i is at least 0
+    calculate the k times 4 as p
+    calculate the p plus the i as p
+    calculate the v times 256 as v
+    calculate the v plus the byte at the p of pf_state as v
+    calculate the i minus 1 as i
+  give back the v
+
+define "pf.set" taking k and v
+  remember 0 as i
+  repeat while the i is less than 4
+    calculate the v and bits 255 as b
+    calculate the k times 4 as p
+    calculate the p plus the i as p
+    put the byte the b at the p of pf_state
+    calculate the v shifted right by 8 as v
+    calculate the i plus 1 as i
+  give back 0
+
+# a number of the input (4 bytes little endian, at a byte position)
+define "pf.in4" taking place
+  remember 0 as v
+  remember 3 as i
+  repeat while the i is at least 0
+    calculate the place plus the i as p
+    calculate the v times 256 as v
+    calculate the v plus the byte at the p of pf_in as v
+    calculate the i minus 1 as i
+  give back the v
+
+# n bytes of a number into the output, little endian (a negative number gives its two's complement)
+define "pf.put" taking place, n and v
+  remember 0 as i
+  repeat while the i is less than the n
+    calculate the v and bits 255 as b
+    calculate the place plus the i as p
+    put the byte the b at the p of pf_out
+    calculate the v shifted right by 8 as v
+    calculate the i plus 1 as i
+  give back 0
+
+# a number of the output, 4 bytes little endian
+define "pf.out4" taking place
+  remember 0 as v
+  remember 3 as i
+  repeat while the i is at least 0
+    calculate the place plus the i as p
+    calculate the v times 256 as v
+    calculate the v plus the byte at the p of pf_out as v
+    calculate the i minus 1 as i
+  give back the v
+
+# a number of the output, 8 bytes little endian
+define "pf.out8" taking place
+  remember 0 as v
+  remember 7 as i
+  repeat while the i is at least 0
+    calculate the place plus the i as p
+    calculate the v times 256 as v
+    calculate the v plus the byte at the p of pf_out as v
+    calculate the i minus 1 as i
+  give back the v
+
+# the bytes of a text into the output
+define "pf.text" taking place and words
+  remember the length of the words as n
+  copy the n bytes from 0 of words to the place of pf_out
+  give back 0
+
+# writes size bytes of a buffer to the file number (1 the output, 2 the error output); a write may take only a part
+define "pf.write" taking file_number, buf and size
+  remember 0 as p
+  repeat while the p is less than the size
+    calculate the size minus the p as n
+    if the n is more than 65536
+      remember 65536 as n
+    copy the n bytes from the p of buf to 0 of pf_chunk
+    ask the system for call 64 with the file_number, the pf_chunk and the n as r
+    if the r is less than 1
+      ask the system for call 94 with 3 as ended
+    calculate the p plus the r as p
+  give back 0
+
+# the reason on the error output, then the program ends with status 2
+define "pf.fail" taking reason
+  remember the length of the reason as n
+  do "pf.write" with 2, the reason and the n as z
+  do "pf.write" with 2, "\n" and 1 as z
+  ask the system for call 94 with 2 as ended
+  give back 0
+
+# reads the whole input into pf_in
+define "pf.read" taking unused
+  remember 0 as size
+  remember 1 as r
+  make a buffer of 65536 bytes as part_buf
+  repeat while the r is more than 0
+    ask the system for call 63 with 0, the part_buf and 65536 as r
+    if the r is more than 0
+      calculate the size plus the r as finish
+      if the finish is more than 24000000
+        do "pf.fail" with "input too long" as z
+      copy the r bytes from 0 of part_buf to the size of pf_in
+      remember the finish as size
+  do "pf.set" with 0 and the size as z
+  give back 0
+
+# the header must fit the input exactly, and the target be known
+define "pf.check" taking unused
+  do "pf.get" with 0 as size
+  if the size is less than 20
+    do "pf.fail" with "input cut off: no header" as z
+  do "pf.in4" with 0 as target
+  if the target is less than 1
+    do "pf.fail" with "unknown target" as z
+  if the target is more than 3
+    do "pf.fail" with "unknown target" as z
+  do "pf.in4" with 4 as blob
+  do "pf.in4" with 8 as group
+  do "pf.in4" with 12 as main
+  do "pf.in4" with 16 as jumps
+  if the jumps is more than 1000000
+    do "pf.fail" with "too many jumps" as z
+  calculate the jumps times 8 as table
+  calculate the table plus 20 as want
+  calculate the want plus the blob as want
+  calculate the want plus the group as want
+  if the size is less than the want
+    do "pf.fail" with "input cut off" as z
+  if the size is more than the want
+    do "pf.fail" with "input has bytes after the end" as z
+  if the main is at least the blob
+    do "pf.fail" with "main is not inside the blob" as z
+  do "pf.set" with 1 and the target as z
+  do "pf.set" with 2 and the blob as z
+  do "pf.set" with 3 and the group as z
+  do "pf.set" with 4 and the main as z
+  do "pf.set" with 5 and the jumps as z
+  give back 0
+
+# the start of the landing pad: the LAST place in the group where the first instructions of the pad stand (the group itself saves, never loads, in that order)
+define "pf.pad" taking target, group_at and group
+  remember 0 as sig_size
+  if the target is 1
+    # x86: mov rax, [rsp] ; mov rbx, [rsp+8]
+    put the byte 72 at 0 of pf_sig
+    put the byte 139 at 1 of pf_sig
+    put the byte 4 at 2 of pf_sig
+    put the byte 36 at 3 of pf_sig
+    put the byte 72 at 4 of pf_sig
+    put the byte 139 at 5 of pf_sig
+    put the byte 92 at 6 of pf_sig
+    put the byte 36 at 7 of pf_sig
+    put the byte 8 at 8 of pf_sig
+    remember 9 as sig_size
+  otherwise
+    # arm64: ldp x19, x20, [sp]
+    put the byte 243 at 0 of pf_sig
+    put the byte 83 at 1 of pf_sig
+    put the byte 64 at 2 of pf_sig
+    put the byte 169 at 3 of pf_sig
+    remember 4 as sig_size
+  calculate 0 minus 1 as found
+  if the group is at least the sig_size
+    calculate the group minus the sig_size as last
+    remember the last as p
+    repeat while the p is at least 0
+      if the found is less than 0
+        remember 1 as same
+        remember 0 as j
+        repeat while the j is less than the sig_size
+          calculate the group_at plus the p as q
+          calculate the q plus the j as q
+          if the byte at the q of pf_in is not the byte at the j of pf_sig
+            remember 0 as same
+          calculate the j plus 1 as j
+        if the same is 1
+          remember the p as found
+      calculate the p minus 1 as p
+  if the found is less than 0
+    do "pf.fail" with "landing pad not found in the group" as z
+  give back the found
+
+# puts the blob and the group into the output at the start of the code, patches the jumps in the group to the main phrase, finds the landing pad and leaves room for the 16 byte start stub
+define "pf.place" taking code_off
+  do "pf.get" with 1 as target
+  do "pf.get" with 2 as blob
+  do "pf.get" with 3 as group
+  do "pf.get" with 4 as main
+  do "pf.get" with 5 as jumps
+  calculate the jumps times 8 as table
+  calculate the table plus 20 as blob_at
+  calculate the blob_at plus the blob as group_at
+  calculate the blob plus 15 as start
+  calculate the start shifted right by 4 as start
+  calculate the start shifted left by 4 as start
+  do "pf.pad" with the target, the group_at and the group as pad
+  copy the blob bytes from the blob_at of pf_in to the code_off of pf_out
+  calculate the code_off plus the start as dest
+  copy the group bytes from the group_at of pf_in to the dest of pf_out
+  remember 0 as i
+  repeat while the i is less than the jumps
+    calculate the i times 8 as t
+    calculate the t plus 20 as t
+    do "pf.in4" with the t as pos
+    calculate the t plus 4 as t
+    do "pf.in4" with the t as kind
+    calculate the pos plus 4 as finish
+    if the finish is more than the group
+      do "pf.fail" with "a jump is outside the group" as z
+    calculate the start plus the pos as here
+    calculate the code_off plus the here as w
+    do "pf.jump" with the kind, the w, the here and the main as z
+    calculate the i plus 1 as i
+  calculate the start plus the group as stub
+  calculate the stub plus 15 as stub
+  calculate the stub shifted right by 4 as stub
+  calculate the stub shifted left by 4 as stub
+  do "pf.get" with 1 as goal
+  remember 112 as stub_size
+  if the goal is 3
+    remember 80 as stub_size
+  calculate the stub plus the stub_size as size
+  do "pf.set" with 6 and the start as z
+  do "pf.set" with 7 and the pad as z
+  do "pf.set" with 8 and the stub as z
+  do "pf.set" with 9 and the size as z
+  give back 0
+
+# one jump: the instruction word at w in the output (the place here in the code) gets the distance to the main phrase (a place in the code)
+define "pf.jump" taking kind, w, here and main
+  do "pf.out4" with the w as word
+  if the kind is 1
+    # rel32: the distance from the end of the 4 byte field, the whole field
+    calculate the here plus 4 as after
+    calculate the main minus the after as d
+    calculate 0 minus 2147483648 as low
+    if the d is less than the low
+      do "pf.fail" with "distance more than 2 GB" as z
+    if the d is at least 2147483648
+      do "pf.fail" with "distance more than 2 GB" as z
+    do "pf.put" with the w, 4 and the d as z
+    give back 0
+  calculate the main minus the here as d
+  if the kind is 2
+    # adr: 2 low bits of the distance at bit 29, the next 19 at bit 5; within 1 MB
+    calculate 0 minus 1048576 as low
+    if the d is less than the low
+      do "pf.fail" with "adr distance more than 1 MB" as z
+    if the d is at least 1048576
+      do "pf.fail" with "adr distance more than 1 MB" as z
+    calculate the d and bits 3 as lo2
+    calculate the lo2 shifted left by 29 as lo2
+    calculate the d shifted right by 2 as hi
+    calculate the hi and bits 524287 as hi
+    calculate the hi shifted left by 5 as hi
+    calculate the word or bits the lo2 as word
+    calculate the word or bits the hi as word
+    do "pf.put" with the w, 4 and the word as z
+    give back 0
+  if the kind is 3
+    # pg21: the distance in pages between the page of the main phrase and the page of the instruction, within 4 GB; the same fields as adr
+    calculate the main shifted right by 12 as pa
+    calculate the here shifted right by 12 as pb
+    calculate the pa minus the pb as pg
+    calculate 0 minus 1048576 as low
+    if the pg is less than the low
+      do "pf.fail" with "adrp distance more than 4 GB" as z
+    if the pg is at least 1048576
+      do "pf.fail" with "adrp distance more than 4 GB" as z
+    calculate the pg and bits 3 as lo2
+    calculate the lo2 shifted left by 29 as lo2
+    calculate the pg shifted right by 2 as hi
+    calculate the hi and bits 524287 as hi
+    calculate the hi shifted left by 5 as hi
+    calculate the word or bits the lo2 as word
+    calculate the word or bits the hi as word
+    do "pf.put" with the w, 4 and the word as z
+    give back 0
+  if the kind is 4
+    # lo12: the low 12 bits of the place of the main phrase, at bit 10
+    calculate the main and bits 4095 as lo
+    calculate the lo shifted left by 10 as lo
+    calculate the word or bits the lo as word
+    do "pf.put" with the w, 4 and the word as z
+    give back 0
+  if the kind is 5
+    # b26: the distance in words (it must be a whole number of words), within 128 MB
+    calculate the d and bits 3 as odd
+    if the odd is not 0
+      do "pf.fail" with "branch distance is not a multiple of 4" as z
+    calculate 0 minus 134217728 as low
+    if the d is less than the low
+      do "pf.fail" with "branch distance more than 128 MB" as z
+    if the d is at least 134217728
+      do "pf.fail" with "branch distance more than 128 MB" as z
+    calculate the d shifted right by 2 as hi
+    calculate the hi and bits 67108863 as hi
+    calculate the word or bits the hi as word
+    do "pf.put" with the w, 4 and the word as z
+    give back 0
+  do "pf.fail" with "unknown kind of jump" as z
+  give back 0
+
+# The start code that reserves a range of addresses without access; the program opens it in steps (groups.py, groups_x86.py). A refused range is made one eighth smaller. The words are the
+# instructions of RESERVE in elfwrite.py and machwrite.py; each phrase gives back its size in bytes.
+# arm64 Linux
+define "pf.room_arm" taking place
+  do "pf.put" with the place, 4 and 3535929350 as z
+  calculate the place plus 4 as f
+  do "pf.put" with the f, 4 and 2852520929 as z
+  calculate the place plus 8 as f
+  do "pf.put" with the f, 4 and 3531603968 as z
+  calculate the place plus 12 as f
+  do "pf.put" with the f, 4 and 3531603970 as z
+  calculate the place plus 16 as f
+  do "pf.put" with the f, 4 and 1384645699 as z
+  calculate the place plus 20 as f
+  do "pf.put" with the f, 4 and 2457862148 as z
+  calculate the place plus 24 as f
+  do "pf.put" with the f, 4 and 3531603973 as z
+  calculate the place plus 28 as f
+  do "pf.put" with the f, 4 and 1384127432 as z
+  calculate the place plus 32 as f
+  do "pf.put" with the f, 4 and 3556769793 as z
+  calculate the place plus 36 as f
+  do "pf.put" with the f, 4 and 2973760543 as z
+  calculate the place plus 40 as f
+  do "pf.put" with the f, 4 and 1409286307 as z
+  calculate the place plus 44 as f
+  do "pf.put" with the f, 4 and 3410365638 as z
+  calculate the place plus 48 as f
+  do "pf.put" with the f, 4 and 3545562305 as z
+  calculate the place plus 52 as f
+  do "pf.put" with the f, 4 and 3053452929 as z
+  calculate the place plus 56 as f
+  do "pf.put" with the f, 4 and 3558869216 as z
+  calculate the place plus 60 as f
+  do "pf.put" with the f, 4 and 2835514336 as z
+  calculate the place plus 64 as f
+  do "pf.put" with the f, 4 and 2332426241 as z
+  calculate the place plus 68 as f
+  do "pf.put" with the f, 4 and 4177562593 as z
+  give back 72
+
+# Intel Linux
+define "pf.room_x86" taking place
+  do "pf.put" with the place, 4 and 47944 as z
+  calculate the place plus 4 as f
+  do "pf.put" with the f, 4 and 268435456 as z
+  calculate the place plus 8 as f
+  do "pf.put" with the f, 4 and 4281401344 as z
+  calculate the place plus 12 as f
+  do "pf.put" with the f, 4 and 836667720 as z
+  calculate the place plus 16 as f
+  do "pf.put" with the f, 4 and 582631890 as z
+  calculate the place plus 20 as f
+  do "pf.put" with the f, 4 and 1224736832 as z
+  calculate the place plus 24 as f
+  do "pf.put" with the f, 4 and 4294951111 as z
+  calculate the place plus 28 as f
+  do "pf.put" with the f, 4 and 826671103 as z
+  calculate the place plus 32 as f
+  do "pf.put" with the f, 4 and 637129 as z
+  calculate the place plus 36 as f
+  do "pf.put" with the f, 4 and 84869120 as z
+  calculate the place plus 40 as f
+  do "pf.put" with the f, 4 and 4026547528 as z
+  calculate the place plus 44 as f
+  do "pf.put" with the f, 4 and 360120319 as z
+  calculate the place plus 48 as f
+  do "pf.put" with the f, 4 and 1222150472 as z
+  calculate the place plus 52 as f
+  do "pf.put" with the f, 4 and 1208215745 as z
+  calculate the place plus 56 as f
+  do "pf.put" with the f, 4 and 2303247145 as z
+  calculate the place plus 60 as f
+  do "pf.put" with the f, 4 and 3904981208 as z
+  calculate the place plus 64 as f
+  do "pf.put" with the f, 4 and 264729876 as z
+  calculate the place plus 68 as f
+  do "pf.put" with the f, 4 and 1149847563 as z
+  calculate the place plus 72 as f
+  do "pf.put" with the f, 4 and 2303199268 as z
+  calculate the place plus 76 as f
+  do "pf.put" with the f, 4 and 1211114564 as z
+  calculate the place plus 80 as f
+  do "pf.put" with the f, 4 and 2303247105 as z
+  calculate the place plus 84 as f
+  do "pf.put" with the f, 4 and 17835164 as z
+  calculate the place plus 88 as f
+  do "pf.put" with the f, 2 and 0 as z
+  give back 90
+
+# arm64 Mac
+define "pf.room_mac" taking place
+  do "pf.put" with the place, 4 and 3535806470 as z
+  calculate the place plus 4 as f
+  do "pf.put" with the f, 4 and 2852520929 as z
+  calculate the place plus 8 as f
+  do "pf.put" with the f, 4 and 3531603968 as z
+  calculate the place plus 12 as f
+  do "pf.put" with the f, 4 and 3531603970 as z
+  calculate the place plus 16 as f
+  do "pf.put" with the f, 4 and 1384253507 as z
+  calculate the place plus 20 as f
+  do "pf.put" with the f, 4 and 2457862148 as z
+  calculate the place plus 24 as f
+  do "pf.put" with the f, 4 and 3531603973 as z
+  calculate the place plus 28 as f
+  do "pf.put" with the f, 4 and 3531610288 as z
+  calculate the place plus 32 as f
+  do "pf.put" with the f, 4 and 3556773889 as z
+  calculate the place plus 36 as f
+  do "pf.put" with the f, 4 and 1409286307 as z
+  calculate the place plus 40 as f
+  do "pf.put" with the f, 4 and 3410365638 as z
+  calculate the place plus 44 as f
+  do "pf.put" with the f, 4 and 3545562305 as z
+  calculate the place plus 48 as f
+  do "pf.put" with the f, 4 and 3053452961 as z
+  calculate the place plus 52 as f
+  do "pf.put" with the f, 4 and 3558869216 as z
+  calculate the place plus 56 as f
+  do "pf.put" with the f, 4 and 2835514336 as z
+  calculate the place plus 60 as f
+  do "pf.put" with the f, 4 and 2332426241 as z
+  calculate the place plus 64 as f
+  do "pf.put" with the f, 4 and 4177562593 as z
+  give back 68
+
+# the three instructions of the arm64 start stub: adrp x9, frame ; mov sp, x9 ; b pad. frame_off is the distance in bytes from the page of the stub to the frame, pad_off the distance from the stub to the pad
+define "pf.arm_stub" taking place, frame_off, pad_off and mac
+  calculate the frame_off and bits 4095 as low
+  if the low is not 0
+    do "pf.fail" with "start stub: distance out of reach" as z
+  calculate the pad_off and bits 3 as odd
+  if the odd is not 0
+    do "pf.fail" with "start stub: distance out of reach" as z
+  calculate the frame_off shifted right by 12 as pg
+  calculate 0 minus 1048576 as low
+  if the pg is less than the low
+    do "pf.fail" with "start stub: distance out of reach" as z
+  if the pg is at least 1048576
+    do "pf.fail" with "start stub: distance out of reach" as z
+  calculate the place plus 8 as f
+  if the mac is 1
+    do "pf.room_mac" with the f as room
+  otherwise
+    do "pf.room_arm" with the f as room
+  calculate the pad_off minus 8 as span
+  calculate the span minus the room as span
+  calculate 0 minus 134217728 as low
+  if the span is less than the low
+    do "pf.fail" with "start stub: distance out of reach" as z
+  if the span is at least 134217728
+    do "pf.fail" with "start stub: distance out of reach" as z
+  calculate the span shifted right by 2 as jump
+  calculate the jump and bits 67108863 as jump
+  calculate the pg and bits 3 as lo2
+  calculate the lo2 shifted left by 29 as lo2
+  calculate the pg shifted right by 2 as hi
+  calculate the hi and bits 524287 as hi
+  calculate the hi shifted left by 5 as hi
+  calculate 2415919113 or bits the lo2 as one
+  calculate the one or bits the hi as one
+  calculate 335544320 or bits the jump as three
+  do "pf.put" with the place, 4 and the one as z
+  calculate the place plus 4 as f
+  do "pf.put" with the f, 4 and 2432696639 as z
+  calculate the place plus 8 as f
+  calculate the f plus the room as f
+  do "pf.put" with the f, 4 and the three as z
+  give back 0
+
+# one ELF program header at a place: 1 for loadable, flags, offset, address (twice, as the physical address), file size, memory size, alignment 16 KB
+define "pf.ph" taking place, flags, off, va, file_size and mem_size
+  do "pf.put" with the place, 4 and 1 as z
+  calculate the place plus 4 as f
+  do "pf.put" with the f, 4 and the flags as z
+  calculate the place plus 8 as f
+  do "pf.put" with the f, 8 and the off as z
+  calculate the place plus 16 as f
+  do "pf.put" with the f, 8 and the va as z
+  calculate the place plus 24 as f
+  do "pf.put" with the f, 8 and the va as z
+  calculate the place plus 32 as f
+  do "pf.put" with the f, 8 and the file_size as z
+  calculate the place plus 40 as f
+  do "pf.put" with the f, 8 and the mem_size as z
+  calculate the place plus 48 as f
+  do "pf.put" with the f, 8 and 16384 as z
+  give back 0
+
+# the Linux file (ELF): the code starts on the second 4 KB, then four segments (code, machine stack, the start frame, the rest of the memory); the start frame is data after the code
+define "pf.elf" taking unused
+  do "pf.get" with 1 as target
+  do "pf.get" with 6 as group_at
+  do "pf.get" with 7 as pad
+  do "pf.get" with 8 as stub_at
+  do "pf.get" with 9 as size
+  remember 4194304 as base
+  remember 268435456 as stk
+  remember 8388608 as stk_size
+  remember 536870912 as vs
+  remember 553648128 as fr
+  remember 805306368 as mem
+  remember 0 as mem_size
+  remember 4096 as code_off
+  calculate the stk plus the stk_size as frame_va
+  calculate the base plus the code_off as code_va
+  calculate the mem plus the mem_size as mem_end
+  calculate the code_off plus the stub_at as stub_pos
+  calculate the group_at plus the pad as pad_at
+  calculate the code_off plus the size as code_end
+  calculate the code_end plus 16383 as data_off
+  calculate the data_off shifted right by 14 as data_off
+  calculate the data_off shifted left by 14 as data_off
+  # the fake saved frame is the first data of the page above the machine stack; its first word points at a record 256 bytes on (the output is zero where nothing is put)
+  calculate the frame_va plus 256 as rec_va
+  do "pf.put" with the data_off, 8 and the rec_va as z
+  calculate the data_off plus 8 as f
+  if the target is 1
+    # record, rbx, rbp, r8, r9, r10, r12, r13, r14, r15, continue
+    do "pf.put" with the f, 8 and the mem_end as z
+    calculate the data_off plus 16 as f
+    do "pf.put" with the f, 8 and 1 as z
+    calculate the data_off plus 32 as f
+    do "pf.put" with the f, 8 and the fr as z
+    calculate the data_off plus 48 as f
+    do "pf.put" with the f, 8 and the mem as z
+    calculate the data_off plus 64 as f
+    do "pf.put" with the f, 8 and the fr as z
+    calculate the data_off plus 72 as f
+    do "pf.put" with the f, 8 and the vs as z
+    # lea rsp, [rip+d] ; jmp rel32: both distances are measured by the file layout
+    calculate the code_va plus the stub_at as d1
+    calculate the d1 plus 7 as d1
+    calculate the frame_va minus the d1 as d1
+    calculate the stub_pos plus 7 as f
+    do "pf.room_x86" with the f as room
+    calculate the stub_at plus 12 as d2
+    calculate the d2 plus the room as d2
+    calculate the pad_at minus the d2 as d2
+    put the byte 72 at the stub_pos of pf_out
+    calculate the stub_pos plus 1 as f
+    put the byte 141 at the f of pf_out
+    calculate the stub_pos plus 2 as f
+    put the byte 37 at the f of pf_out
+    calculate the stub_pos plus 3 as f
+    do "pf.put" with the f, 4 and the d1 as z
+    calculate the stub_pos plus 7 as f
+    calculate the f plus the room as f
+    put the byte 233 at the f of pf_out
+    calculate the f plus 1 as f
+    do "pf.put" with the f, 4 and the d2 as z
+    remember 62 as machine
+  otherwise
+    # record, x19 to x30, continue
+    do "pf.put" with the f, 8 and the fr as z
+    calculate the data_off plus 24 as f
+    do "pf.put" with the f, 8 and 1 as z
+    calculate the data_off plus 40 as f
+    do "pf.put" with the f, 8 and the mem_end as z
+    calculate the data_off plus 48 as f
+    do "pf.put" with the f, 8 and the mem as z
+    calculate the data_off plus 64 as f
+    do "pf.put" with the f, 8 and the vs as z
+    calculate the data_off plus 72 as f
+    do "pf.put" with the f, 8 and the fr as z
+    calculate the code_va plus the stub_at as page_of
+    calculate the page_of shifted right by 12 as page_of
+    calculate the page_of shifted left by 12 as page_of
+    calculate the frame_va minus the page_of as frame_off
+    calculate the pad_at minus the stub_at as pad_off
+    do "pf.arm_stub" with the stub_pos, the frame_off, the pad_off and 0 as z
+    remember 183 as machine
+  # the file header: 7f ELF, 64 bit, little endian, version 1; executable; the machine; entry; 5 program headers of 56 bytes
+  put the byte 127 at 0 of pf_out
+  put the byte 69 at 1 of pf_out
+  put the byte 76 at 2 of pf_out
+  put the byte 70 at 3 of pf_out
+  put the byte 2 at 4 of pf_out
+  put the byte 1 at 5 of pf_out
+  put the byte 1 at 6 of pf_out
+  do "pf.put" with 16, 2 and 2 as z
+  do "pf.put" with 18, 2 and the machine as z
+  do "pf.put" with 20, 4 and 1 as z
+  calculate the code_va plus the stub_at as entry
+  do "pf.put" with 24, 8 and the entry as z
+  do "pf.put" with 32, 8 and 64 as z
+  do "pf.put" with 52, 2 and 64 as z
+  do "pf.put" with 54, 2 and 56 as z
+  do "pf.put" with 56, 2 and 5 as z
+  do "pf.ph" with 64, 5, 0, the base, the code_end and the code_end as z
+  do "pf.ph" with 120, 6, the data_off, the stk, 0 and the stk_size as z
+  do "pf.ph" with 176, 6, the data_off, the frame_va, 272 and 16384 as z
+  do "pf.ph" with 232, 6, the data_off, the vs, 0 and 4194304 as z
+  do "pf.ph" with 288, 6, the data_off, the fr, 0 and 67108864 as z
+  calculate the data_off plus 272 as total
+  do "pf.set" with 11 and the total as z
+  give back 0
+
+# one 64 bit segment command of the Mac file at a place (72 bytes): name, address, address size, file offset, file size, the protection twice
+define "pf.seg" taking place, name, va, vsize, off, file_size and prot
+  do "pf.put" with the place, 4 and 25 as z
+  calculate the place plus 4 as f
+  do "pf.put" with the f, 4 and 72 as z
+  calculate the place plus 8 as f
+  do "pf.text" with the f and the name as z
+  calculate the place plus 24 as f
+  do "pf.put" with the f, 8 and the va as z
+  calculate the place plus 32 as f
+  do "pf.put" with the f, 8 and the vsize as z
+  calculate the place plus 40 as f
+  do "pf.put" with the f, 8 and the off as z
+  calculate the place plus 48 as f
+  do "pf.put" with the f, 8 and the file_size as z
+  calculate the place plus 56 as f
+  do "pf.put" with the f, 4 and the prot as z
+  calculate the place plus 60 as f
+  do "pf.put" with the f, 4 and the prot as z
+  give back 0
+
+# the Mac file (Mach-O): the code starts on the second 16 KB page; after it the start frame page and then the rebase list (the loader adds the shift of the program to every address in the frame)
+define "pf.mac" taking unused
+  do "pf.get" with 6 as group_at
+  do "pf.get" with 7 as pad
+  do "pf.get" with 8 as stub_at
+  do "pf.get" with 9 as size
+  remember 16384 as page
+  calculate 65536 times 65536 as base
+  remember 8388608 as stk_size
+  remember 4194304 as vs_size
+  remember 67108864 as fr_size
+  remember 0 as mem_size
+  calculate the page plus the size as text
+  calculate the text plus 16383 as text
+  calculate the text shifted right by 14 as text
+  calculate the text shifted left by 14 as text
+  calculate the base plus the text as stk
+  calculate the stk plus the stk_size as data_va
+  calculate the data_va plus the page as vs
+  calculate the vs plus the vs_size as fr
+  calculate the fr plus the fr_size as mem
+  calculate the data_va plus 256 as rec
+  calculate the mem plus the mem_size as mem_end
+  # the fake saved frame: 14 words at the start of the data page (record, x19 to x30, continue)
+  do "pf.put" with the text, 8 and the rec as z
+  calculate the text plus 8 as f
+  do "pf.put" with the f, 8 and the fr as z
+  calculate the text plus 24 as f
+  do "pf.put" with the f, 8 and 1 as z
+  calculate the text plus 40 as f
+  do "pf.put" with the f, 8 and the mem_end as z
+  calculate the text plus 48 as f
+  do "pf.put" with the f, 8 and the mem as z
+  calculate the text plus 64 as f
+  do "pf.put" with the f, 8 and the vs as z
+  calculate the text plus 72 as f
+  do "pf.put" with the f, 8 and the fr as z
+  # the start stub
+  calculate the base plus the page as code_va
+  calculate the code_va plus the stub_at as page_of
+  calculate the page_of shifted right by 12 as page_of
+  calculate the page_of shifted left by 12 as page_of
+  calculate the data_va minus the page_of as frame_off
+  calculate the group_at plus the pad as pad_at
+  calculate the pad_at minus the stub_at as pad_off
+  calculate the page plus the stub_at as stub_pos
+  do "pf.arm_stub" with the stub_pos, the frame_off, the pad_off and 1 as z
+  # the rebase list: one byte 0x11, then for every word of the frame above the base address 3 bytes (0x23, its offset in the data segment, 0x51), a 0 and padding to 8 bytes
+  calculate the text plus the page as link_off
+  remember the link_off as r
+  put the byte 17 at the r of pf_out
+  calculate the r plus 1 as r
+  remember 0 as i
+  repeat while the i is less than 14
+    calculate the i times 8 as w
+    calculate the text plus the w as w2
+    do "pf.out8" with the w2 as v
+    if the v is more than the base
+      put the byte 35 at the r of pf_out
+      calculate the r plus 1 as r
+      put the byte the w at the r of pf_out
+      calculate the r plus 1 as r
+      put the byte 81 at the r of pf_out
+      calculate the r plus 1 as r
+    calculate the i plus 1 as i
+  calculate the r plus 1 as r
+  calculate the r minus the link_off as reb
+  calculate the reb plus 7 as reb
+  calculate the reb shifted right by 3 as reb
+  calculate the reb shifted left by 3 as reb
+  # the load commands, from the end of the 32 byte header
+  calculate the mem plus the mem_size as link_va
+  remember 32 as c
+  do "pf.seg" with the c, "__PAGEZERO", 0, the base, 0, 0 and 0 as z
+  calculate the c plus 72 as c
+  do "pf.seg" with the c, "__TEXT", the base, the text, 0, the text and 5 as z
+  calculate the c plus 72 as c
+  do "pf.seg" with the c, "__STACK", the stk, the stk_size, 0, 0 and 3 as z
+  calculate the c plus 72 as c
+  do "pf.seg" with the c, "__DATA", the data_va, the page, the text, the page and 3 as z
+  calculate the c plus 72 as c
+  calculate the vs_size plus the fr_size as vsz
+  calculate the vsz plus the mem_size as vsz
+  do "pf.seg" with the c, "__MEMORY", the vs, the vsz, 0, 0 and 3 as z
+  calculate the c plus 72 as c
+  do "pf.seg" with the c, "__LINKEDIT", the link_va, the page, the link_off, the reb and 1 as z
+  calculate the c plus 72 as c
+  # dyld info (the rebase list), symbol table and dynamic symbol table (both empty), the loader, the uuid text, the build version, the entry, the library
+  do "pf.put" with the c, 4 and 2147483682 as z
+  calculate the c plus 4 as f
+  do "pf.put" with the f, 4 and 48 as z
+  calculate the c plus 8 as f
+  do "pf.put" with the f, 4 and the link_off as z
+  calculate the c plus 12 as f
+  do "pf.put" with the f, 4 and the reb as z
+  calculate the c plus 48 as c
+  calculate the link_off plus the reb as sym
+  do "pf.put" with the c, 4 and 2 as z
+  calculate the c plus 4 as f
+  do "pf.put" with the f, 4 and 24 as z
+  calculate the c plus 8 as f
+  do "pf.put" with the f, 4 and the sym as z
+  calculate the c plus 16 as f
+  do "pf.put" with the f, 4 and the sym as z
+  calculate the c plus 24 as c
+  do "pf.put" with the c, 4 and 11 as z
+  calculate the c plus 4 as f
+  do "pf.put" with the f, 4 and 80 as z
+  calculate the c plus 80 as c
+  do "pf.put" with the c, 4 and 14 as z
+  calculate the c plus 4 as f
+  do "pf.put" with the f, 4 and 32 as z
+  calculate the c plus 8 as f
+  do "pf.put" with the f, 4 and 12 as z
+  calculate the c plus 12 as f
+  do "pf.text" with the f and "/usr/lib/dyld" as z
+  calculate the c plus 32 as c
+  do "pf.put" with the c, 4 and 27 as z
+  calculate the c plus 4 as f
+  do "pf.put" with the f, 4 and 24 as z
+  calculate the c plus 8 as f
+  do "pf.text" with the f and "neno program 0.2" as z
+  calculate the c plus 24 as c
+  do "pf.put" with the c, 4 and 50 as z
+  calculate the c plus 4 as f
+  do "pf.put" with the f, 4 and 24 as z
+  calculate the c plus 8 as f
+  do "pf.put" with the f, 4 and 1 as z
+  calculate the c plus 12 as f
+  do "pf.put" with the f, 4 and 720896 as z
+  calculate the c plus 16 as f
+  do "pf.put" with the f, 4 and 720896 as z
+  calculate the c plus 24 as c
+  do "pf.put" with the c, 4 and 2147483688 as z
+  calculate the c plus 4 as f
+  do "pf.put" with the f, 4 and 24 as z
+  calculate the c plus 8 as f
+  do "pf.put" with the f, 8 and the stub_pos as z
+  calculate the c plus 24 as c
+  do "pf.put" with the c, 4 and 12 as z
+  calculate the c plus 4 as f
+  do "pf.put" with the f, 4 and 56 as z
+  calculate the c plus 8 as f
+  do "pf.put" with the f, 4 and 24 as z
+  calculate the c plus 12 as f
+  do "pf.put" with the f, 4 and 2 as z
+  calculate the c plus 16 as f
+  do "pf.put" with the f, 4 and 65536 as z
+  calculate the c plus 20 as f
+  do "pf.put" with the f, 4 and 65536 as z
+  calculate the c plus 24 as f
+  do "pf.text" with the f and "/usr/lib/libSystem.B.dylib" as z
+  calculate the c plus 56 as c
+  # the header: magic, cpu type arm64, subtype 0, executable, number of commands (14), their size, flags
+  calculate the c minus 32 as body_size
+  do "pf.put" with 0, 4 and 4277009103 as z
+  do "pf.put" with 4, 4 and 16777228 as z
+  do "pf.put" with 12, 4 and 2 as z
+  do "pf.put" with 16, 4 and 14 as z
+  do "pf.put" with 20, 4 and the body_size as z
+  do "pf.put" with 24, 4 and 2097285 as z
+  calculate the link_off plus the reb as total
+  do "pf.set" with 11 and the total as z
+  give back 0
+
+# reads the input, checks it, makes the file and writes it
+define "pf.run" taking unused
+  do "pf.read" with 0 as z
+  do "pf.check" with 0 as z
+  do "pf.get" with 1 as target
+  if the target is 3
+    do "pf.place" with 16384 as z
+    do "pf.mac" with 0 as z
+  otherwise
+    do "pf.place" with 4096 as z
+    do "pf.elf" with 0 as z
+  do "pf.get" with 11 as total
+  if the total is more than 24100000
+    do "pf.fail" with "file too long" as z
+  do "pf.write" with 1, the pf_out and the total as z
+  give back 0

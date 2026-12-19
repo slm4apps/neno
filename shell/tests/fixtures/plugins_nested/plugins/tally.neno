@@ -1,0 +1,7 @@
+make a buffer of 4 bytes as tally_count
+remember 7 as tally_step
+remember "hi there" as tally_name
+
+define "tally.get"
+  remember the byte at 0 of tally_count as c
+  give back the c

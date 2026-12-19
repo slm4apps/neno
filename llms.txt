@@ -1,26 +1,28 @@
 # Neno
 
-> Neno is an English-like programming language for backend servers. This is Neno 0.1.1, the model +
-> runtime edition. A small language model (about half a million parameters) is the compiler: it reads
-> one source line at a time and writes the short piece of machine code that calls Neno's runtime in
-> the right order. The runtime (HTTP, JSON, database, passwords, settings) is C and is the same
-> in every program, and is linked in with your C compiler. The `neno` tool checks every answer, then
-> links one native executable that serves HTTP. Files end in `.neno`. Early preview: it can be wrong
-> without saying so, so test what you write.
+> Neno is an English-like programming language for backend servers. A small language model (about half a
+> million parameters) is the compiler: it reads one source line at a time and writes the machine code of
+> that line, and it wrote the routines underneath (HTTP, JSON, storage, passwords, tokens), which are Neno
+> programs too. There is no C runtime and no C compiler in the build. The `neno` tool checks every answer,
+> then links one native executable that serves HTTP. It runs on Linux on arm64 and on x86-64. Files end in
+> `.neno`. The language is Turing complete. Test what you write: a build with no message is the model's
+> reading of your lines.
 
 ## Build and run
 
-- `neno new NAME` creates the folder `NAME` with a small working app: `app.neno`, `public/index.html`, `README.md`.
 - `neno build FILE.neno` writes a program named after the file into the current folder.
-- `neno run --time 15 FILE.neno` builds and runs it for 15 seconds (sandboxed on macOS). Always give
-  `--time`; never use `--forever` or `neno dev` from an agent or a background job.
-- A built program listens on all network interfaces. Run it with `NENO_BIND=127.0.0.1 ./app`.
+  `--target linux-arm64` or `--target linux-x86` picks the machine; the default is the one you are on.
+- `neno run --time 15 FILE.neno` builds and runs it for 15 seconds. Always give `--time`; never use
+  `--forever` or `neno dev` from an agent or a background job.
+- `neno test --time 10` runs every `*.test.neno` file (docs/testing.md).
+- A built program listens on all network interfaces. Run it with `NENO_HOST=127.0.0.1 ./app`.
 - Exit codes of `neno build`: 0 built, 1 stopped (a line needs an answer, or a check refused a
   line; nothing was built), 2 the command could not run (read the `neno:` message).
 - The model file is needed: `~/.neno/models/default.nmw`, or `--model`, or `NENO_MODEL`.
-- Supported build machines: macOS on Apple silicon (C compiler needed), Linux x86-64 and arm64, Windows 11 x86-64; one-line installers `install.sh` and `install.ps1`.
-- Every table gets an `id` column from the runtime (1, 2, 3, never reused); you do not declare one. Every
-  reply carries `Content-Length` and `Connection: close`, and a `Content-Type` except on 204 and 304.
+- Install: `curl` (or `wget`) and `tar`, nothing else (see README.md).
+- Every table gets an `id` column made by the program (1, 2, 3, never reused); you do not declare one. Every
+  reply carries `Content-Length`, and a `Content-Type` except on 204 and 304. Data lives in an append-only file
+  (`NENO_DB`, default `store.log` in the folder the program starts in).
 
 ## The source, in the rules that matter
 
@@ -47,7 +49,7 @@ when someone POSTs /users
   reply 201 with the new user as JSON
 ```
 
-The sentences, each taken from `examples/`:
+The sentences, taken from `examples/` and the tests of the release:
 
 - `serve on port 8080`, `serve the files in "public"`, `allow requests from "*"`
 - `there is a table todos with title, done as true or false defaulting to false, created as a time`
@@ -66,27 +68,14 @@ The sentences, each taken from `examples/`:
   `read the token in the bearer token as person`
 - A one line `if` has a comma after the condition, as in the two `if` examples above. An `if` with its
   lines indented below has no comma, and may be followed by `otherwise`.
-
-Added in 0.1.1, for programs that run once and for tools (`examples/games/` and `examples/tools/`):
-
-- `when the program starts`, then lines indented under it. A program with such a block needs no `serve on port`
-  and exits when the block ends: 0, or 1 when a step fails.
-- `remember 0 as total`, `remember the argument 1 as rounds`, `remember 0xFF as mask`
-- `calculate the total plus the b as total`; also `minus`, `times`, `divided by` (gives a fraction), `remainder`,
-  `and bits`, `or bits`, `xor bits`, `shifted left by`, `shifted right by`
-- `for each b in the data`, `for each x from 0 to 15` (both ends included; at most `NENO_MAX_LOOP` passes)
-- `make a buffer of 192 bytes as board`, `put the byte 1 at 18 of board`, `the byte at the spot of board`,
-  `remember the length of the text as size`
-- `read the bytes of the file "input.bin" as data`, `write the total to the file "sum.txt"`,
-  `write the first 2 bytes of the data to the file "two.bin"` (paths stay inside `NENO_FILES`: no leading `/`, no `..`)
-- `if the argument 2 is missing, stop with the error "need two" and 3`
-- `define "cell" taking x and y`, `give back the n`, `do "cell" with the cx and the cy as alive`
-  (at most 256 phrases; a phrase cannot call itself; calls nest at most 64 deep)
-- `use the NAME plugin` reads `plugins/NAME.neno` next to the program, then `~/.neno/plugins/`; the lock file pins its sha256
-- `add a row to games with cells as "---------", status as "playing" and moves as 0`
-- A buffer or a `remember` made outside every block is shared by all handlers and phrases. Names a phrase sets are its own.
-- Reserved words cannot be names (a table, a field, a held value, a parameter): the list is on the `reserved` line of
-  `lang/grammar`. Ten are new in 0.1.1: `length bits byte bytes buffer argument first file program current`.
+- `remember 0 as total`, `calculate the total plus 1 as total` (also `minus`, `times`, `divided by`,
+  `remainder`), `join "a" and "b" as joined`, `round the total to 2 decimals as price`
+- `repeat while the total is less than 10` and `for each y from 0 to 11` and `for each b in the data`, with
+  their lines indented below
+- `define "double" taking n` with its lines indented below, ending in `give back the n`; call it with
+  `do "double" with 21 as answer`
+- `there is a table hits with key and count as a number, kept in memory` (rows are not written to the file)
+- `use the NAME plugin` on a line of its own
 
 ## What the tool says back, and what to do
 
@@ -101,9 +90,7 @@ Added in 0.1.1, for programs that run once and for tools (`examples/games/` and 
 
 ## Not in the language yet
 
-Open-ended loops (`repeat while`) and recursion, databases other than SQLite, templating, TLS (use a proxy),
-a `--json` output. Do not write them. Loops over a counted range or a list, variables, your own phrases and
-plugins are in the language since 0.1.1.
+Break and continue in loops, TLS (use a proxy), a `--json` output. Do not write them.
 
 ## Docs
 
@@ -114,4 +101,6 @@ plugins are in the language since 0.1.1.
 - Safety and how to report a miscompile: docs/safety.md
 - Putting a program on the internet: docs/production.md
 - Questions: docs/faq.md
+- Tests: docs/testing.md
+- Programs that are not servers: docs/terminal.md
 - Examples to copy from: examples/

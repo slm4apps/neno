@@ -1,0 +1,26 @@
+ok sha256 empty
+ok digest length 32
+ok sha256 abc
+ok sha256 56 bytes
+ok sha256 1000 bytes
+ok hmac rfc4231 case 1
+ok hmac rfc4231 case 2
+ok sha256 55 bytes
+ok sha256 56 bytes
+ok sha256 63 bytes
+ok sha256 64 bytes
+ok sha256 65 bytes
+ok sha256 119 bytes
+ok sha256 120 bytes
+ok hmac rfc4231 case 3
+ok hmac rfc4231 case 6
+ok hmac rfc4231 case 7
+ok base64 empty
+ok base64 f
+ok base64 fo
+ok base64 foo
+ok base64 foobar
+ok base64 of 20 bytes
+ok base64 standard +/
+ok base64url no padding
+ok hex of two bytes

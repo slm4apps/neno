@@ -1,0 +1,85 @@
+# Tests for the text and bytes plugin phrases.
+# Checks searches, text transforms, rounding, joining, positions, parts, first bytes, and missing inputs.
+use the test plugin
+use the text plugin
+use the bytes plugin
+
+when the program starts
+  remember the unset as nothing
+
+  do "c_contains" with "Hello World" and "World" as got
+  do "test.same" with "contains finds text", the got and 1 as x
+  do "c_contains" with "Hello World" and "hello" as got
+  do "test.same" with "contains is case sensitive", the got and 0 as x
+  do "c_contains" with "Hello" and "" as got
+  do "test.same" with "contains finds empty needle", the got and 1 as x
+  do "c_contains" with "" and "" as got
+  do "test.same" with "empty text contains empty needle", the got and 1 as x
+  do "c_contains" with "" and "a" as got
+  do "test.same" with "empty text does not contain a letter", the got and 0 as x
+
+  do "c_starts" with "Hello World" and "Hello" as got
+  do "test.same" with "starts finds prefix", the got and 1 as x
+  do "c_starts" with "Hello World" and "hello" as got
+  do "test.same" with "starts is case sensitive", the got and 0 as x
+  do "c_starts" with "Hello" and "" as got
+  do "test.same" with "starts finds empty prefix", the got and 1 as x
+  do "c_starts" with "" and "a" as got
+  do "test.same" with "empty text does not start with a letter", the got and 0 as x
+
+  do "lowercase_as" with "Hello World" as got
+  do "test.same" with "lowercase changes capital letters", the got and "hello world" as x
+  do "lowercase_as" with "" as got
+  do "test.same" with "lowercase keeps empty text empty", the got and "" as x
+  do "lowercase_as" with the nothing as got
+  do "test.missing" with "lowercase of missing text", the got as x
+
+  do "slug_as" with "Hello World" as got
+  do "test.same" with "slug makes a simple lowercase slug", the got and "hello-world" as x
+  do "slug_as" with "" as got
+  do "test.same" with "slug keeps empty text empty", the got and "" as x
+
+  do "round_as" with "2.345" and 2 as got
+  do "test.same" with "rounds half away from zero", the got and "2.35" as x
+  do "round_as" with "2.344" and 2 as got
+  do "test.same" with "rounds down to two places", the got and "2.34" as x
+  do "round_as" with "2.5" and 0 as got
+  do "test.same" with "rounds to a whole number", the got and "3" as x
+  do "round_as" with "not a number" and 2 as got
+  do "test.missing" with "round rejects non-number text", the got as x
+
+  do "join of" with "hello" and " world" as got
+  do "test.same" with "join combines text", the got and "hello world" as x
+  do "join of" with "" and "word" as got
+  do "test.same" with "join with empty first text", the got and "word" as x
+  do "join of" with "word" and "" as got
+  do "test.same" with "join with empty second text", the got and "word" as x
+  do "join of" with "" and "" as got
+  do "test.same" with "join two empty texts", the got and "" as x
+
+  do "position of" with "bc", "abcde" and 0 as got
+  do "test.same" with "position finds text from start", the got and 1 as x
+  do "position of" with "c", "abcde" and 2 as got
+  do "test.same" with "position finds text from given start", the got and 2 as x
+  do "position of" with "z", "abcde" and 0 as got
+  do "test.missing" with "position missing when text is absent", the got as x
+  do "position of" with "a", the nothing and 0 as got
+  do "test.missing" with "position of missing text", the got as x
+
+  do "part of" with "abcde", 1 and 4 as got
+  do "test.same" with "part uses an exclusive stop", the got and "bcd" as x
+  do "part of" with "abcde", 0 and 0 as got
+  do "test.same" with "part can be empty", the got and "" as x
+  do "part of" with "abcde", 1 and 6 as got
+  do "test.missing" with "part rejects stop past end", the got as x
+  do "part of" with the nothing, 0 and 1 as got
+  do "test.missing" with "part of missing text", the got as x
+
+  do "first of" with "abcde", 0 and "dc" as got
+  do "test.same" with "first finds one of the bytes", the got and 2 as x
+  do "first of" with "abcde", 0 and "de" as got
+  do "test.same" with "first finds later byte", the got and 3 as x
+  do "first of" with "abcde", 0 and "xy" as got
+  do "test.missing" with "first is missing when no byte matches", the got as x
+
+  do "test.done" as x

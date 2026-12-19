@@ -1,0 +1,4 @@
+use the tally plugin
+
+define "util.one"
+  give back 1

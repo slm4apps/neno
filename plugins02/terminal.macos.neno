@@ -1,0 +1,77 @@
+# the phrases of terminal that differ on a Mac: the terminal settings have 72 bytes in another order, and other calls wait and give random bytes
+
+# prepares the terminal: keys come at once and are not shown, a read does not wait
+define "term.open" taking unused
+  make a buffer of 80 bytes as tio
+  ask the system for call 29 with 0, 1078490131 and the tio as r
+  remember 0 as i
+  repeat while the i is less than 72
+    remember the byte at the i of tio as c
+    put the byte the c at the i of term_old
+    calculate the i plus 1 as i
+  if the r is 0
+    remember the byte at 24 of tio as c
+    calculate the c and bits 247 as c
+    put the byte the c at 24 of tio
+    remember the byte at 25 of tio as c
+    calculate the c and bits 254 as c
+    put the byte the c at 25 of tio
+    put the byte 0 at 48 of tio
+    put the byte 0 at 49 of tio
+    ask the system for call 29 with 0, 2152231956 and the tio as r
+  do "term.code" with "[?1049h" as z
+  do "term.code" with "[?7l" as z
+  do "term.code" with "[?25l" as z
+  do "term.code" with "[2J" as z
+  give back the r
+
+# puts the terminal back
+define "term.close" taking unused
+  ask the system for call 29 with 0, 2152231956 and the term_old as r
+  do "term.code" with "[?7h" as z
+  do "term.code" with "[?1049l" as z
+  do "term.code" with "[?25h" as z
+  give back the r
+
+# wipes the screen when the window has another size than at the last picture, so that nothing old stays
+define "term.fit" taking unused
+  make a buffer of 8 bytes as now_size
+  ask the system for call 29 with 1, 1074295912 and the now_size as r
+  remember 0 as changed
+  for each i from 0 to 3
+    remember the byte at the i of now_size as c
+    remember the byte at the i of term_size as old
+    if the c is not the old
+      remember 1 as changed
+      put the byte the c at the i of term_size
+  if the changed is 1
+    do "term.code" with "[2J" as z
+  give back the changed
+
+# pauses for ms thousandths of a second (below 1000)
+define "term.wait" taking ms
+  make a buffer of 16 bytes as span
+  calculate the ms times 1000 as micros
+  remember 0 as i
+  repeat while the i is less than 16
+    put the byte 0 at the i of span
+    calculate the i plus 1 as i
+  remember 8 as i
+  repeat while the i is less than 12
+    calculate the micros and bits 255 as b
+    put the byte the b at the i of span
+    calculate the micros shifted right by 8 as micros
+    calculate the i plus 1 as i
+  ask the system for call 93 with 0, 0, 0, 0 and the span as r
+  give back the r
+
+# a whole number from 0 to below limit (limit up to 60000)
+define "term.random" taking limit
+  make a buffer of 4 bytes as got
+  ask the system for call 500 with the got and 4 as r
+  remember the byte at 0 of got as b0
+  remember the byte at 1 of got as b1
+  calculate the b1 times 256 as b1
+  calculate the b0 plus the b1 as v
+  calculate the v remainder the limit as v
+  give back the v

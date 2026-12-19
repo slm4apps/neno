@@ -1,0 +1,82 @@
+# tests password hashing and signed token reading
+# checks deterministic hashes, password matches, token signatures and expiry
+use the test plugin
+use the login plugin
+use the crypto plugin
+use the text plugin
+
+when the program starts
+  remember the unset as gone
+  remember "password" as pw
+  remember "different" as otherpw
+  remember "000102030405060708090a0b0c0d0e0f" as salt
+  remember "pbkdf2$10$000102030405060708090a0b0c0d0e0f$" as prefix
+  remember 10 as rounds
+  do "pbkdf2_as" with the pw, the salt and the rounds as hashed
+  do "test.not same" with "hash is present", the hashed and the gone as x
+  do "c_starts" with the hashed and the prefix as begins
+  do "test.true" with "hash starts with fixed prefix" and the begins as x
+
+  do "pbkdf2_as" with the pw, the salt and the rounds as hashed_again
+  do "test.same" with "same inputs give same hash", the hashed and the hashed_again as x
+  do "c_matches" with the pw and the hashed as matched
+  do "test.same" with "same password matches", the matched and 1 as x
+  do "c_matches" with the otherpw and the hashed as unmatched
+  do "test.same" with "different password does not match", the unmatched and 0 as x
+
+  do "pbkdf2_as" with the gone, the salt and the rounds as no_password
+  do "test.missing" with "missing password gives missing hash" and the no_password as x
+  remember 0 as zero
+  do "pbkdf2_as" with the pw, the salt and the zero as no_rounds
+  do "test.missing" with "zero rounds gives missing hash" and the no_rounds as x
+  remember "bad" as bad_salt
+  do "pbkdf2_as" with the pw, the bad_salt and the rounds as no_salt
+  do "test.missing" with "bad salt gives missing hash" and the no_salt as x
+  remember 11 as more_rounds
+  do "pbkdf2_as" with the pw, the salt and the more_rounds as other_hash
+  do "test.not same" with "different rounds give different hash", the hashed and the other_hash as x
+
+  remember "42" as subject
+  remember "s3cret" as sec
+  remember 1797476307 as now
+  remember 30 as days
+  do "sign_token_as" with the subject, the sec, the now and the days as tk
+  do "test.not same" with "signed token is present", the tk and the gone as x
+  do "read_token_as" with the tk, the sec and the now as subj
+  do "test.same" with "token round trip", the subj and "42" as x
+
+  remember 86400 as day_seconds
+  calculate the now plus the day_seconds as tomorrow
+  do "read_token_as" with the tk, the sec and the tomorrow as subj
+  do "test.same" with "token works before expiry", the subj and "42" as x
+
+  remember "othersecret" as othersec
+  do "read_token_as" with the tk, the othersec and the now as subj
+  do "test.missing" with "another secret gives missing" and the subj as x
+
+  remember the length of the tk as tlen
+  calculate the tlen minus 1 as last
+  remember the part of the tk from 0 to the last as tk_prefix
+  remember the part of the tk from the last to the tlen as tail
+  remember "A" as letter
+  if the tail is "A"
+    remember "B" as letter
+  join the tk_prefix and the letter as badtk
+  do "read_token_as" with the badtk, the sec and the now as subj
+  do "test.missing" with "tampered token gives missing" and the subj as x
+
+  remember 2592000 as thirty_seconds
+  calculate the now plus the thirty_seconds as expiry
+  do "read_token_as" with the tk, the sec and the expiry as subj
+  do "test.missing" with "token at expiry gives missing" and the subj as x
+  remember 2678400 as thirtyone_seconds
+  calculate the now plus the thirtyone_seconds as after_expiry
+  do "read_token_as" with the tk, the sec and the after_expiry as subj
+  do "test.missing" with "token after expiry gives missing" and the subj as x
+
+  do "read_token_as" with the gone, the sec and the now as subj
+  do "test.missing" with "missing token gives missing" and the subj as x
+  remember "abc" as malformed
+  do "read_token_as" with the malformed, the sec and the now as subj
+  do "test.missing" with "token without dots gives missing" and the subj as x
+  do "test.done" as x

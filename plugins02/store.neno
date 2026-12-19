@@ -1,0 +1,965 @@
+# store: the table store as an append-only log file, written in Neno. One store per program (globals store_*, no handle parameter).
+# File: 16 byte header `NENOLOG1` + 7 spaces + LF, then records `K SP table SP id SP length LF row LF` (K = A add, U update (whole new row), D delete (length 0)). Rows are the JSON the language shows.
+# Schema text (made by the caller from the table declarations): `items:name,age#n,city;solo:name#t#u` = tables split by `;`, `table:` then fields split by `,`; a field is `name`, `name#t|n|f|d`, `name#t|n|f|d#u` (u = unique).
+# Phrases: store.open path and schema (1 ok, 0 not a store file / bad path, negative system error) / store.add table and jbody / store.find table, field and value / store.find all table /
+#   store.find all is table, field and value / store.find where table, mode, field and value (mode is, less, more, has) / store.row table and id / store.update table, id and jbody /
+#   store.set table, id, field and value / store.remove table and id / store.remove all table / store.count table / store.error / store.compact / store.close
+use the system plugin
+use the rows plugin
+use the json plugin
+
+make a buffer of 8388608 bytes as store_img
+make a buffer of 1048576 bytes as store_idx
+make a buffer of 1024 bytes as store_st
+make a buffer of 8192 bytes as store_sch
+make a buffer of 262144 bytes as store_row
+make a buffer of 262400 bytes as store_rec
+make a buffer of 4194304 bytes as store_out
+make a buffer of 128 bytes as store_errb
+make a buffer of 512 bytes as store_nm
+make a buffer of 4096 bytes as store_mem
+remember 0 as store_memlen
+
+# state: 0 image length, 4 fd, 8 entries, 12 schema length, 16 error code (1 exists, 2 invalid field), 20 error name length, 24 scratch, 28 file name length; 64 + 4 k = last id of table k
+define "store.get" taking spot
+  do "rk.get32" with the store_st and the spot as v
+  give back the v
+
+define "store.put" taking spot and v
+  do "rk.put32" with the store_st, the spot and the v as z
+  give back 1
+
+define "store.cat" taking buf, pos and src
+  remember the length of the src as n
+  copy the n bytes from 0 of src to the pos of buf
+  calculate the pos plus the n as pos
+  give back the pos
+
+define "store.cat1" taking buf, pos and c
+  put the byte the c at the pos of buf
+  calculate the pos plus 1 as pos
+  give back the pos
+
+define "store.catnum" taking buf, pos and n
+  make a buffer of 24 bytes as tmp
+  remember 0 as cnt
+  remember the n as rest
+  if the rest is 0
+    put the byte 48 at 0 of tmp
+    remember 1 as cnt
+  repeat while the rest is more than 0
+    calculate the rest remainder 10 as d
+    calculate the d plus 48 as ch
+    put the byte the ch at the cnt of tmp
+    calculate the cnt plus 1 as cnt
+    calculate the rest minus the d as m
+    calculate the m divided by 10 as rest
+  repeat while the cnt is more than 0
+    calculate the cnt minus 1 as cnt
+    remember the byte at the cnt of tmp as ch
+    put the byte the ch at the pos of buf
+    calculate the pos plus 1 as pos
+  give back the pos
+
+define "store.schema"
+  do "store.get" with 12 as len
+  remember the part of the store_sch from 0 to the len as sch
+  give back the sch
+
+define "store.tab" taking tname
+  do "store.schema" as sch
+  join ";" and the tname as t1
+  join the t1 and ":" as key
+  remember the position of the key in the sch from 0 as pos
+  if the pos is missing, give back the unset
+  remember 0 as n
+  for each i from 0 to the pos
+    if the byte at the i of sch is 59
+      calculate the n plus 1 as n
+  calculate the n minus 1 as n
+  give back the n
+
+define "store.spec" taking tname
+  do "store.schema" as sch
+  join ";" and the tname as t1
+  join the t1 and ":" as key
+  remember the position of the key in the sch from 0 as pos
+  if the pos is missing, give back the unset
+  remember the length of the key as kl
+  calculate the pos plus the kl as begin
+  remember the position of ";" in the sch from the begin as semi
+  if the semi is missing
+    remember the length of the sch as semi
+  remember the part of the sch from the begin to the semi as spec
+  give back the spec
+
+define "store.piece" taking spec and want
+  remember the length of the spec as len
+  remember 0 as start
+  remember 0 as k
+  remember 1 as going
+  repeat while the going is 1
+    remember the position of "," in the spec from the start as comma
+    if the comma is missing
+      remember the length of the spec as comma
+      remember 0 as going
+    if the k is the want
+      remember the part of the spec from the start to the comma as p
+      give back the p
+    calculate the comma plus 1 as start
+    calculate the k plus 1 as k
+  give back the unset
+
+define "store.pname" taking piece
+  remember the position of "#" in the piece from 0 as h
+  if the h is missing, give back the piece
+  remember the part of the piece from 0 to the h as nm
+  give back the nm
+
+define "store.ptype" taking piece
+  remember the position of "#" in the piece from 0 as h
+  if the h is missing, give back 116
+  calculate the h plus 1 as h1
+  remember the byte at the h1 of piece as c
+  give back the c
+
+define "store.punique" taking piece
+  remember the position of "#" in the piece from 0 as h
+  if the h is missing, give back 0
+  calculate the h plus 1 as h1
+  remember the position of "#" in the piece from the h1 as h2
+  if the h2 is missing, give back 0
+  give back 1
+
+# the type byte of a field of a table: 110 number, 102 flag, 116 text, 100 date; the unset when the table has no such field
+define "store.ftype" taking tname and fname
+  if the fname is "id", give back 110
+  do "store.spec" with the tname as spec
+  if the spec is missing, give back the unset
+  remember 0 as i
+  repeat while the i is less than 2000
+    do "store.piece" with the spec and the i as piece
+    if the piece is missing, give back the unset
+    do "store.pname" with the piece as nm
+    do "json.same" with the nm and the fname as same
+    if the same is 1
+      do "store.ptype" with the piece as ty
+      give back the ty
+    calculate the i plus 1 as i
+  give back the unset
+
+# a plain decimal in its shown form (no leading zeros, no trailing zeros after the point), the unset when the text is not a plain decimal
+define "store.num" taking s
+  do "rk.isnum" with the s as ok
+  if the ok is 0, give back the unset
+  remember the length of the s as len
+  remember 0 as i
+  remember "" as sign
+  if the byte at 0 of s is 45
+    remember "-" as sign
+    remember 1 as i
+  do "rk.digits" with the s and the i as nd
+  calculate the i plus the nd as ie
+  calculate the ie minus 1 as last
+  remember 1 as strip
+  repeat while the strip is 1
+    if the i is less than the last
+      if the byte at the i of s is 48
+        calculate the i plus 1 as i
+      otherwise
+        remember 0 as strip
+    otherwise
+      remember 0 as strip
+  remember the part of the s from the i to the ie as ip
+  remember "" as frac
+  if the ie is less than the len
+    calculate the ie plus 1 as fs
+    remember the len as fe
+    remember 1 as going
+    repeat while the going is 1
+      if the fe is the fs
+        remember 0 as going
+      otherwise
+        calculate the fe minus 1 as pv
+        if the byte at the pv of s is 48
+          remember the pv as fe
+        otherwise
+          remember 0 as going
+    if the fe is more than the fs
+      remember the part of the s from the fs to the fe as fr
+      join "." and the fr as frac
+  join the sign and the ip as r1
+  join the r1 and the frac as res
+  if the res is "-0", give back "0"
+  give back the res
+
+# JSON text of a string: quote, escape for " \ and the control bytes, quote
+define "store.cats" taking buf, pos and s
+  remember the length of the s as len
+  do "store.cat1" with the buf, the pos and 34 as pos
+  for each i from 0 to the len
+    if the i is less than the len
+      remember the byte at the i of s as c
+      if the c is 34 or the c is 92
+        do "store.cat1" with the buf, the pos and 92 as pos
+        do "store.cat1" with the buf, the pos and the c as pos
+      otherwise
+        if the c is 10
+          do "store.cat1" with the buf, the pos and 92 as pos
+          do "store.cat1" with the buf, the pos and 110 as pos
+        otherwise
+          if the c is 13
+            do "store.cat1" with the buf, the pos and 92 as pos
+            do "store.cat1" with the buf, the pos and 114 as pos
+          otherwise
+            if the c is 9
+              do "store.cat1" with the buf, the pos and 92 as pos
+              do "store.cat1" with the buf, the pos and 116 as pos
+            otherwise
+              do "store.cat1" with the buf, the pos and the c as pos
+  do "store.cat1" with the buf, the pos and 34 as pos
+  give back the pos
+
+define "store.fail" taking code and nm
+  do "store.put" with 16 and the code as z
+  remember the length of the nm as len
+  if the len is more than 100
+    remember 100 as len
+  copy the len bytes from 0 of nm to 0 of store_errb
+  do "store.put" with 20 and the len as z2
+  give back 1
+
+define "store.error"
+  do "store.get" with 16 as code
+  if the code is 1, give back "already exists"
+  if the code is 2
+    do "store.get" with 20 as len
+    remember the part of the store_errb from 0 to the len as nm
+    join "invalid field: " and the nm as msg
+    give back the msg
+  give back ""
+
+# the row JSON of table tname, id, fields from jbody (then from old when the jbody has none; ofield, when it is not the unset, takes oval, the unset oval = null). The unset (and store.error) when a value is bad.
+# a time field takes a text that begins YYYY-MM-DD (as the C valid_typed does)
+define "store.date ok" taking v
+  if the length of the v is less than 10, give back 0
+  for each i from 0 to 9
+    remember the byte at the i of v as c
+    if the i is 4 or the i is 7
+      if the c is not 45, give back 0
+    otherwise
+      if the c is less than 48, give back 0
+      if the c is more than 57, give back 0
+  give back 1
+
+define "store.build" taking tname, id, jbody, old, ofield and oval
+  do "store.spec" with the tname as spec
+  remember 0 as pos
+  do "store.cat1" with the store_row, the pos and 123 as pos
+  do "store.cat1" with the store_row, the pos and 34 as pos
+  do "store.cat" with the store_row, the pos and "id" as pos
+  do "store.cat1" with the store_row, the pos and 34 as pos
+  do "store.cat1" with the store_row, the pos and 58 as pos
+  do "store.catnum" with the store_row, the pos and the id as pos
+  remember 0 as i
+  remember 1 as going
+  repeat while the going is 1
+    do "store.piece" with the spec and the i as piece
+    if the piece is missing
+      remember 0 as going
+    otherwise
+      do "store.pname" with the piece as nm
+      do "store.ptype" with the piece as ty
+      remember the unset as v
+      if the ofield is missing
+        do "json.field" with the jbody and the nm as v
+        if the v is missing
+          do "json.field" with the old and the nm as v
+      otherwise
+        do "json.same" with the nm and the ofield as same
+        if the same is 1
+          remember the oval as v
+        otherwise
+          do "json.field" with the old and the nm as v
+      do "store.cat1" with the store_row, the pos and 44 as pos
+      do "store.cat1" with the store_row, the pos and 34 as pos
+      do "store.cat" with the store_row, the pos and the nm as pos
+      do "store.cat1" with the store_row, the pos and 34 as pos
+      do "store.cat1" with the store_row, the pos and 58 as pos
+      if the v is missing
+        do "store.cat" with the store_row, the pos and "null" as pos
+      otherwise
+        if the ty is 110
+          do "store.num" with the v as nv
+          if the nv is missing
+            do "store.fail" with 2 and the nm as z
+            give back the unset
+          do "store.cat" with the store_row, the pos and the nv as pos
+        otherwise
+          if the ty is 102
+            do "json.same" with the v and "true" as t1
+            do "json.same" with the v and "false" as t2
+            if the t1 is 0 and the t2 is 0
+              do "store.fail" with 2 and the nm as z
+              give back the unset
+            do "store.cat" with the store_row, the pos and the v as pos
+          otherwise
+            if the ty is 100
+              do "store.date ok" with the v as dok
+              if the dok is 0
+                do "store.fail" with 2 and the nm as z
+                give back the unset
+            do "store.cats" with the store_row, the pos and the v as pos
+      calculate the i plus 1 as i
+  do "store.cat1" with the store_row, the pos and 125 as pos
+  remember the part of the store_row from 0 to the pos as row
+  give back the row
+
+define "store.idxadd" taking tab, id, off and len
+  do "store.get" with 8 as n
+  calculate the n times 16 as base
+  do "rk.put32" with the store_idx, the base and the tab as z
+  calculate the base plus 4 as b4
+  do "rk.put32" with the store_idx, the b4 and the id as z
+  calculate the base plus 8 as b8
+  do "rk.put32" with the store_idx, the b8 and the off as z
+  calculate the base plus 12 as b12
+  do "rk.put32" with the store_idx, the b12 and the len as z
+  calculate the n plus 1 as n
+  do "store.put" with 8 and the n as z
+  give back 1
+
+# entry number of table tab, id, or the unset
+define "store.idxfind" taking tab and id
+  do "store.get" with 8 as n
+  remember 0 as e
+  repeat while the e is less than the n
+    calculate the e times 16 as base
+    do "rk.get32" with the store_idx and the base as et
+    if the et is the tab
+      calculate the base plus 4 as b4
+      do "rk.get32" with the store_idx and the b4 as eid
+      if the eid is the id, give back the e
+    calculate the e plus 1 as e
+  give back the unset
+
+define "store.idxset" taking e, off and len
+  calculate the e times 16 as base
+  calculate the base plus 8 as b8
+  do "rk.put32" with the store_idx, the b8 and the off as z
+  calculate the base plus 12 as b12
+  do "rk.put32" with the store_idx, the b12 and the len as z
+  give back 1
+
+define "store.idxlen" taking e
+  calculate the e times 16 as base
+  calculate the base plus 12 as b12
+  do "rk.get32" with the store_idx and the b12 as len
+  give back the len
+
+define "store.rowof" taking e
+  calculate the e times 16 as base
+  calculate the base plus 8 as b8
+  do "rk.get32" with the store_idx and the b8 as off
+  calculate the base plus 12 as b12
+  do "rk.get32" with the store_idx and the b12 as len
+  calculate the off plus the len as stop
+  remember the part of the store_img from the off to the stop as row
+  give back the row
+
+# tables kept in memory only (0.2 `, kept in memory`): their rows are in the image but never written to the file. store_mem holds `;name;` for each
+define "store.memory" taking tname
+  do "store.in memory" with the tname as already
+  if the already is 1, give back 1
+  if the store_memlen is 0
+    put the byte 59 at 0 of store_mem
+    remember 1 as store_memlen
+  remember the length of the tname as nl
+  calculate the store_memlen plus the nl as need
+  calculate the need plus 1 as need
+  if the need is more than 4096, give back 0
+  copy the nl bytes from 0 of tname to the store_memlen of store_mem
+  calculate the store_memlen plus the nl as store_memlen
+  put the byte 59 at the store_memlen of store_mem
+  calculate the store_memlen plus 1 as store_memlen
+  give back 1
+
+define "store.in memory" taking tname
+  if the store_memlen is 0, give back 0
+  join ";" and the tname as t1
+  join the t1 and ";" as key
+  remember the part of the store_mem from 0 to the store_memlen as mm
+  remember the position of the key in the mm from 0 as pos
+  if the pos is missing, give back 0
+  give back 1
+
+# write one record: kind byte, table name, id, row text ("" for a delete). Appends to the file and the image, returns the offset of the row in the image, or a negative number
+define "store.append" taking kind, tname, id and row
+  remember 0 as pos
+  do "store.cat1" with the store_rec, the pos and the kind as pos
+  do "store.cat1" with the store_rec, the pos and 32 as pos
+  do "store.cat" with the store_rec, the pos and the tname as pos
+  do "store.cat1" with the store_rec, the pos and 32 as pos
+  do "store.catnum" with the store_rec, the pos and the id as pos
+  do "store.cat1" with the store_rec, the pos and 32 as pos
+  remember the length of the row as rl
+  do "store.catnum" with the store_rec, the pos and the rl as pos
+  do "store.cat1" with the store_rec, the pos and 10 as pos
+  remember the pos as rowat
+  do "store.cat" with the store_rec, the pos and the row as pos
+  do "store.cat1" with the store_rec, the pos and 10 as pos
+  do "store.get" with 0 as ilen
+  calculate the ilen plus the pos as need
+  calculate 0 minus 12 as e12
+  if the need is more than 8388608, give back the e12
+  do "store.in memory" with the tname as inmem
+  if the inmem is 0
+    do "store.get" with 4 as fd
+    remember 0 as done
+    repeat while the done is less than the pos
+      remember the part of the store_rec from the done to the pos as rest
+      calculate the pos minus the done as want
+      ask the system for call 64 with the fd, the rest and the want as n
+      calculate 0 minus 5 as e5
+      if the n is less than 1, give back the e5
+      calculate the done plus the n as done
+    ask the system for call 82 with the fd as sy
+    if the sy is less than 0, give back the sy
+  copy the pos bytes from 0 of store_rec to the ilen of store_img
+  do "store.put" with 0 and the need as z
+  calculate the ilen plus the rowat as off
+  give back the off
+
+define "store.scan" taking begin, ch and total
+  remember the begin as j
+  repeat while the j is less than the total
+    if the byte at the j of store_img is the ch, give back the j
+    calculate the j plus 1 as j
+  give back the total
+
+# the whole number of the digits of the image from `begin`; the position after them is kept at state 24
+define "store.parsenum" taking begin and total
+  remember the begin as j
+  remember 0 as v
+  remember 1 as going
+  repeat while the going is 1
+    if the j is the total
+      remember 0 as going
+    otherwise
+      remember the byte at the j of store_img as c
+      if the c is less than 48 or the c is more than 57
+        remember 0 as going
+      otherwise
+        calculate the v times 10 as v
+        calculate the v plus the c as v
+        calculate the v minus 48 as v
+        calculate the j plus 1 as j
+  do "store.put" with 24 and the j as z
+  give back the v
+
+# walk the records of the image (16 .. total): returns the position after the last good record
+define "store.replay" taking total
+  remember 16 as pos
+  remember 1 as going
+  repeat while the going is 1
+    if the pos is the total or the pos is more than the total
+      remember 0 as going
+    otherwise
+      remember the byte at the pos of store_img as kind
+      calculate the pos plus 2 as ns
+      do "store.scan" with the ns, 32 and the total as sp
+      if the sp is the total
+        remember 0 as going
+      otherwise
+        remember the part of the store_img from the ns to the sp as tname
+        calculate the sp plus 1 as s1
+        do "store.parsenum" with the s1 and the total as id
+        do "store.get" with 24 as e1
+        calculate the e1 plus 1 as s2
+        do "store.parsenum" with the s2 and the total as rl
+        do "store.get" with 24 as e2
+        calculate the e2 plus 1 as rowstart
+        calculate the rowstart plus the rl as rowend
+        calculate the rowend plus 1 as recend
+        do "store.tab" with the tname as tab
+        if the recend is more than the total or the tab is missing
+          remember 0 as going
+        otherwise
+          calculate the tab times 4 as t4
+          calculate the t4 plus 64 as lastat
+          do "store.get" with the lastat as lastid
+          if the id is more than the lastid
+            do "store.put" with the lastat and the id as z
+          if the kind is 65
+            do "store.idxadd" with the tab, the id, the rowstart and the rl as z
+          if the kind is 85
+            do "store.idxfind" with the tab and the id as e
+            if the e is missing
+              do "store.idxadd" with the tab, the id, the rowstart and the rl as z
+            otherwise
+              do "store.idxset" with the e, the rowstart and the rl as z
+          if the kind is 68
+            do "store.idxfind" with the tab and the id as e
+            if the e is missing
+              remember 0 as nomatter
+            otherwise
+              do "store.idxset" with the e, 0 and 0 as z
+          remember the recend as pos
+  give back the pos
+
+# open or make the log file `fname` (relative, under the work folder) for the tables of `schema`; 1 on success, 0 for a bad path or a file that is not a store, a negative system error
+define "store.load" taking fname and schema
+  do "sys.fpath ok" with the fname as ok
+  if the ok is 0, give back 0
+  do "store.get" with 4 as oldfd
+  if the oldfd is more than 0
+    ask the system for call 57 with the oldfd as cz
+  join ";" and the schema as sch
+  remember the length of the sch as sl
+  copy the sl bytes from 0 of sch to 0 of store_sch
+  do "store.put" with 12 and the sl as z
+  do "store.put" with 8 and 0 as z
+  do "store.put" with 0 and 0 as z
+  do "store.put" with 4 and 0 as z
+  do "store.put" with 16 and 0 as z
+  do "store.put" with 32 and 0 as z
+  for each k from 0 to 63
+    calculate the k times 4 as k4
+    calculate the k4 plus 64 as ks
+    do "store.put" with the ks and 0 as z
+  remember the length of the fname as fl
+  copy the fl bytes from 0 of fname to 0 of store_nm
+  do "store.put" with 28 and the fl as z
+  do "sys.read file" with the fname as data
+  remember 0 as total
+  if the data is missing
+    remember 0 as nomatter
+  otherwise
+    remember the length of the data as total
+  remember 0 as fresh
+  remember 0 as torn
+  if the total is 0
+    remember 1 as fresh
+  if the fresh is 0
+    if the total is less than 16, give back 0
+    remember the part of the data from 0 to 7 as magic
+    do "json.same" with the magic and "NENOLOG" as same
+    if the same is 0, give back 0
+    if the total is more than 8388608
+      calculate 0 minus 12 as e12
+      give back the e12
+    copy the total bytes from 0 of data to 0 of store_img
+    do "store.replay" with the total as endpos
+    do "store.put" with 0 and the endpos as z
+    if the endpos is less than the total
+      remember 1 as torn
+  do "sys.cstring" with the fname as zname
+  calculate 0 minus 100 as here
+  ask the system for call 56 with the here, the zname, 1089 and 420 as fd
+  if the fd is less than 0, give back the fd
+  do "store.put" with 4 and the fd as z
+  if the torn is 1
+    do "store.put" with 32 and 1 as z
+  if the fresh is 1
+    remember 0 as pos
+    do "store.cat" with the store_rec, the pos and "NENOLOG1       " as pos
+    do "store.cat1" with the store_rec, the pos and 10 as pos
+    ask the system for call 64 with the fd, the store_rec and 16 as hw
+    copy 16 bytes from 0 of store_rec to 0 of store_img
+    do "store.put" with 0 and 16 as z
+    ask the system for call 82 with the fd as sy
+  give back 1
+
+define "store.close"
+  do "store.get" with 4 as fd
+  if the fd is more than 0
+    ask the system for call 57 with the fd as cz
+  do "store.put" with 4 and 0 as z
+  give back 0
+
+# does a row pass `field is want` the way the C words compare: by the type of the column.
+# A row that cannot hold the wanted text is dropped by one substring search before its JSON is read (the stored text of an equal value always holds the shown form of the wanted value).
+define "store.match" taking row, ty, fname and want
+  if the ty is missing, give back 0
+  if the want is missing, give back 0
+  remember the want as w
+  if the ty is 110
+    do "store.num" with the want as w
+    if the w is missing, give back 0
+  if the ty is 102
+    if the want is "1"
+      remember "true" as w
+    if the want is "0"
+      remember "false" as w
+  remember 1 as plain
+  remember the length of the w as wl
+  for each i from 0 to the wl
+    if the i is less than the wl
+      remember the byte at the i of w as c
+      if the c is less than 32 or the c is 34 or the c is 92
+        remember 0 as plain
+  if the plain is 1
+    remember the position of the w in the row from 0 as hit
+    if the hit is missing, give back 0
+  do "json.field" with the row and the fname as v
+  if the v is missing, give back 0
+  if the ty is 110
+    do "store.num" with the v as vn
+    if the vn is missing, give back 0
+    do "json.same" with the w and the vn as s
+    give back the s
+  do "json.same" with the v and the w as s
+  give back the s
+
+# mode 0: every live row of the table, mode 1: the rows where field is want (typed). Gives the array text
+define "store.list" taking tname, mode, fname and want
+  do "store.tab" with the tname as tab
+  remember 0 as pos
+  do "store.cat1" with the store_out, the pos and 91 as pos
+  if the tab is missing
+    do "store.cat1" with the store_out, the pos and 93 as pos
+    give back "[]"
+  remember the unset as ty
+  if the mode is 1
+    do "store.ftype" with the tname and the fname as ty
+  do "store.get" with 8 as n
+  remember 0 as cnt
+  for each e from 0 to the n
+    if the e is less than the n
+      calculate the e times 16 as base
+      do "rk.get32" with the store_idx and the base as et
+      do "store.idxlen" with the e as len
+      if the et is the tab and the len is more than 0
+        do "store.rowof" with the e as row
+        remember 1 as pass
+        if the mode is 1
+          do "store.match" with the row, the ty, the fname and the want as pass
+        if the pass is 1
+          if the cnt is more than 0
+            do "store.cat1" with the store_out, the pos and 44 as pos
+          do "store.cat" with the store_out, the pos and the row as pos
+          calculate the cnt plus 1 as cnt
+  do "store.cat1" with the store_out, the pos and 93 as pos
+  remember the part of the store_out from 0 to the pos as list
+  give back the list
+
+define "store.find all" taking tname
+  do "store.list" with the tname, 0, "" and "" as list
+  give back the list
+
+define "store.find all is" taking tname, fname and want
+  do "store.list" with the tname, 1, the fname and the want as list
+  give back the list
+
+define "store.find where" taking tname, mode, fname and want
+  if the mode is "is"
+    do "store.list" with the tname, 1, the fname and the want as list
+    give back the list
+  do "store.list" with the tname, 0, "" and "" as every
+  if the mode is "less"
+    do "rows.where less" with the every, the fname and the want as list
+    give back the list
+  if the mode is "more"
+    do "rows.where more" with the every, the fname and the want as list
+    give back the list
+  do "rows.where has" with the every, the fname and the want as list
+  give back the list
+
+# the first row (lowest id) where field is want, or the unset
+define "store.find" taking tname, fname and want
+  do "store.tab" with the tname as tab
+  if the tab is missing, give back the unset
+  do "store.ftype" with the tname and the fname as ty
+  do "store.get" with 8 as n
+  remember 0 as e
+  repeat while the e is less than the n
+    calculate the e times 16 as base
+    do "rk.get32" with the store_idx and the base as et
+    do "store.idxlen" with the e as len
+    if the et is the tab and the len is more than 0
+      do "store.rowof" with the e as row
+      do "store.match" with the row, the ty, the fname and the want as pass
+      if the pass is 1, give back the row
+    calculate the e plus 1 as e
+  give back the unset
+
+define "store.row" taking tname and id
+  do "store.tab" with the tname as tab
+  if the tab is missing, give back the unset
+  do "store.idxfind" with the tab and the id as e
+  if the e is missing, give back the unset
+  do "store.idxlen" with the e as len
+  if the len is 0, give back the unset
+  do "store.rowof" with the e as row
+  give back the row
+
+define "store.count" taking tname
+  do "store.tab" with the tname as tab
+  if the tab is missing, give back 0
+  do "store.get" with 8 as n
+  remember 0 as cnt
+  for each e from 0 to the n
+    if the e is less than the n
+      calculate the e times 16 as base
+      do "rk.get32" with the store_idx and the base as et
+      do "store.idxlen" with the e as len
+      if the et is the tab and the len is more than 0
+        calculate the cnt plus 1 as cnt
+  give back the cnt
+
+# unique fields: 1 when another live row of the table already has the same value in a unique field of row
+define "store.clash" taking tname, tab, row and skip
+  do "store.spec" with the tname as spec
+  remember 0 as i
+  remember 1 as going
+  repeat while the going is 1
+    do "store.piece" with the spec and the i as piece
+    if the piece is missing
+      remember 0 as going
+    otherwise
+      do "store.punique" with the piece as u
+      if the u is 1
+        do "store.pname" with the piece as nm
+        do "json.field" with the row and the nm as v
+        if the v is missing
+          remember 0 as nomatter
+        otherwise
+          do "store.get" with 8 as n
+          remember 0 as e
+          repeat while the e is less than the n
+            calculate the e times 16 as base
+            do "rk.get32" with the store_idx and the base as et
+            do "store.idxlen" with the e as len
+            if the et is the tab and the len is more than 0
+              calculate the base plus 4 as b4
+              do "rk.get32" with the store_idx and the b4 as eid
+              if the eid is not the skip
+                do "store.rowof" with the e as other
+                do "json.field" with the other and the nm as ov
+                if the ov is missing
+                  remember 0 as nomatter
+                otherwise
+                  do "json.same" with the ov and the v as same
+                  if the same is 1, give back 1
+            calculate the e plus 1 as e
+      calculate the i plus 1 as i
+  give back 0
+
+define "store.add" taking tname and jbody
+  do "store.put" with 16 and 0 as z
+  do "store.tab" with the tname as tab
+  if the tab is missing, give back the unset
+  calculate the tab times 4 as t4
+  calculate the t4 plus 64 as lastat
+  do "store.get" with the lastat as lastid
+  calculate the lastid plus 1 as id
+  remember the unset as nothing
+  do "store.build" with the tname, the id, the jbody, the nothing, the nothing and the nothing as row
+  if the row is missing, give back the unset
+  do "store.clash" with the tname, the tab, the row and 0 as clash
+  if the clash is 1
+    do "store.put" with 16 and 1 as z
+    give back the unset
+  do "store.append" with 65, the tname, the id and the row as off
+  if the off is less than 0, give back the unset
+  remember the length of the row as rl
+  do "store.idxadd" with the tab, the id, the off and the rl as z
+  do "store.put" with the lastat and the id as z
+  give back the row
+
+# shared by update and set: the new row of entry e is built from jbody (or ofield, oval), written, and given back
+define "store.change" taking tname, tab, id, jbody, ofield and oval
+  do "store.put" with 16 and 0 as z
+  do "store.idxfind" with the tab and the id as e
+  if the e is missing, give back the unset
+  do "store.idxlen" with the e as len
+  if the len is 0, give back the unset
+  do "store.rowof" with the e as old
+  do "store.build" with the tname, the id, the jbody, the old, the ofield and the oval as row
+  if the row is missing, give back the unset
+  do "store.clash" with the tname, the tab, the row and the id as clash
+  if the clash is 1
+    do "store.put" with 16 and 1 as z
+    give back the unset
+  do "store.append" with 85, the tname, the id and the row as off
+  if the off is less than 0, give back the unset
+  remember the length of the row as rl
+  do "store.idxset" with the e, the off and the rl as z
+  give back the row
+
+define "store.update" taking tname, id and jbody
+  do "store.tab" with the tname as tab
+  if the tab is missing, give back the unset
+  remember the unset as nothing
+  do "store.change" with the tname, the tab, the id, the jbody, the nothing and the nothing as row
+  give back the row
+
+define "store.set" taking tname, id, fname and value
+  do "store.tab" with the tname as tab
+  if the tab is missing, give back the unset
+  remember the unset as nothing
+  do "store.change" with the tname, the tab, the id, the nothing, the fname and the value as row
+  give back the row
+
+define "store.remove" taking tname and id
+  do "store.tab" with the tname as tab
+  if the tab is missing, give back 0
+  do "store.idxfind" with the tab and the id as e
+  if the e is missing, give back 0
+  do "store.idxlen" with the e as len
+  if the len is 0, give back 0
+  do "store.append" with 68, the tname, the id and "" as off
+  if the off is less than 0, give back the off
+  do "store.idxset" with the e, 0 and 0 as z
+  give back 0
+
+define "store.remove all" taking tname
+  do "store.tab" with the tname as tab
+  if the tab is missing, give back 0
+  do "store.get" with 8 as n
+  remember 0 as cnt
+  for each e from 0 to the n
+    if the e is less than the n
+      calculate the e times 16 as base
+      do "rk.get32" with the store_idx and the base as et
+      do "store.idxlen" with the e as len
+      if the et is the tab and the len is more than 0
+        calculate the base plus 4 as b4
+        do "rk.get32" with the store_idx and the b4 as id
+        do "store.append" with 68, the tname, the id and "" as off
+        do "store.idxset" with the e, 0 and 0 as z
+        calculate the cnt plus 1 as cnt
+  give back the cnt
+
+# the name of the table with number tab (the tab-th chunk of the schema text)
+define "store.tabname" taking tab
+  do "store.schema" as sch
+  remember the length of the sch as len
+  remember 0 as n
+  remember 0 as j
+  repeat while the j is less than the len
+    if the byte at the j of sch is 59
+      calculate the j plus 1 as start
+      if the n is the tab
+        remember the position of ":" in the sch from the start as colon
+        remember the part of the sch from the start to the colon as nm
+        give back the nm
+      calculate the n plus 1 as n
+    calculate the j plus 1 as j
+  give back the unset
+
+# rewrite the log as header + the live rows in id order + one N record per table (its last id), into NAME.tmp, fsync, rename over the log, read it back.
+# 0 on success; on any failure a negative number and the old file and the memory are untouched. Dead bytes and old versions are gone afterwards.
+define "store.rewrite"
+  do "store.get" with 28 as fl
+  remember the part of the store_nm from 0 to the fl as fname
+  join the fname and ".tmp" as tmpname
+  do "sys.cstring" with the tmpname as ztmp
+  do "sys.cstring" with the fname as zname
+  calculate 0 minus 100 as here
+  do "store.get" with 8 as n
+  remember 0 as pos
+  copy 16 bytes from 0 of store_img to 0 of store_out
+  remember 16 as pos
+  for each e from 0 to the n
+    if the e is less than the n
+      do "store.idxlen" with the e as len
+      if the len is more than 0
+        calculate the e times 16 as base
+        do "rk.get32" with the store_idx and the base as et
+        calculate the base plus 4 as b4
+        do "rk.get32" with the store_idx and the b4 as id
+        do "store.tabname" with the et as tname
+        do "store.in memory" with the tname as inmem
+        if the inmem is 0
+          do "store.rowof" with the e as row
+          do "store.cat1" with the store_out, the pos and 65 as pos
+          do "store.cat1" with the store_out, the pos and 32 as pos
+          do "store.cat" with the store_out, the pos and the tname as pos
+          do "store.cat1" with the store_out, the pos and 32 as pos
+          do "store.catnum" with the store_out, the pos and the id as pos
+          do "store.cat1" with the store_out, the pos and 32 as pos
+          do "store.catnum" with the store_out, the pos and the len as pos
+          do "store.cat1" with the store_out, the pos and 10 as pos
+          do "store.cat" with the store_out, the pos and the row as pos
+          do "store.cat1" with the store_out, the pos and 10 as pos
+  remember 0 as k
+  remember 1 as going
+  repeat while the going is 1
+    do "store.tabname" with the k as tname
+    if the tname is missing
+      remember 0 as going
+    otherwise
+      calculate the k times 4 as k4
+      calculate the k4 plus 64 as ks
+      do "store.get" with the ks as lastid
+      do "store.in memory" with the tname as inmem2
+      if the inmem2 is 1
+        remember 0 as lastid
+      if the lastid is more than 0
+        do "store.cat1" with the store_out, the pos and 78 as pos
+        do "store.cat1" with the store_out, the pos and 32 as pos
+        do "store.cat" with the store_out, the pos and the tname as pos
+        do "store.cat1" with the store_out, the pos and 32 as pos
+        do "store.catnum" with the store_out, the pos and the lastid as pos
+        do "store.cat" with the store_out, the pos and " 0" as pos
+        do "store.cat1" with the store_out, the pos and 10 as pos
+        do "store.cat1" with the store_out, the pos and 10 as pos
+      calculate the k plus 1 as k
+  ask the system for call 56 with the here, the ztmp, 577 and 420 as tfd
+  if the tfd is less than 0, give back the tfd
+  remember 0 as done
+  repeat while the done is less than the pos
+    remember the part of the store_out from the done to the pos as rest
+    calculate the pos minus the done as want
+    ask the system for call 64 with the tfd, the rest and the want as w
+    if the w is less than 1
+      ask the system for call 57 with the tfd as cz
+      ask the system for call 35 with the here, the ztmp and 0 as uz
+      calculate 0 minus 5 as e5
+      give back the e5
+    calculate the done plus the w as done
+  ask the system for call 82 with the tfd as sy
+  ask the system for call 57 with the tfd as cz2
+  if the sy is less than 0
+    ask the system for call 35 with the here, the ztmp and 0 as uz2
+    give back the sy
+  ask the system for call 38 with the here, the ztmp, the here and the zname as rn
+  if the rn is less than 0
+    ask the system for call 35 with the here, the ztmp and 0 as uz3
+    give back the rn
+  give back 0
+
+# read the file of the open store again (after a rewrite)
+define "store.reopen"
+  do "store.get" with 28 as fl
+  remember the part of the store_nm from 0 to the fl as fname
+  do "store.schema" as sch
+  remember the length of the sch as sl
+  remember the part of the sch from 1 to the sl as schema
+  do "store.load" with the fname and the schema as again
+  give back the again
+
+# a compaction reads the file back, and the rows of a table kept in memory are not in the file: with such a table the compaction is refused (-20), never done half
+define "store.compact"
+  if the store_memlen is more than 0
+    calculate 0 minus 20 as e20
+    give back the e20
+  do "store.rewrite" as r
+  if the r is less than 0, give back the r
+  do "store.reopen" as again
+  if the again is 1, give back 0
+  give back the again
+
+# open or make the log file `fname` (relative, under the work folder) for the tables of `schema`; 1 on success, 0 for a bad path or a file that is not a store, a negative system error.
+# A torn last record (power cut) is dropped and the file is rewritten without it.
+define "store.open" taking fname and schema
+  do "store.load" with the fname and the schema as r
+  if the r is not 1, give back the r
+  do "store.get" with 32 as torn
+  if the torn is 1
+    do "store.rewrite" as cr
+    if the cr is less than 0, give back the cr
+    do "store.reopen" as r
+    give back the r
+  give back 1

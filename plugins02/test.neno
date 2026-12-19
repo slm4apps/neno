@@ -1,0 +1,79 @@
+# test: checks for tests written in Neno, as phrases called with `do`. A check logs one line, `ok NAME` or `bad NAME`, and after a `bad` line two more: `  got VALUE` and `  want VALUE`
+# (a missing value is shown as <missing>). Every check gives back 1 when it passed and 0 when it did not, so a test can stop early. `do "test.done" as x` logs the fixed last line `test.done`:
+# a program that stops before it is seen as a failed test by `neno test` (tools/native/test.py on the 0.2 path). The phrases keep no count: the runner counts the lines.
+# Same rule everywhere: a missing value is never the same as a text or a number. Only a missing value against a missing value is the same (the built in `is` says no to that, so it is checked here).
+#   do "test.same" with NAME, GOT and WANT as x       passes when GOT is WANT (a number and its digits as a text are the same)
+#   do "test.not same" with NAME, GOT and WANT as x   passes when GOT is not WANT
+#   do "test.missing" with NAME and GOT as x          passes when GOT is missing
+#   do "test.true" with NAME and GOT as x             passes when GOT is 1
+#   do "test.done" as x                               logs the last line
+
+# 1 when the two values are the same, 0 when not. A missing value is the same only as a missing value.
+define "test.equal" taking got and want
+  if the got is the want, give back 1
+  if the got is missing
+    if the want is missing, give back 1
+  give back 0
+
+# the value as a text for a bad line
+define "test.show" taking v
+  if the v is missing, give back "<missing>"
+  join "" and the v as shown
+  give back the shown
+
+define "test.pass" taking name
+  do "test.show" with the name as n
+  join "ok " and the n as line
+  log the line
+  give back 1
+
+define "test.fail" taking name, got and want
+  do "test.show" with the name as n
+  join "bad " and the n as line
+  log the line
+  do "test.show" with the got as g
+  do "test.show" with the want as w
+  join "  got " and the g as gline
+  log the gline
+  join "  want " and the w as wline
+  log the wline
+  give back 0
+
+define "test.same" taking name, got and want
+  do "test.equal" with the got and the want as eq
+  if the eq is 1
+    do "test.pass" with the name as r
+    give back 1
+  do "test.fail" with the name, the got and the want as r
+  give back 0
+
+define "test.not same" taking name, got and want
+  do "test.equal" with the got and the want as eq
+  if the eq is 0
+    do "test.pass" with the name as r
+    give back 1
+  do "test.show" with the want as w
+  join "not " and the w as notw
+  do "test.fail" with the name, the got and the notw as r
+  give back 0
+
+define "test.missing" taking name and got
+  if the got is missing
+    do "test.pass" with the name as r
+    give back 1
+  do "test.fail" with the name, the got and "<missing>" as r
+  give back 0
+
+define "test.true" taking name and got
+  if the got is missing
+    do "test.fail" with the name, the got and 1 as r
+    give back 0
+  if the got is 1
+    do "test.pass" with the name as r
+    give back 1
+  do "test.fail" with the name, the got and 1 as r
+  give back 0
+
+define "test.done"
+  log "test.done"
+  give back 1

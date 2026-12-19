@@ -1,47 +1,82 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 574" width="800" height="574" role="img" aria-labelledby="t d">
-<title id="t">A real build of examples/hello.neno</title>
-<desc id="d">Three source lines of hello.neno, each with the line the tool prints (ok, bytes of code, time or cached) and the hex bytes the model emitted.</desc>
-<rect x="0" y="0" width="800" height="574" rx="16" fill="#14161b"/>
-<path d="M 0 40 V 16 A 16 16 0 0 1 16 0 H 784 A 16 16 0 0 1 800 16 V 40 Z" fill="#1e2128"/>
-<circle cx="28" cy="20" r="6" fill="#ff6b5e"/>
-<circle cx="48" cy="20" r="6" fill="#ffbd4a"/>
-<circle cx="68" cy="20" r="6" fill="#5ad07a"/>
-<text x="400.0" y="25" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#a3a9b4" text-anchor="middle">Terminal</text>
-<text x="28" y="70" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" fill="#ece9e4">$ neno build examples/hello.neno --show</text>
-<text x="28" y="98" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#a3a9b4" font-weight="bold" letter-spacing="1">ENGLISH, ONE LINE</text>
-<text x="322" y="98" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#a3a9b4" font-weight="bold" letter-spacing="1">THE BYTES THE MODEL EMITTED (HEX)</text>
-<text x="28" y="124" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13.5" fill="#5eb4ea">line 5: ok (44 bytes of code, cached)</text>
-<text x="28" y="154" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15" fill="#ff8a3d">serve on port 8080</text>
-<path d="M 262 149 L 296 149" stroke="#ff8a3d" stroke-width="2" fill="none"/><polygon points="296,143 308,149 296,155" fill="#ff8a3d"/>
-<text x="322" y="154" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#ece9e4">fd 7b be a9 f3 53 01 a9 …</text>
-<text x="660" y="154" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5" fill="#a3a9b4">setup</text>
-<text x="322" y="174" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#ece9e4">70 02 40 f9 e0 03 14 aa 00 02 3f d6</text>
-<text x="660" y="174" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5" fill="#a3a9b4">d_port</text>
-<text x="322" y="194" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#ece9e4">f3 53 41 a9 fd 7b c2 a8 c0 03 5f d6</text>
-<text x="660" y="194" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5" fill="#a3a9b4">end</text>
-<line x1="28" y1="220" x2="772" y2="220" stroke="#323744"/>
-<text x="28" y="250" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13.5" fill="#5eb4ea">line 8: ok (44 bytes of code, cached)</text>
-<text x="28" y="280" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15" fill="#ff8a3d">when someone GETs /</text>
-<path d="M 262 275 L 296 275" stroke="#ff8a3d" stroke-width="2" fill="none"/><polygon points="296,269 308,275 296,281" fill="#ff8a3d"/>
-<text x="322" y="280" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#ece9e4">fd 7b be a9 f3 53 01 a9 …</text>
-<text x="660" y="280" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5" fill="#a3a9b4">setup</text>
-<text x="322" y="300" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#ece9e4">70 06 40 f9 e0 03 14 aa 00 02 3f d6</text>
-<text x="660" y="300" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5" fill="#a3a9b4">d_route</text>
-<text x="322" y="320" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#ece9e4">f3 53 41 a9 fd 7b c2 a8 c0 03 5f d6</text>
-<text x="660" y="320" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5" fill="#a3a9b4">end</text>
-<line x1="28" y1="346" x2="772" y2="346" stroke="#323744"/>
-<text x="28" y="376" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13.5" fill="#5eb4ea">line 9: ok (56 bytes of code, 12 ms)</text>
-<text x="28" y="406" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15" fill="#ff8a3d">reply with &quot;Hello, world&quot;</text>
-<path d="M 262 401 L 296 401" stroke="#ff8a3d" stroke-width="2" fill="none"/><polygon points="296,395 308,401 296,407" fill="#ff8a3d"/>
-<text x="322" y="406" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#ece9e4">fd 7b be a9 f3 53 01 a9 …</text>
-<text x="660" y="406" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5" fill="#a3a9b4">setup</text>
-<text x="322" y="426" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#ece9e4">70 22 40 f9 e0 03 14 aa 00 02 3f d6</text>
-<text x="660" y="426" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5" fill="#a3a9b4">v_str</text>
-<text x="322" y="446" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#ece9e4">70 7e 40 f9 e0 03 14 aa 00 02 3f d6</text>
-<text x="660" y="446" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5" fill="#a3a9b4">reply_text</text>
-<text x="322" y="466" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#ece9e4">f3 53 41 a9 fd 7b c2 a8 c0 03 5f d6</text>
-<text x="660" y="466" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5" fill="#a3a9b4">end</text>
-<line x1="28" y1="492" x2="772" y2="492" stroke="#323744"/>
-<text x="28" y="526" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" fill="#5eb4ea" font-weight="bold">built hello</text>
-<text x="28" y="552" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" fill="#a3a9b4">“cached” means the line cache already had the reading. … marks shortened hex.</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 900" width="800" height="900" role="img" aria-labelledby="t d">
+<title id="t">How a Neno 0.2 build works</title>
+<desc id="d">A real build of examples/hello.neno in five steps: your source, the shell splits it and names your texts, the model writes the machine code of each statement, a separate check reads every unit, and the shell places the units and writes the Linux program file. No C, no compiler and no linker of anyone else's.</desc>
+<rect x="0" y="0" width="800" height="900" rx="16" fill="#14161b"/>
+<text x="28" y="38" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="19" fill="#ece9e4" font-weight="bold">How a Neno build works</text>
+<text x="28" y="62" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" fill="#a3a9b4">A real build of examples/hello.neno: source in, one Linux program out. No C, no compiler, no linker of anyone else's.</text>
+<line x1="48" y1="168.0" x2="48" y2="261.0" stroke="#ff8a3d" stroke-width="2"/>
+<polygon points="42,260.0 54,260.0 48,268.0" fill="#ff8a3d"/>
+<circle cx="48" cy="151.0" r="17" fill="#ff8a3d"/>
+<text x="48" y="157.0" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#14161b" font-weight="bold" text-anchor="middle">1</text>
+<rect x="84" y="100" width="352" height="102" rx="10" fill="#1e2128" stroke="#323744" stroke-width="1"/>
+<text x="104" y="130" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="16" fill="#ece9e4" font-weight="bold">Your source</text>
+<rect x="364" y="114" width="58" height="22" rx="11" fill="#14161b" stroke="#5eb4ea" stroke-width="1"/>
+<text x="393.0" y="129" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#5eb4ea" font-weight="bold" text-anchor="middle" letter-spacing="1">SHELL</text>
+<text x="104" y="156" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#a3a9b4">A .neno file: one statement a line, indented</text>
+<text x="104" y="174" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#a3a9b4">under the line it belongs to.</text>
+<path d="M 440 151.0 L 432 151.0" stroke="#ff8a3d" stroke-width="2" fill="none"/><polygon points="432,145.0 444,151.0 432,157.0" fill="#ff8a3d"/>
+<rect x="450" y="100" width="322" height="102" rx="10" fill="#14161b" stroke="#323744" stroke-width="1"/>
+<text x="466" y="156.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#ff8a3d">reply with "Hello, world"</text>
+<line x1="48" y1="303.0" x2="48" y2="408.0" stroke="#ff8a3d" stroke-width="2"/>
+<polygon points="42,407.0 54,407.0 48,415.0" fill="#ff8a3d"/>
+<circle cx="48" cy="286.0" r="17" fill="#ff8a3d"/>
+<text x="48" y="292.0" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#14161b" font-weight="bold" text-anchor="middle">2</text>
+<rect x="84" y="226" width="352" height="120" rx="10" fill="#1e2128" stroke="#323744" stroke-width="1"/>
+<text x="104" y="256" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="16" fill="#ece9e4" font-weight="bold">Split and name</text>
+<rect x="364" y="240" width="58" height="22" rx="11" fill="#14161b" stroke="#5eb4ea" stroke-width="1"/>
+<text x="393.0" y="255" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#5eb4ea" font-weight="bold" text-anchor="middle" letter-spacing="1">SHELL</text>
+<text x="104" y="282" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#a3a9b4">Each statement becomes its own unit. The shell</text>
+<text x="104" y="300" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#a3a9b4">gives your texts short names, so the model</text>
+<text x="104" y="318" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#a3a9b4">never has to copy one.</text>
+<path d="M 440 286.0 L 432 286.0" stroke="#ff8a3d" stroke-width="2" fill="none"/><polygon points="432,280.0 444,286.0 432,292.0" fill="#ff8a3d"/>
+<rect x="450" y="226" width="322" height="120" rx="10" fill="#14161b" stroke="#323744" stroke-width="1"/>
+<text x="466" y="280.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#ff8a3d">reply with ^A1</text>
+<text x="466" y="302.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#a3a9b4">^A1 = "Hello, world"  (kept by the shell)</text>
+<line x1="48" y1="450.0" x2="48" y2="564.0" stroke="#ff8a3d" stroke-width="2"/>
+<polygon points="42,563.0 54,563.0 48,571.0" fill="#ff8a3d"/>
+<circle cx="48" cy="433.0" r="17" fill="#ff8a3d"/>
+<text x="48" y="439.0" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#14161b" font-weight="bold" text-anchor="middle">3</text>
+<rect x="84" y="370" width="352" height="126" rx="10" fill="#1e2128" stroke="#323744" stroke-width="1"/>
+<text x="104" y="400" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="16" fill="#ece9e4" font-weight="bold">The model writes the code</text>
+<rect x="364" y="384" width="58" height="22" rx="11" fill="#14161b" stroke="#ff8a3d" stroke-width="1"/>
+<text x="393.0" y="399" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#ff8a3d" font-weight="bold" text-anchor="middle" letter-spacing="1">MODEL</text>
+<text x="104" y="426" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#a3a9b4">It reads one statement and writes its machine</text>
+<text x="104" y="444" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#a3a9b4">code, as fixed instruction groups. It writes</text>
+<text x="104" y="462" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#a3a9b4">names for the texts, never the texts.</text>
+<path d="M 440 433.0 L 432 433.0" stroke="#ff8a3d" stroke-width="2" fill="none"/><polygon points="432,427.0 444,433.0 432,439.0" fill="#ff8a3d"/>
+<rect x="450" y="370" width="322" height="126" rx="10" fill="#14161b" stroke="#323744" stroke-width="1"/>
+<text x="466" y="416.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#a3a9b4">v_str</text><text x="562" y="416.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#ece9e4">01 00 00 10 40 00 80 d2 …</text>
+<text x="466" y="438.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#a3a9b4">reply_text</text><text x="562" y="438.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#ece9e4">f1 03 80 52 60 07 ff a9 …</text>
+<text x="466" y="460.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#a3a9b4">strings</text><text x="562" y="460.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#a3a9b4">^A1</text>
+<line x1="48" y1="606.0" x2="48" y2="735.0" stroke="#ff8a3d" stroke-width="2"/>
+<polygon points="42,734.0 54,734.0 48,742.0" fill="#ff8a3d"/>
+<circle cx="48" cy="589.0" r="17" fill="#ff8a3d"/>
+<text x="48" y="595.0" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#14161b" font-weight="bold" text-anchor="middle">4</text>
+<rect x="84" y="520" width="352" height="138" rx="10" fill="#1e2128" stroke="#323744" stroke-width="1"/>
+<text x="104" y="550" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="16" fill="#ece9e4" font-weight="bold">A separate check</text>
+<rect x="364" y="534" width="58" height="22" rx="11" fill="#14161b" stroke="#5eb4ea" stroke-width="1"/>
+<text x="393.0" y="549" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#5eb4ea" font-weight="bold" text-anchor="middle" letter-spacing="1">SHELL</text>
+<text x="104" y="576" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#a3a9b4">The unit must read back as whole groups, its</text>
+<text x="104" y="594" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#a3a9b4">names must match what its groups take, and</text>
+<text x="104" y="612" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#a3a9b4">nothing may pop from an empty stack. A fault</text>
+<text x="104" y="630" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#a3a9b4">stops the build with a plain message.</text>
+<path d="M 440 589.0 L 432 589.0" stroke="#ff8a3d" stroke-width="2" fill="none"/><polygon points="432,583.0 444,589.0 432,595.0" fill="#ff8a3d"/>
+<rect x="450" y="520" width="322" height="138" rx="10" fill="#14161b" stroke="#323744" stroke-width="1"/>
+<text x="466" y="594.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#5eb4ea">line 9: ok (56 bytes of code)</text>
+<circle cx="48" cy="760.0" r="17" fill="#ff8a3d"/>
+<text x="48" y="766.0" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#14161b" font-weight="bold" text-anchor="middle">5</text>
+<rect x="84" y="682" width="352" height="156" rx="10" fill="#1e2128" stroke="#323744" stroke-width="1"/>
+<text x="104" y="712" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="16" fill="#ece9e4" font-weight="bold">Place and write the file</text>
+<rect x="364" y="696" width="58" height="22" rx="11" fill="#14161b" stroke="#5eb4ea" stroke-width="1"/>
+<text x="393.0" y="711" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#5eb4ea" font-weight="bold" text-anchor="middle" letter-spacing="1">SHELL</text>
+<text x="104" y="738" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#a3a9b4">The shell puts your texts in the data, fills in</text>
+<text x="104" y="756" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#a3a9b4">addresses, slots and jumps, adds the server,</text>
+<text x="104" y="774" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#a3a9b4">JSON, storage and login units (Neno programs,</text>
+<text x="104" y="792" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#a3a9b4">built the same way), and writes the Linux</text>
+<text x="104" y="810" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#a3a9b4">program file.</text>
+<path d="M 440 760.0 L 432 760.0" stroke="#ff8a3d" stroke-width="2" fill="none"/><polygon points="432,754.0 444,760.0 432,766.0" fill="#ff8a3d"/>
+<rect x="450" y="682" width="322" height="156" rx="10" fill="#14161b" stroke="#323744" stroke-width="1"/>
+<text x="466" y="754.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#5eb4ea">built hello</text>
+<text x="466" y="776.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#a3a9b4">one file, 885,008 bytes</text>
+<text x="28" y="878" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" fill="#a3a9b4">Every code byte in the program is a group the model chose, apart from one fixed start stub.</text>
 </svg>

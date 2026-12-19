@@ -1,13 +1,12 @@
-<img src="docs/img/banner.svg" alt="Neno: a programming language for backend servers that reads like English. A small model is the compiler." width="800">
+<img src="docs/img/banner.svg" alt="Neno: English in, native binary out. A small model writes the machine code." width="800">
 
 # Neno
 
-**Backend servers written in plain English. A small model is the compiler.**
+**Neno is a language for backend servers that reads like English, compiled straight to a native binary by a model of about half a million parameters.**
 
 - **Reads like English.** You describe routes, tables and replies in sentences.
-- **A model compiles it.** About half a million parameters. It reads each line and writes the machine code.
-- **One file out.** A native executable that serves HTTP directly, with the page and the API inside it.
-- **Tools too.** Programs that run once can read and write files, loop, count bytes and call your own phrases.
+- **A model compiles it.** It writes the machine code for each line, and the routines underneath.
+- **One file out.** A native executable that serves HTTP directly: the API, and your web page from a folder next to it.
 
 ```
 serve on port 8080
@@ -36,21 +35,15 @@ You do not need to clone this repository. One command installs Neno:
 curl -fsSL https://raw.githubusercontent.com/slm4apps/neno/main/install.sh | sh
 ```
 
-On Windows, in PowerShell:
+Neno 0.2 runs on Linux on arm64 and Linux on x86-64. You need `curl` (or
+`wget`) and `tar`, nothing else: no C compiler and no Rust. On Windows, run it inside WSL (Ubuntu) and
+use the same command there.
 
-```
-irm https://raw.githubusercontent.com/slm4apps/neno/main/install.ps1 | iex
-```
-
-| | macOS | Linux | Windows 11 |
-|---|---|---|---|
-| Machine | Apple silicon | x86-64 or arm64 | x86-64 |
-| You need | the C compiler (`xcode-select --install`) | `curl`, `tar` and `xz` | PowerShell |
-| Programs it builds | macOS, Android (`--target android-arm64`) | Linux arm64 (`--target linux-arm64`) | Linux arm64 (`--target linux-arm64`) |
-| `neno run` starts them | on the Mac | on arm64 directly, on x86-64 through the bundled `qemu-aarch64` | copy the program to an arm64 Linux machine or a phone |
-
-The installer asks nothing. It puts `neno` on your PATH, the model in `~/.neno` and examples in
-`~/.neno/examples`.
+The installer asks nothing and needs no admin rights. It downloads the program for your system from the
+GitHub release and the model (about 2 MB) from
+[Hugging Face](https://huggingface.co/slm4apps/Neno), and checks the sha256 of both. It puts `neno`, the
+sandbox tools, the examples and the model in `~/.neno`, links `neno` into `~/.local/bin` and adds that
+folder to your PATH (one line in `~/.zshrc`, `~/.bash_profile` or `~/.bashrc`).
 
 Open a new terminal window, then build the example and run it for 15 seconds:
 
@@ -66,8 +59,11 @@ curl http://127.0.0.1:8080/
 
 It answers `Hello, world`. `neno build ~/.neno/examples/hello.neno` writes the program `hello` in the
 folder you are in, and you start it with `./hello`. `neno new my-app` creates a folder `my-app/` with a small
-working app of your own (a page, a table and two routes); `cd my-app`, then `neno run app.neno`. `neno help` lists
-everything `neno` can do.
+working app (`app.neno`, a page in `public/`, a README and a `.gitignore`). `neno help` lists everything `neno` can do.
+
+`neno run` runs the program with a time limit. On Linux it makes everything read-only except the
+scratch folder when `bwrap` (bubblewrap) is installed and allowed; without it only the time limit and
+the scratch folder apply, and the network is not restricted. `neno help` says the same.
 
 <details>
 <summary>Other ways to install</summary>
@@ -81,7 +77,7 @@ cd neno
 ```
 
 `./install.sh --model PATH/TO/MODEL.nmw` installs a model file you give it. Otherwise the installer
-downloads `neno.nmw` from [huggingface.co/slm4apps/Neno](https://huggingface.co/slm4apps/Neno) (tag v0.1.1)
+downloads `neno.nmw` from [huggingface.co/slm4apps/Neno](https://huggingface.co/slm4apps/Neno) (tag v0.2.0)
 and checks its sha256.
 
 Other settings:
@@ -93,9 +89,9 @@ Other settings:
 | `NENO_MODEL` | model file for one command |
 | `--model PATH` | model file for one command (`neno build`, `neno run`) |
 
-[`tools/release/bundle.sh`](tools/release/bundle.sh) builds the bundle the one-line command downloads (`bundle.sh 0.1.1 linux-arm64` for another machine).
+[`tools/release/bundle.sh`](tools/release/bundle.sh) builds the bundle of each system that the one-line command downloads (`neno-0.2.0-linux-arm64.tar.gz`, `neno-0.2.0-linux-x86_64.tar.gz`).
 
-To remove Neno (on Windows set `$env:NENO_UNINSTALL=1` and run the install command again):
+To remove Neno:
 
 ```
 curl -fsSL https://raw.githubusercontent.com/slm4apps/neno/main/install.sh | sh -s -- --uninstall
@@ -108,7 +104,7 @@ file too) and the PATH line it added.
 
 ## How it works
 
-You write English lines. The model writes the machine code for each line, and the tool checks it and puts the pieces together into one program.
+You write English lines. The model writes the machine code of every line. There is no C runtime and no C compiler in the build: the server, JSON, storage, login and the linker are Neno programs, built together with yours. The shell reads your source, names your strings, places them and links.
 
 <img src="docs/img/how-it-works.svg" alt="Five steps from English to a program: your English lines, the shell splits the source and names your texts, the model writes the code for each line, the shell checks, places and links it, one native program." width="800">
 
@@ -119,36 +115,33 @@ This is a build of [`examples/hello.neno`](examples/hello.neno), line by line:
 ## What you can build
 
 - Routes, JSON replies, path and query parameters, validation of request bodies.
-- Tables in SQLite: add, find, update and delete rows. Every table has an `id` column.
+- Tables: add, find, update and delete rows. Every table has an `id` column. Data lives in an append-only file per table.
 - Sign up and login with hashed passwords and signed tokens.
-- A folder of static files served by the same program, so a web page and its API come out of one file.
-- `neno build app.neno` writes a native executable for the machine you are on (a Mac, or Linux arm64 on Linux),
-  or for Android with `--target android-arm64`.
-- `neno run app.neno` builds and runs the program in a sandbox.
+- A folder of static files served by the same program, so a web page and its API run from one server.
+- Loops and values: `repeat while`, `for each X in the LIST`, `remember V as NAME`, tables `kept in memory`, and your own phrases with `define`, `give back` and `do`. Neno is Turing complete.
+- Exact decimals: `divided by`, `remainder` and `round V to N decimals as NAME`.
+- Plugins written in Neno: `use the NAME plugin`.
+- `neno build app.neno` writes a native Linux executable for this machine (arm64 or x86-64); `--target linux-arm64` or
+  `--target linux-x86` picks the other one.
+- `neno run app.neno` builds and runs the program on this machine, with a time limit.
+- `neno test` runs your `*.test.neno` files.
 - The same source, lock file, model and shell version give the same code for each statement.
-- Programs that run once and exit (`when the program starts`): tools that read and write files, take command line arguments and stop with an error code.
-- Values and arithmetic (`remember`, `calculate`), loops (`for each`, at most `NENO_MAX_LOOP` passes) and buffers of bytes.
-- Your own phrases (`define`, `do`, `give back`) and plugins written in Neno (`use the NAME plugin`, pinned by hash in the lock file).
-- Five example apps with web pages live in [`examples/`](examples/): todo, notes, shortener, pet store and blog. Three games and two tools are there too.
+- Five example apps with web pages live in [`examples/`](examples/): todo, notes, shortener, pet store and blog.
 
 ## Results
 
-The release gate builds freshly generated held-out blocks and compares each one with a reference. With the model:
-5,600 of 5,600 blocks exact, 0 caught, 0 same, 0 silent. The method and the tables are in [`docs/safety.md`](docs/safety.md).
+The release gate builds freshly generated held-out blocks and compares each one with a reference:
+1,800 of 1,800 were exact. The method and the tables are in [`docs/safety.md`](docs/safety.md).
 
-On eight held-out sets of lines (400 lines each, never seen in training), the model wrote 3,187 of 3,200 (99.6%).
-
-<img src="docs/img/gate-result.svg" alt="Release gate result: 5,600 blocks, 5,600 exact, 0 caught, 0 same, 0 silent." width="800">
+<img src="docs/img/gate-result.svg" alt="Release gate result: 1,800 held-out blocks, 1,800 exact." width="800">
 
 ## Small and fast
 
-A built program is a 1.22 MB file with SQLite inside. It serves about 1,000 requests a second, idles at about 4.2 MB and answers about 120 ms after it starts, measured on one phone (Samsung Galaxy A54, 18 December 2026, with the load tool running on the same phone).
+A built program serves about 1,750 requests a second, idles at about 4.2 MB and answers 71 to 115 ms after it starts, measured on a phone.
 
-<img src="docs/img/speed.svg" alt="Four figures for a built Neno program on one phone: binary 1.22 MB with SQLite compiled in, idle memory about 4.2 MB, about 1,000 read requests a second, start to first answer about 120 ms." width="800">
+<img src="docs/img/speed.svg" alt="Four figures for a built Neno program on one phone: binary 885 KB, idle memory about 4.2 MB, about 1,750 read requests a second, start to first answer 71 to 115 ms." width="800">
 
-On the same phone, in the same session, a Neno link shortener answered look-ups about six times as fast as the same shortener written with Flask (about 1,000 to 1,100 requests a second against about 160).
-
-Next to servers written in other languages on the same phone (measured in an earlier session; those servers have not changed since), Neno serves about as many requests a second as Rust and Go, about three times Express and eight times Flask.
+Next to servers written in other languages on the same phone, Neno serves about as many requests a second as Rust and Go, about three times Express and eight times Flask.
 
 <img src="docs/img/compare.svg" alt="Requests a second on the same phone. Look-ups that miss, 16 clients: Neno 1,705, Rust 1,602, Go 1,385, Express 527, Flask 209. Look-ups that hit, 64 clients: Rust 2,006, Go 1,954, Neno 1,613, Express 485, Flask 197." width="800">
 
@@ -165,35 +158,17 @@ A built program reads these environment variables once at startup. Every setting
 
 | Setting | Default | What it sets |
 |---|---|---|
-| `NENO_MAX_BODY` | 1048576 | request body bytes (413) |
-| `NENO_MAX_HEADER_BYTES` | 16384 | request line plus headers, bytes (431) |
-| `NENO_MAX_HEADERS` | 128 | number of request headers (431) |
-| `NENO_MAX_URL` | 2048 | request path and query, bytes (414) |
-| `NENO_MAX_PARAMS` | 32 | `:name` parameters in one route |
-| `NENO_MAX_REPLY_HEADER_BYTES` | 2048 | reply headers a handler sets, bytes together |
-| `NENO_MAX_ROWS` | no cap | rows one `find all` returns |
-| `NENO_BACKLOG` | 128 | connections waiting to be accepted |
-| `NENO_TIMEOUT_SECS` | 5 | read and write time per client socket |
-| `NENO_BIND` | 0.0.0.0 | IPv4 address to listen on |
+| `NENO_PORT` | the port in the source | port to listen on |
+| `NENO_HOST` | 0.0.0.0 | address to listen on |
+| `NENO_DB` | `store.log` in the folder you start it in | the data file |
+| `NENO_FILES` | the folder you start it in | folder for the files the program reads |
+| `NENO_SECRET` | random for each run | the token key (the first 64 bytes are used) |
 | `NENO_TOKEN_DAYS` | 30 | life of a signed token |
-| `NENO_MAX_SECRET` | 64 | bytes of `NENO_SECRET` that are used |
 | `NENO_PBKDF_ITERATIONS` | 10000 | password hashing rounds for new hashes |
-| `NENO_MAX_CORS_ORIGIN` | 256 | bytes of the allowed origin |
-| `NENO_DB_BUSY_MS` | 2000 | wait for a database lock |
-| `NENO_MAX_STACK` | 16 | values a handler holds at once |
-| `NENO_MAX_HELD` | 24 | names held per request |
-| `NENO_MAX_JSON_VALUES` | 256 | JSON values remembered per request |
-| `NENO_MAX_BEFORES` | 256 | `before` rules in one program |
-| `NENO_FILES` | `.` | folder the file sentences work in |
-| `NENO_MAX_BUFFER` | 67108864 | bytes in one buffer |
-| `NENO_MAX_LOOP` | 16777216 | passes of one `for each` |
-
-`NENO_DB` sets the database file and `NENO_SECRET` the token key.
 
 ## Roadmap
 
-Neno has variables, loops, bytes and files, programs that run once, your own phrases and plugins, for tools as well as servers.
-Next, the model writes the whole program and the language gets open-ended loops (`repeat while`).
+Next is the Mac and a model trained for x86-64, then Windows, then apps of every kind on every platform.
 
 ![Neno roadmap](docs/img/roadmap.svg)
 
@@ -218,4 +193,4 @@ Details in [ROADMAP.md](ROADMAP.md), history in [CHANGELOG.md](CHANGELOG.md).
 
 ## Licence
 
-Code and model weights: Apache-2.0. The C runtime in [`runtime/`](runtime/): MIT-0. Programs you build with Neno are yours. See `LICENSE` and [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+Code and model weights: Apache-2.0. The C runtime of the 0.1.x track in [`runtime/`](runtime/): MIT-0. Programs you build with Neno are yours. See `LICENSE` and [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).

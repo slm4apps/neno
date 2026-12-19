@@ -1,0 +1,75 @@
+1
+{"id":1,"name":"Ada","age":36,"ok":true,"note":"hi"}
+{"id":2,"name":"Bob","age":2.5,"ok":null,"note":null}
+{"id":3,"name":"Cy","age":7,"ok":null,"note":"a\"q\nline"}
+{"id":4,"name":"Dee","age":7,"ok":false,"note":null}
+4
+0
+[{"id":1,"name":"Ada","age":36,"ok":true,"note":"hi"},{"id":2,"name":"Bob","age":2.5,"ok":null,"note":null},{"id":3,"name":"Cy","age":7,"ok":null,"note":"a\"q\nline"},{"id":4,"name":"Dee","age":7,"ok":false,"note":null}]
+[]
+{"id":3,"name":"Cy","age":7,"ok":null,"note":"a\"q\nline"}
+{"id":2,"name":"Bob","age":2.5,"ok":null,"note":null}
+
+{"id":3,"name":"Cy","age":7,"ok":null,"note":"a\"q\nline"}
+{"id":2,"name":"Bob","age":2.5,"ok":null,"note":null}
+
+3
+{"id":5,"name":"Eli","age":5,"ok":null,"note":null}
+[{"id":1,"name":"Ada","age":36,"ok":true,"note":"hi"},{"id":3,"name":"Cy","age":7,"ok":null,"note":"a\"q\nline"},{"id":5,"name":"Eli","age":5,"ok":null,"note":null}]
+1
+[{"id":1,"name":"Ada","age":36,"ok":true,"note":"hi"},{"id":3,"name":"Cy","age":7,"ok":null,"note":"a\"q\nline"},{"id":5,"name":"Eli","age":5,"ok":null,"note":null}]
+3
+{"id":6,"name":"Fay","age":8,"ok":null,"note":null}
+0
+{"id":7,"name":"Gus","age":null,"ok":null,"note":null}
+[{"id":7,"name":"Gus","age":null,"ok":null,"note":null}]
+{"id":7,"name":"Gus","age":null,"ok":null,"note":null}
+{"id":1,"name":"Sol"}
+[{"id":1,"name":"Sol"}]
+{"id":11,"name":"Dee","age":-3.5,"ok":null,"note":"abc"}
+{"id":8,"name":"Ada Two","age":41,"ok":true,"note":"hi"}
+{"id":8,"name":"Ada Two","age":42,"ok":true,"note":"u"}
+
+{"id":9,"name":"Bob","age":7,"ok":null,"note":"set"}
+{"id":9,"name":"Bob","age":5,"ok":null,"note":"set"}
+{"id":9,"name":"Bob","age":5,"ok":true,"note":"set"}
+
+{"id":9,"name":"Bob","age":5,"ok":true,"note":null}
+[{"id":8,"name":"Ada Two","age":42,"ok":true,"note":"u"},{"id":9,"name":"Bob","age":5,"ok":true,"note":null},{"id":10,"name":"Cy","age":1,"ok":null,"note":"Lagos City"},{"id":11,"name":"Dee","age":-3.5,"ok":null,"note":"abc"}]
+[{"id":10,"name":"Cy","age":1,"ok":null,"note":"Lagos City"}]
+[{"id":10,"name":"Cy","age":1,"ok":null,"note":"Lagos City"}]
+[]
+[]
+[]
+[]
+[{"id":8,"name":"Ada Two","age":42,"ok":true,"note":"u"},{"id":9,"name":"Bob","age":5,"ok":true,"note":null}]
+[{"id":9,"name":"Bob","age":5,"ok":true,"note":null},{"id":10,"name":"Cy","age":1,"ok":null,"note":"Lagos City"},{"id":11,"name":"Dee","age":-3.5,"ok":null,"note":"abc"}]
+[{"id":8,"name":"Ada Two","age":42,"ok":true,"note":"u"}]
+[]
+[]
+[{"id":10,"name":"Cy","age":1,"ok":null,"note":"Lagos City"}]
+[{"id":8,"name":"Ada Two","age":42,"ok":true,"note":"u"},{"id":10,"name":"Cy","age":1,"ok":null,"note":"Lagos City"},{"id":11,"name":"Dee","age":-3.5,"ok":null,"note":"abc"}]
+[]
+[{"id":8,"name":"Ada Two","age":42,"ok":true,"note":"u"}]
+[]
+{"id":1,"email":"a@x","name":"A","score":1}
+{"id":2,"email":null,"name":"B","score":null}
+{"id":3,"email":null,"name":"C","score":null}
+{"id":4,"email":"b@x","name":"D","score":null}
+[{"id":4,"email":"b@x","name":"D","score":null}]
+4
+0
+ok file smaller after compaction
+ok no tmp file left
+ok items equal after compaction
+ok users equal after compaction
+[{"id":8,"name":"Ada Two","age":42,"ok":true,"note":"u"},{"id":9,"name":"Bob","age":5,"ok":true,"note":null},{"id":10,"name":"Cy","age":1,"ok":null,"note":"Lagos City"},{"id":11,"name":"Dee","age":-3.5,"ok":null,"note":"abc"}]
+{"id":12,"name":"Hal","age":9,"ok":null,"note":null}
+{"id":13,"name":"Ida","age":10,"ok":null,"note":null}
+[{"id":8,"name":"Ada Two","age":42,"ok":true,"note":"u"},{"id":9,"name":"Bob","age":5,"ok":true,"note":null},{"id":10,"name":"Cy","age":1,"ok":null,"note":"Lagos City"},{"id":11,"name":"Dee","age":-3.5,"ok":null,"note":"abc"},{"id":13,"name":"Ida","age":10,"ok":null,"note":null}]
+4
+ok torn log opens
+ok torn tail dropped
+ok two rows after repair and reopen
+
+refused: already exists

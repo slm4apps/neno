@@ -1,0 +1,221 @@
+ok b64 0
+ok b64 1
+ok b64 2
+ok b64 3
+ok b64 4
+ok b64 5
+ok b64 6
+ok b64 7
+ok b64 8
+ok b64 9
+ok b64 10
+ok b64 11
+ok b64 12
+ok b64 13
+ok b64 14
+ok b64 15
+ok b64 16
+ok b64 17
+ok b64 18
+ok b64 19
+ok b64 20
+ok b64 21
+ok b64 22
+ok b64 23
+ok b64 24
+ok b64 25
+ok b64 missing
+ok tok valid
+ok tok valid no spaces sub 42
+ok tok expired
+ok tok expired by a second
+ok tok exp zero
+ok tok no exp
+ok tok exp text number
+ok tok exp fraction
+ok tok exp not a number
+ok tok exp exponent
+ok tok exp negative
+ok tok exp null
+ok tok exp leading zeros
+ok tok exp huge
+ok tok exp true
+ok tok sub null
+ok tok sub missing
+ok tok sub empty
+ok tok sub number
+ok tok sub escapes
+ok tok sub non ascii
+ok tok sub after other fields
+ok tok payload not json
+ok tok payload empty
+ok tok payload empty object
+ok tok tampered payload
+ok tok tampered payload end
+ok tok tampered signature
+ok tok tampered signature last
+ok tok wrong secret
+ok tok wrong head
+ok tok garbage
+ok tok three dots
+ok tok two dots junk
+ok tok only dots
+ok tok empty
+ok tok missing
+ok tok one dot
+ok tok head only
+ok tok no signature
+ok tok no signature no dot
+ok tok extra dot at end
+ok tok signature with padding
+ok tok signature long
+ok tok signature too short
+ok tok signature 44 chars
+ok tok signature 45 chars
+ok tok signature plus slash
+ok tok payload with plus
+ok tok payload with padding
+ok tok payload bad letter space
+ok tok payload only one letter
+ok tok lower case head
+ok tok spaces around
+ok tok trailing newline
+ok tok long secret valid
+ok tok long secret wrong
+ok tok short secret in long
+ok tok long secret 65th byte differs
+ok ctok 0 at iat
+ok ctok 0 one before exp
+ok ctok 0 at exp
+ok ctok 0 after exp
+ok ctok 0 long before iat
+ok ctok 1 at iat
+ok ctok 1 one before exp
+ok ctok 1 at exp
+ok ctok 1 after exp
+ok ctok 1 long before iat
+ok ctok 2 at iat
+ok ctok 2 one before exp
+ok ctok 2 at exp
+ok ctok 2 after exp
+ok ctok 2 long before iat
+ok clock exp equals now
+ok clock exp one after now
+ok clock exp one before now
+ok clock exp half after now
+ok clock exp same with point zero
+ok clock exp text same as now
+ok clock exp with 25 leading zeros
+ok clock exp 20 digits
+ok clock exp negative
+ok clock exp is 0.5 now 0
+ok clock exp is 0 now 0
+ok pbkdf2 0 rounds 1 length 2
+ok pbkdf2 1 rounds 1 length 0
+ok pbkdf2 2 rounds 1 length 8
+ok pbkdf2 3 rounds 1 length 64
+ok pbkdf2 4 rounds 1 length 65
+ok pbkdf2 5 rounds 1 length 100
+ok pbkdf2 6 rounds 1 length 15
+ok pbkdf2 7 rounds 1 length 22
+ok pbkdf2 8 rounds 1 length 63
+ok pbkdf2 9 rounds 1 length 128
+ok pbkdf2 10 rounds 2 length 2
+ok pbkdf2 11 rounds 2 length 0
+ok pbkdf2 12 rounds 2 length 8
+ok pbkdf2 13 rounds 2 length 64
+ok pbkdf2 14 rounds 2 length 65
+ok pbkdf2 15 rounds 2 length 100
+ok pbkdf2 16 rounds 2 length 15
+ok pbkdf2 17 rounds 2 length 22
+ok pbkdf2 18 rounds 2 length 63
+ok pbkdf2 19 rounds 2 length 128
+ok pbkdf2 20 rounds 3 length 2
+ok pbkdf2 21 rounds 3 length 0
+ok pbkdf2 22 rounds 3 length 8
+ok pbkdf2 23 rounds 3 length 64
+ok pbkdf2 24 rounds 3 length 65
+ok pbkdf2 25 rounds 3 length 100
+ok pbkdf2 26 rounds 3 length 15
+ok pbkdf2 27 rounds 3 length 22
+ok pbkdf2 28 rounds 3 length 63
+ok pbkdf2 29 rounds 3 length 128
+ok pbkdf2 30 rounds 10 length 2
+ok pbkdf2 31 rounds 10 length 0
+ok pbkdf2 32 rounds 10 length 8
+ok pbkdf2 33 rounds 10 length 64
+ok pbkdf2 34 rounds 10 length 65
+ok pbkdf2 35 rounds 10 length 100
+ok pbkdf2 36 rounds 10 length 15
+ok pbkdf2 37 rounds 10 length 22
+ok pbkdf2 38 rounds 10 length 63
+ok pbkdf2 39 rounds 10 length 128
+ok pbkdf2 1024 bytes
+ok pbkdf2 1025 bytes is the unset (the C answers 422)
+ok pbkdf2 upper case salt is written lower case
+ok pbkdf2 password missing is the unset
+ok pbkdf2 salt missing is the unset
+ok pbkdf2 rounds missing is the unset
+ok pbkdf2 salt short is the unset
+ok pbkdf2 salt long is the unset
+ok pbkdf2 salt not hex is the unset
+ok pbkdf2 rounds zero is the unset
+ok pbkdf2 rounds too big is the unset
+ok matches right
+ok matches wrong password
+ok matches password prefix
+ok matches password longer
+ok matches empty password wrong
+ok matches empty password right
+ok matches empty password vs pw hash
+ok matches right 1 round
+ok matches right 2 rounds
+ok matches right 10 rounds
+ok matches right 64 bytes
+ok matches right 65 bytes
+ok matches 65 bytes vs 64 hash
+ok matches right 128 bytes
+ok matches right 63 bytes
+ok matches right non ascii
+ok matches right with spaces
+ok matches password missing
+ok matches stored missing
+ok matches both missing
+ok matches stored empty
+ok matches stored only prefix
+ok matches stored prefix and rounds
+ok matches stored plain text
+ok matches stored the password
+ok matches stored upper case hex
+ok matches stored mixed case hex
+ok matches stored rounds plus sign
+ok matches stored rounds blank
+ok matches stored rounds tab
+ok matches stored rounds leading zero
+ok matches stored rounds minus
+ok matches stored rounds zero
+ok matches stored rounds other
+ok matches stored rounds letter
+ok matches stored rounds blank after
+ok matches stored rounds empty
+ok matches stored rounds too big
+ok matches stored rounds huge
+ok matches stored rounds sign only
+ok matches stored hash one letter changed
+ok matches stored salt one letter changed
+ok matches stored hash short
+ok matches stored hash long
+ok matches stored salt short
+ok matches stored salt non hex
+ok matches stored hash non hex
+ok matches stored hash non hex first
+ok matches stored third dollar missing
+ok matches stored fourth part
+ok matches stored wrong scheme
+ok matches stored upper scheme
+ok matches stored leading space
+ok matches stored trailing newline
+ok matches stored zero salt zero hash
+ok matches password 1024 bytes right
+ok matches password 1025 bytes with that hash
+done

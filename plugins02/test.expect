@@ -1,0 +1,24 @@
+ok text is text
+ok number is its digits
+ok digits are the number
+ok empty is empty
+ok both missing
+ok a passing check gives back 1
+ok missing is not a text
+ok missing is not the blank text
+ok empty text is not missing
+ok missing is not 0
+ok other text is not the same
+ok other number is not the same
+ok missing is shown
+ok number is shown
+ok text is shown
+ok different texts
+ok missing and text
+ok text and missing
+ok different numbers
+ok a missing value
+ok a name never held
+ok one
+ok a comparison that holds
+test.done

@@ -1,0 +1,359 @@
+# translate-x86.neno: arm64 code to x86-64 code, instruction by instruction, in the 0.1.1 sentences.
+# Rewritten from the 0.2 draft (examples/x86/translate.neno, commit ced8c5a). Same algorithm as tools/x86/xlate.py.
+#   neno build examples/tools/translate-x86.neno, then run it as: translate-x86 -- in.arm out.x86
+# It reads a file of arm64 words (the unit code the model wrote) and writes the x86-64 bytes.
+#   pass 1  every word: read its bit fields, write the x86-64 form, remember where it went; a jump is written
+#           with an open distance and a row is put on the table "fixups"
+#   pass 2  each row: fill the distance from where the target went
+# A word it does not know is refused with its number, never skipped.
+# Covered: the unit forms (mov, ldr x [x,#imm], blr, stp, ldp, ret, pre and post index), add/sub immediate as mov,
+# ldr/str 64 bit with an unsigned offset, b, bl, b.cond. Spilled registers and the other forms are refused.
+
+# ---- fixed facts, written once
+# One letter per arm register x0..x30: 'A' plus the x86 register number, ~ means it lives in the spill area.
+remember "HGIJ~~~~~~~~~~~~K~~DMNO~~~~~~FL" as regmap
+# One letter per arm condition eq ne hs lo mi pl vs vc hi ls ge lt gt le al nv.
+remember "EFDCIJABHGNMPO~~" as condmap
+
+# ---- state shared by the phrases below
+remember 0 as outpos
+make a buffer of 1000000 bytes as out
+make a buffer of 1000000 bytes as begins
+make a buffer of 1000000 bytes as firsts
+make a buffer of 1000000 bytes as entries
+there is a table fixups with place as a number, target as a number and kind as a number
+
+# write one byte to the output
+define "emit" taking b
+  put the byte the b at the outpos of out
+  calculate the outpos plus 1 as outpos
+
+# write a 32 bit number, little endian
+define "emit32" taking v
+  calculate the v and bits 255 as piece
+  do "emit" with the piece
+  calculate the v shifted right by 8 as sh
+  calculate the sh and bits 255 as piece
+  do "emit" with the piece
+  calculate the v shifted right by 16 as sh
+  calculate the sh and bits 255 as piece
+  do "emit" with the piece
+  calculate the v shifted right by 24 as sh
+  calculate the sh and bits 255 as piece
+  do "emit" with the piece
+
+# arm instruction number I of a buffer as one number (four bytes, little endian)
+define "word" taking buf and i
+  calculate the i times 4 as pos
+  remember the byte at the pos of buf as b0
+  calculate the pos plus 1 as nx
+  remember the byte at the nx of buf as b1
+  calculate the pos plus 2 as nx
+  remember the byte at the nx of buf as b2
+  calculate the pos plus 3 as nx
+  remember the byte at the nx of buf as b3
+  calculate the b1 times 256 as piece
+  calculate the b0 plus the piece as num
+  calculate the b2 times 65536 as piece
+  calculate the num plus the piece as num
+  calculate the b3 times 16777216 as piece
+  calculate the num plus the piece as num
+  give back the num
+
+# bits HIGH down to LOW of a number
+define "bits" taking num, high and low
+  calculate the high minus the low as span
+  calculate the span plus 1 as width
+  calculate 1 shifted left by the width as one
+  calculate the one minus 1 as mask
+  calculate the num shifted right by the low as sh
+  calculate the sh and bits the mask as fld
+  give back the fld
+
+# the sign extension of a number of WIDTH bits
+define "signed" taking num and width
+  calculate the width minus 1 as top
+  calculate the num shifted right by the top as sign
+  if the sign is 1
+    calculate 1 shifted left by the width as range
+    calculate the num minus the range as num
+  give back the num
+
+# the x86 register number of arm register N; spilled registers answer 99
+define "register" taking n
+  remember the byte at the n of regmap as letter
+  if the letter is 126, give back 99
+  calculate the letter minus 65 as num
+  give back the num
+
+# REX prefix byte: 64 plus W times 8 plus R times 4 plus X times 2 plus B
+define "rex" taking w, reg, index and base
+  calculate the reg shifted right by 3 as r
+  calculate the index shifted right by 3 as x
+  calculate the base shifted right by 3 as b
+  calculate the w times 8 as piece
+  calculate 64 plus the piece as pre
+  calculate the r times 4 as piece
+  calculate the pre plus the piece as pre
+  calculate the x times 2 as piece
+  calculate the pre plus the piece as pre
+  calculate the pre plus the b as pre
+  give back the pre
+
+# a register to register instruction: REX, opcode byte, ModRM (11 reg rm)
+define "rr" taking opcode, w, reg and rm
+  do "rex" with the w, the reg, 0 and the rm as prefix
+  do "emit" with the prefix
+  do "emit" with the opcode
+  calculate the reg and bits 7 as lowreg
+  calculate the lowreg times 8 as piece
+  calculate the rm and bits 7 as lowrm
+  calculate 192 plus the piece as modrm
+  calculate the modrm plus the lowrm as modrm
+  do "emit" with the modrm
+
+# a memory instruction: REX, opcode byte, ModRM (and SIB) and displacement for [base + disp]
+define "rm" taking opcode, w, reg, base and disp
+  do "rex" with the w, the reg, 0 and the base as prefix
+  do "emit" with the prefix
+  do "emit" with the opcode
+  calculate the reg and bits 7 as lowreg
+  calculate the lowreg times 8 as piece
+  calculate the base and bits 7 as lowbase
+  calculate 0 minus 128 as lowest
+  remember 2 as mod
+  if the disp is at least the lowest and the disp is at most 127, remember 1 as mod
+  if the disp is 0 and the lowbase is not 5, remember 0 as mod
+  calculate the mod times 64 as modbits
+  calculate the modbits plus the piece as modrm
+  if the lowbase is 4
+    calculate the modrm plus 4 as modrm
+    do "emit" with the modrm
+    calculate 32 plus the lowbase as sib
+    do "emit" with the sib
+  otherwise
+    calculate the modrm plus the lowbase as modrm
+    do "emit" with the modrm
+  if the mod is 1
+    calculate the disp and bits 255 as low8
+    do "emit" with the low8
+  if the mod is 2
+    do "emit32" with the disp
+
+# the instruction rules: the word, its index I, and the code
+define "one" taking code, i and w
+  remember 0 as done
+  # ret: x30 is r11, so jmp r11 (41 FF E3)
+  if the w is 0xD65F03C0, do "ret" with 0
+  if the w is 0xD65F03C0, remember 1 as done
+  # blr xN: call reg (FF /2)
+  do "bits" with the w, 31 and 10 as top22
+  if the top22 is 0x358FC0
+    do "bits" with the w, 9 and 5 as n
+    do "register" with the n as rn
+    do "branch register" with the rn and 2
+    remember 1 as done
+  # ldr x, [xn, #imm] (64 bit, unsigned offset) and str
+  do "bits" with the w, 31 and 22 as top10
+  if the top10 is 0x3E5 and the done is 0
+    do "bits" with the w, 21 and 10 as imm12
+    calculate the imm12 times 8 as disp
+    do "bits" with the w, 9 and 5 as rn
+    do "bits" with the w, 4 and 0 as rt
+    do "load store" with 139, the rt, the rn and the disp
+    remember 1 as done
+  if the top10 is 0x3E4 and the done is 0
+    do "bits" with the w, 21 and 10 as imm12
+    calculate the imm12 times 8 as disp
+    do "bits" with the w, 9 and 5 as rn
+    do "bits" with the w, 4 and 0 as rt
+    do "load store" with 137, the rt, the rn and the disp
+    remember 1 as done
+  # stp / ldp x, x, [xn, #imm]
+  do "bits" with the w, 31 and 25 as top7
+  if the top7 is 0x54 and the done is 0
+    do "pair" with the w
+    remember 1 as done
+  # mov xd, xm (orr xd, xzr, xm)
+  do "bits" with the w, 31 and 21 as top11
+  if the top11 is 0x550 and the done is 0
+    do "bits" with the w, 9 and 5 as n
+    do "bits" with the w, 20 and 16 as m
+    do "bits" with the w, 4 and 0 as d
+    if the n is 31
+      do "move registers" with the d and the m
+      remember 1 as done
+  # mov xd, sp (add xd, sp, #0)
+  if the top10 is 0x244 and the done is 0
+    do "bits" with the w, 21 and 10 as imm12
+    do "bits" with the w, 9 and 5 as n
+    do "bits" with the w, 4 and 0 as d
+    if the imm12 is 0
+      do "move registers" with the d and the n
+      remember 1 as done
+  # b and bl: 6 bit opcode, 26 bit signed word distance
+  do "bits" with the w, 31 and 26 as top6
+  if the top6 is 5 and the done is 0
+    do "bits" with the w, 25 and 0 as low26
+    do "signed" with the low26 and 26 as raw
+    do "jump" with 233, the i, the raw and 0
+    remember 1 as done
+  if the top6 is 37 and the done is 0
+    do "bits" with the w, 25 and 0 as low26
+    do "signed" with the low26 and 26 as raw
+    do "jump" with 232, the i, the raw and 1
+    remember 1 as done
+  # b.cond: 01010100 imm19 0 cond becomes 0F 80+cc rel32
+  do "bits" with the w, 31 and 24 as top8
+  if the top8 is 0x54 and the done is 0
+    do "bits" with the w, 3 and 0 as cond
+    remember the byte at the cond of condmap as letter
+    if the letter is 126, do "refuse" with the w
+    calculate the letter minus 65 as cc
+    do "bits" with the w, 23 and 5 as imm19
+    do "signed" with the imm19 and 19 as raw
+    do "emit" with 15
+    calculate 128 plus the cc as second
+    do "emit" with the second
+    do "open distance" with the i, the raw and 0
+    remember 1 as done
+  # nothing matched: the translator never skips a word
+  if the done is 0, do "refuse" with the w
+
+# ldr / str of a 64 bit register with a base register; spilled registers are refused
+define "load store" taking opcode, rt, rn and disp
+  do "register" with the rt as xt
+  do "register" with the rn as xn
+  if the rt is 31, do "refuse" with the opcode
+  if the xt is 99, do "refuse" with the opcode
+  if the rn is 31
+    do "rm" with the opcode, 1, the xt, 4 and the disp
+  otherwise
+    if the xn is 99, do "refuse" with the opcode
+    do "rm" with the opcode, 1, the xt, the xn and the disp
+
+# stp / ldp x: two 64 bit accesses 8 apart; pre index moves rsp first, post index after
+define "pair" taking w
+  do "bits" with the w, 24 and 23 as mode
+  do "bits" with the w, 22 and 22 as loading
+  do "bits" with the w, 21 and 15 as raw
+  do "signed" with the raw and 7 as imm7
+  calculate the imm7 times 8 as step
+  remember the step as disp
+  do "bits" with the w, 9 and 5 as rn
+  do "bits" with the w, 4 and 0 as rt
+  do "bits" with the w, 14 and 10 as rt2
+  do "register" with the rt as x1
+  do "register" with the rt2 as x2
+  if the x1 is 99, do "refuse" with the w
+  if the x2 is 99, do "refuse" with the w
+  if the rn is not 31, do "refuse" with the w
+  if the mode is 3
+    do "rm" with 141, 1, 4, 4 and the disp
+    remember 0 as disp
+  remember 139 as opcode
+  if the loading is 0, remember 137 as opcode
+  if the mode is 1, remember 0 as disp
+  do "rm" with the opcode, 1, the x1, 4 and the disp
+  calculate the disp plus 8 as second
+  do "rm" with the opcode, 1, the x2, 4 and the second
+  if the mode is 1
+    do "rm" with 141, 1, 4, 4 and the step
+
+# mov xd, xm between mapped registers (mov r64, r64 is 89 /r)
+define "move registers" taking d and m
+  do "register" with the d as xd
+  do "register" with the m as xm
+  if the m is 31, remember 4 as xm
+  if the d is 31, remember 4 as xd
+  if the xd is 99, do "refuse" with the d
+  if the xm is 99, do "refuse" with the m
+  do "rr" with 137, 1, the xm and the xd
+
+# call or jump through a register: FF /ext
+define "branch register" taking reg and ext
+  calculate the reg shifted right by 3 as high
+  if the high is 1, do "emit" with 65
+  do "emit" with 255
+  calculate the reg and bits 7 as low
+  calculate the ext times 8 as piece
+  calculate 192 plus the piece as modrm
+  calculate the modrm plus the low as modrm
+  do "emit" with the modrm
+
+# ret: jmp r11
+define "ret" taking unused
+  do "emit" with 65
+  do "emit" with 255
+  do "emit" with 227
+
+# a jump or call with a 32 bit distance left open: opcode, then the open distance
+define "jump" taking opcode, i, raw and is_call
+  do "emit" with the opcode
+  do "open distance" with the i, the raw and the is_call
+
+# four zero bytes now, a row on the table to fill them in pass 2
+define "open distance" taking i, raw and is_call
+  calculate the i plus the raw as target
+  add a row to fixups with place as the outpos, target as the target and kind as the is_call
+  do "emit32" with 0
+
+# refuse: name the word and stop
+define "refuse" taking w
+  join "cannot translate the arm64 word " and the w as message
+  stop with the error the message and 2
+
+# write a 32 bit number into a buffer at a place
+define "put word" taking buf, pos and v
+  calculate the v and bits 255 as piece
+  put the byte the piece at the pos of buf
+  calculate the v shifted right by 8 as sh
+  calculate the sh and bits 255 as piece
+  calculate the pos plus 1 as p
+  put the byte the piece at the p of buf
+  calculate the v shifted right by 16 as sh
+  calculate the sh and bits 255 as piece
+  calculate the pos plus 2 as p
+  put the byte the piece at the p of buf
+  calculate the v shifted right by 24 as sh
+  calculate the sh and bits 255 as piece
+  calculate the pos plus 3 as p
+  put the byte the piece at the p of buf
+
+# ---- the program: both passes
+when the program starts
+  read the bytes of the file the argument 1 as code
+  calculate the length of the code divided by 4 as count
+  calculate the count minus 1 as last
+  # a function entry is the first word and every bl target: mark them first
+  put the byte 1 at 0 of entries
+  for each i from 0 to the last
+    do "word" with the code and the i as w
+    do "bits" with the w, 31 and 26 as top6
+    if the top6 is 37
+      do "bits" with the w, 25 and 0 as low26
+      do "signed" with the low26 and 26 as step
+      calculate the i plus the step as target
+      put the byte 1 at the target of entries
+  # pass 1
+  for each i from 0 to the last
+    remember the byte at the i of entries as entry
+    calculate the i times 4 as slot
+    do "put word" with the firsts, the slot and the outpos
+    if the entry is 1
+      do "emit" with 65
+      do "emit" with 91
+    do "put word" with the begins, the slot and the outpos
+    do "word" with the code and the i as w
+    do "one" with the code, the i and the w
+  # pass 2: fill each open distance (the target's start minus the end of the distance field)
+  find all the fixrows in fixups
+  for each fix in fixrows
+    if the kind of the fix is 1
+      do "word" with the firsts and the target of the fix as dest
+    otherwise
+      do "word" with the begins and the target of the fix as dest
+    calculate the place of the fix plus 4 as after
+    calculate the dest minus the after as distance
+    do "put word" with the out, the place of the fix and the distance
+  write the first the outpos bytes of the out to the file the argument 2
