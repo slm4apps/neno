@@ -1,0 +1,41 @@
+name: Showcase submission
+description: Send an app you built with Neno to be featured in Built with Neno.
+title: "Showcase: "
+labels: ["showcase"]
+body:
+  - type: input
+    id: repo
+    attributes:
+      label: Repository
+      description: The link to the public repo with your Neno source, its licence and the committed .neno.lock file.
+      placeholder: https://github.com/you/your-app
+    validations:
+      required: true
+  - type: input
+    id: line
+    attributes:
+      label: What it does
+      description: One line, as it should appear on the card.
+    validations:
+      required: true
+  - type: input
+    id: platforms
+    attributes:
+      label: Platforms
+      description: Where it builds and runs.
+    validations:
+      required: true
+  - type: input
+    id: demo
+    attributes:
+      label: Live demo
+      description: A link where people can try it, if there is one.
+    validations:
+      required: false
+  - type: textarea
+    id: picture
+    attributes:
+      label: Screenshot or clip
+      description: Drop a picture or a short clip here.
+    validations:
+      required: true
