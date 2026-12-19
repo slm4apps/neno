@@ -32,6 +32,13 @@ body:
       description: A link where people can try it, if there is one.
     validations:
       required: false
+  - type: input
+    id: post
+    attributes:
+      label: Your social post
+      description: The link to the post where you shared the project (any social platform).
+    validations:
+      required: true
   - type: textarea
     id: picture
     attributes:
