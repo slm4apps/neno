@@ -1,4 +1,4 @@
-# engine.neno: the whole Neno model in Neno, integers only (F=A=P=14, k cache at 11 bit, see tools/native/engine_spec.py). stdin: model file (tools/native/engine_model.py), then mode, nl, count, then per case plen, maxnew, tokens (u16).
+# engine-slow.neno (the same engine without the dot-product phrase, slower to run; examples/engine/engine.neno is the fast one): the whole Neno model in Neno, integers only (F=A=P=14, k cache at 11 bit). stdin: model file (made by plugins/enginemodel.neno), then mode, nl, count, then per case plen, maxnew, tokens (u16).
 # stdout: per case u32 n and n tokens (u16). Mode 1 (debug): the first 512 bytes of act (X, H) after the prefix of each case, and for nl=10 the 265 logits (8 bytes each).
 make a buffer of 8388608 bytes as wm
 make a buffer of 139264 bytes as act
@@ -7,6 +7,137 @@ make a buffer of 20971520 bytes as vt
 make a buffer of 65536 bytes as ob
 make a buffer of 16 bytes as one
 make a buffer of 65540 bytes as sg
+
+# slow version: the sum of N products of the half words and the words, written with byte reads, plain repeat while loops and define (the released model builds these lines exactly)
+# signed 16 bit number at p of a buffer: low byte plus 256 times the high byte, minus 65536 from 32768 up
+define "h16w" taking p
+  remember the byte at the p of wm as b0
+  calculate the p plus 1 as q
+  remember the byte at the q of wm as b1
+  calculate the b1 times 256 as t
+  calculate the b0 plus the t as v
+  if the v is at least 32768
+    calculate the v minus 65536 as v
+  give back the v
+
+define "h16k" taking p
+  remember the byte at the p of kc as b0
+  calculate the p plus 1 as q
+  remember the byte at the q of kc as b1
+  calculate the b1 times 256 as t
+  calculate the b0 plus the t as v
+  if the v is at least 32768
+    calculate the v minus 65536 as v
+  give back the v
+
+define "h16v" taking p
+  remember the byte at the p of vt as b0
+  calculate the p plus 1 as q
+  remember the byte at the q of vt as b1
+  calculate the b1 times 256 as t
+  calculate the b0 plus the t as v
+  if the v is at least 32768
+    calculate the v minus 65536 as v
+  give back the v
+
+# signed 32 bit number at p of wm
+define "w32w" taking p
+  remember the byte at the p of wm as b0
+  calculate the p plus 1 as q
+  remember the byte at the q of wm as b1
+  calculate the p plus 2 as q
+  remember the byte at the q of wm as b2
+  calculate the p plus 3 as q
+  remember the byte at the q of wm as b3
+  calculate the b1 times 256 as t
+  calculate the b0 plus the t as v
+  calculate the b2 times 65536 as t
+  calculate the v plus the t as v
+  calculate the b3 times 16777216 as t
+  calculate the v plus the t as v
+  if the v is at least 2147483648
+    calculate the v minus 4294967296 as v
+  give back the v
+
+# signed 32 bit number at p of act
+define "w32a" taking p
+  remember the byte at the p of act as b0
+  calculate the p plus 1 as q
+  remember the byte at the q of act as b1
+  calculate the p plus 2 as q
+  remember the byte at the q of act as b2
+  calculate the p plus 3 as q
+  remember the byte at the q of act as b3
+  calculate the b1 times 256 as t
+  calculate the b0 plus the t as v
+  calculate the b2 times 65536 as t
+  calculate the v plus the t as v
+  calculate the b3 times 16777216 as t
+  calculate the v plus the t as v
+  if the v is at least 2147483648
+    calculate the v minus 4294967296 as v
+  give back the v
+
+# signed 32 bit number at p of sg
+define "w32s" taking p
+  remember the byte at the p of sg as b0
+  calculate the p plus 1 as q
+  remember the byte at the q of sg as b1
+  calculate the p plus 2 as q
+  remember the byte at the q of sg as b2
+  calculate the p plus 3 as q
+  remember the byte at the q of sg as b3
+  calculate the b1 times 256 as t
+  calculate the b0 plus the t as v
+  calculate the b2 times 65536 as t
+  calculate the v plus the t as v
+  calculate the b3 times 16777216 as t
+  calculate the v plus the t as v
+  if the v is at least 2147483648
+    calculate the v minus 4294967296 as v
+  give back the v
+
+# the sum of n products of the half words at p of w and the words at q of act
+define "dwa" taking n and p and q
+  remember 0 as s
+  remember 0 as i
+  repeat while the i is less than the n
+    do "h16w" with the p as h
+    do "w32a" with the q as w
+    calculate the h times the w as m
+    calculate the s plus the m as s
+    calculate the p plus 2 as p
+    calculate the q plus 4 as q
+    calculate the i plus 1 as i
+  give back the s
+
+# the sum of n products of the half words at p of k and the words at q of act
+define "dka" taking n and p and q
+  remember 0 as s
+  remember 0 as i
+  repeat while the i is less than the n
+    do "h16k" with the p as h
+    do "w32a" with the q as w
+    calculate the h times the w as m
+    calculate the s plus the m as s
+    calculate the p plus 2 as p
+    calculate the q plus 4 as q
+    calculate the i plus 1 as i
+  give back the s
+
+# the sum of n products of the half words at p of v and the words at q of act
+define "dva" taking n and p and q
+  remember 0 as s
+  remember 0 as i
+  repeat while the i is less than the n
+    do "h16v" with the p as h
+    do "w32a" with the q as w
+    calculate the h times the w as m
+    calculate the s plus the m as s
+    calculate the p plus 2 as p
+    calculate the q plus 4 as q
+    calculate the i plus 1 as i
+  give back the s
 
 define "rd" taking unused
   make a buffer of 65536 bytes as part_buf
@@ -21,20 +152,20 @@ define "rd" taking unused
 
 # signed 16 bit and signed 32 bit and unsigned 16 bit numbers of the model file
 define "w2" taking p
-  remember the sum of 1 products of the half words at the p of wm and the words at 0 of one as v
+  do "h16w" with the p as v
   give back the v
 
 define "wu2" taking p
-  remember the sum of 1 products of the half words at the p of wm and the words at 0 of one as v
+  do "h16w" with the p as v
   give back the v
 
 define "w4" taking p
-  remember the sum of 1 products of the half words at 0 of one and the words at the p of wm as v
+  do "w32w" with the p as v
   give back the v
 
 # signed 32 bit number in act
 define "ax" taking p
-  remember the sum of 1 products of the half words at 0 of one and the words at the p of act as v
+  do "w32a" with the p as v
   give back the v
 
 define "sx" taking p and x
@@ -81,7 +212,7 @@ define "mv" taking wpos, xpos, rows, cols and ypos
   calculate the cols times 2 as step
   remember 0 as row
   repeat while the row is less than the rows
-    remember the sum of the cols products of the half words at the wp of wm and the words at the xpos of act as v
+    do "dwa" with the cols and the wp and the xpos as v
     calculate the v plus 17592186052608 as y
     calculate the y shifted right by 14 as y
     calculate the y minus 1073741824 as y
@@ -129,7 +260,7 @@ define "rms" taking xpos, wpos and opos
   repeat while the i is less than 64
     calculate the i times 4 as o
     calculate the xpos plus the o as p
-    remember the sum of 1 products of the half words at 0 of one and the words at the p of act as x
+    do "w32a" with the p as x
     calculate the x times the x as sq
     calculate the ss plus the sq as ss
     calculate the i plus 1 as i
@@ -143,14 +274,14 @@ define "rms" taking xpos, wpos and opos
   repeat while the i is less than 64
     calculate the i times 4 as o
     calculate the xpos plus the o as p
-    remember the sum of 1 products of the half words at 0 of one and the words at the p of act as x
+    do "w32a" with the p as x
     calculate the x times the r as xr
     calculate the xr plus 1125899906842624 as xr
     calculate the xr plus 524288 as xr
     calculate the xr shifted right by 20 as xr
     calculate the xr minus 1073741824 as y
     calculate the wpos plus the o as p2
-    remember the sum of 1 products of the half words at 0 of one and the words at the p2 of wm as w
+    do "w32w" with the p2 as w
     calculate the y times the w as yw
     calculate the yw plus 17592186052608 as yy
     calculate the yy shifted right by 14 as yy
@@ -186,7 +317,7 @@ define "expn" taking t
   calculate the fr shifted right by 4 as idx
   calculate the idx times 2 as o
   calculate the o plus 1012096 as p
-  remember the sum of 1 products of the half words at the p of wm and the words at 0 of one as e
+  do "h16w" with the p as e
   calculate the e shifted right by the nn as e
   give back the e
 
@@ -196,8 +327,8 @@ define "addv" taking xpos and ypos
     calculate the i times 4 as o
     calculate the xpos plus the o as p
     calculate the ypos plus the o as q
-    remember the sum of 1 products of the half words at 0 of one and the words at the p of act as a1
-    remember the sum of 1 products of the half words at 0 of one and the words at the q of act as b1
+    do "w32a" with the p as a1
+    do "w32a" with the q as b1
     calculate the a1 plus the b1 as s1
     calculate the s1 and bits 4294967295 as sxv
     calculate the sxv and bits 255 as sxb
@@ -232,14 +363,14 @@ define "rope" taking pos
         calculate the base plus the o1 as pa
         calculate the pa plus the o2 as pa
         calculate the pa plus 4 as pb
-        remember the sum of 1 products of the half words at 0 of one and the words at the pa of act as va
-        remember the sum of 1 products of the half words at 0 of one and the words at the pb of act as vb
+        do "w32a" with the pa as va
+        do "w32a" with the pb as vb
         calculate the pr plus the i as ti
         calculate the ti times 2 as ti
         calculate the ti plus 1014144 as pc
         calculate the ti plus 1276288 as ps
-        remember the sum of 1 products of the half words at the pc of wm and the words at 0 of one as cc
-        remember the sum of 1 products of the half words at the ps of wm and the words at 0 of one as ss
+        do "h16w" with the pc as cc
+        do "h16w" with the ps as ss
         calculate the va times the cc as m1
         calculate the vb times the ss as m2
         calculate the m1 minus the m2 as m3
@@ -299,7 +430,7 @@ define "kvs" taking li and pos
   repeat while the c is less than 64
     calculate the c times 4 as o
     calculate the o plus 768 as pk
-    remember the sum of 1 products of the half words at 0 of one and the words at the pk of act as k
+    do "w32a" with the pk as k
     do "sar3" with the k as kq
     calculate the kq and bits 65535 as u
     calculate the u and bits 255 as b
@@ -309,7 +440,7 @@ define "kvs" taking li and pos
     put the byte the b at the q of kc
     calculate the kp plus 2 as kp
     calculate the o plus 1024 as pv
-    remember the sum of 1 products of the half words at 0 of one and the words at the pv of act as v
+    do "w32a" with the pv as v
     calculate the v and bits 65535 as u
     calculate the u and bits 255 as b
     put the byte the b at the vp of vt
@@ -334,7 +465,7 @@ define "attn" taking li and pos
     remember 0 as t
     remember 4096 as sp
     repeat while the t is less than the n
-      remember the sum of 16 products of the half words at the kp of kc and the words at the qpos of act as s1
+      do "dka" with 16 and the kp and the qpos as s1
       calculate the s1 plus 1125899906842624 as s2
       calculate the s2 shifted right by 13 as s2
       calculate the s2 minus 137438953472 as sc
@@ -363,7 +494,7 @@ define "attn" taking li and pos
     remember 4096 as sp
     remember 69632 as pa
     repeat while the t is less than the n
-      remember the sum of 1 products of the half words at 0 of one and the words at the sp of act as sc
+      do "w32a" with the sp as sc
       calculate the mx minus the sc as d
       calculate the d times 94548 as eu
       calculate the eu plus 32768 as eu
@@ -375,7 +506,7 @@ define "attn" taking li and pos
         calculate the efr shifted right by 4 as eidx
         calculate the eidx times 2 as eo
         calculate the eo plus 1012096 as ep
-        remember the sum of 1 products of the half words at the ep of wm and the words at 0 of one as e
+        do "h16w" with the ep as e
         calculate the e shifted right by the enn as e
       calculate the den plus the e as den
       calculate the e and bits 4294967295 as sxv
@@ -404,7 +535,7 @@ define "attn" taking li and pos
       calculate the c1 plus the dd as c1
       calculate the c1 times 32768 as vp
       calculate the lb plus the vp as vp
-      remember the sum of the n products of the half words at the vp of vt and the words at the pa0 of act as y
+      do "dva" with the n and the vp and the pa0 as y
       calculate the y plus the hden as y
       calculate the y plus the dbig as y
       do "fdiv" with the y and the den as yy
@@ -436,8 +567,8 @@ define "silu" taking unused
     calculate the i times 4 as o
     calculate the o plus 1792 as pg
     calculate the o plus 2464 as pu
-    remember the sum of 1 products of the half words at 0 of one and the words at the pg of act as g
-    remember the sum of 1 products of the half words at 0 of one and the words at the pu of act as uu
+    do "w32a" with the pg as g
+    do "w32a" with the pu as uu
     remember the g as ag
     if the g is less than 0
       calculate 0 minus the g as ag
@@ -451,10 +582,10 @@ define "silu" taking unused
       calculate the efr shifted right by 4 as eidx
       calculate the eidx times 2 as eo
       calculate the eo plus 1012096 as ep
-      remember the sum of 1 products of the half words at the ep of wm and the words at 0 of one as en
+      do "h16w" with the ep as en
       calculate the en shifted right by the enn as en
     calculate the en times 4 as eo
-    remember the sum of 1 products of the half words at 0 of one and the words at the eo of sg as sig
+    do "w32s" with the eo as sig
     if the g is less than 0
       calculate 16384 minus the sig as sig
     calculate the g times the sig as gs
@@ -515,7 +646,7 @@ define "step" taking tok, pos, dh and nl
   repeat while the i is less than 64
     calculate the i times 2 as o
     calculate the eb plus the o as p
-    remember the sum of 1 products of the half words at the p of wm and the words at 0 of one as x
+    do "h16w" with the p as x
     calculate the i times 4 as o4
     calculate the x and bits 4294967295 as sxv
     calculate the sxv and bits 255 as sxb
@@ -546,7 +677,7 @@ define "step" taking tok, pos, dh and nl
   remember 0 as v
   repeat while the v is less than 265
     calculate the v times 128 as wp
-    remember the sum of 64 products of the half words at the wp of wm and the words at the hp of act as l
+    do "dwa" with 64 and the wp and the hp as l
     if the dh is 2
       calculate the v times 8 as lo
       calculate the lo plus 135168 as lo
@@ -581,22 +712,22 @@ when the program starts
     put the byte the b1 at the o2 of sg
     calculate the i plus 1 as i
   do "rd" with 0 as n
-  remember the sum of 1 products of the half words at 0 of one and the words at 1538432 of wm as mode
-  remember the sum of 1 products of the half words at 0 of one and the words at 1538436 of wm as nl
-  remember the sum of 1 products of the half words at 0 of one and the words at 1538440 of wm as count
+  do "w32w" with 1538432 as mode
+  do "w32w" with 1538436 as nl
+  do "w32w" with 1538440 as count
   remember 1538444 as cp
   remember 0 as ci
   repeat while the ci is less than the count
-    remember the sum of 1 products of the half words at 0 of one and the words at the cp of wm as plen
+    do "w32w" with the cp as plen
     calculate the cp plus 4 as cq
-    remember the sum of 1 products of the half words at 0 of one and the words at the cq of wm as maxn
+    do "w32w" with the cq as maxn
     calculate the cp plus 8 as tp
     remember 0 as pos
     remember 0 as best
     repeat while the pos is less than the plen
       calculate the pos times 2 as po
       calculate the tp plus the po as q
-      remember the sum of 1 products of the half words at the q of wm and the words at 0 of one as tok
+      do "h16w" with the q as tok
       remember 0 as dh
       calculate the pos plus 1 as pn
       if the pn is the plen
