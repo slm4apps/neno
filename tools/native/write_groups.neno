@@ -1,0 +1,7 @@
+# write_groups: writes the groups part of assets/native.txt (the T, G, O and W lines of the three targets); the phrases are in plugins/groupwrite.neno. Run it in tools/native (plan item G2).
+use the groupwrite plugin
+
+when the program starts
+  do "grp.target" with "linux-arm64" and 0 as z
+  do "grp.target" with "macos-arm64" and 0 as z
+  do "grp.target" with "linux-x86" and 1 as z

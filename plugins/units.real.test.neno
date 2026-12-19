@@ -1,0 +1,54 @@
+# Test of the units plugin on real units: validate.units.txt holds the top level units that the Rust shell assembled for 11 example programs (see validate.units.test.neno).
+# Each unit is cut into the items the shell had before assemble (the unit without its last child at depth 0, the last child at depth 1; a unit without children is one item) and units.assemble must give the same unit back.
+use the units plugin
+use the validate plugin
+use the system plugin
+
+define "same unit" taking text and tables
+  do "validate.line" with the text and 0 as head
+  do "validate.word" with the head and 1 as w1
+  do "validate.word" with the head and 2 as w2
+  do "validate.word" with the head and 3 as w3
+  do "validate.number" with the w3 as nkids
+  if the nkids is 0
+    join "D 0\n" and the text as items
+  otherwise
+    calculate the nkids minus 1 as lastkid
+    do "validate.kid" with the text and the lastkid as krow
+    do "units.slice" with the text, 0 and the krow as before
+    do "units.rest" with the text and the krow as lastone
+    do "units.rest" with the before and 1 as tail
+    join "U " and the w1 as h1
+    join the h1 and " " as h2
+    join the h2 and the w2 as h3
+    join the h3 and " " as h4
+    join the h4 and the lastkid as h5
+    join the h5 and "\n" as h6
+    join "D 0\n" and the h6 as p1
+    join the p1 and the tail as p2
+    join the p2 and "D 1\n" as p3
+    join the p3 and the lastone as items
+  do "units.assemble" with the items and the tables as result
+  if the result is the text, give back 1
+  give back 0
+
+when the program starts
+  do "validate.load" with 0 as tables
+  do "validate.spot" with "validate.units.txt" as ut
+  do "sys.read file" with the ut as text
+  do "units.lines" with the text as total
+  remember 1 as row
+  remember 0 as units
+  remember 0 as differ
+  repeat while the row is less than the total
+    do "validate.span" with the text and the row as size
+    calculate the row plus the size as fin
+    do "units.slice" with the text, the row and the size as one
+    do "same unit" with the one and the tables as same
+    if the same is 0, calculate the differ plus 1 as differ
+    calculate the units plus 1 as units
+    remember the fin as row
+  join "units: " and the units as line1
+  log the line1
+  join "units that came back different: " and the differ as line2
+  log the line2

@@ -67,9 +67,9 @@ Neno also welcomes agents: a coding agent can write Neno as easily as English, a
 
 ## What platforms does it work on?
 
-- **To build and run on:** Linux on arm64 and Linux on x86-64. On Windows, use WSL (Ubuntu).
-- **Programs:** `neno build` writes a program for the machine you are on. `--target linux-arm64` or
-  `--target linux-x86` writes the other one. The arm64 file also runs on an Android phone, in Termux or from `adb`.
+- **To build and run on:** a Mac with Apple silicon, Linux on arm64 and Linux on x86-64. On Windows, use WSL (Ubuntu).
+- **Programs:** `neno build` writes a program for the machine you are on. `--target linux-arm64`,
+  `--target linux-x86` or `--target macos-arm64` writes another one. The arm64 file also runs on an Android phone, in Termux or from `adb`.
 - **To install:** `curl` (or `wget`) and `tar`. No C compiler and no Rust. The model file is
   `https://huggingface.co/slm4apps/Neno`.
 
@@ -119,7 +119,18 @@ Yes. Tell it to read `llms.txt` (or put `AGENTS.md` in your project). It writes 
 
 ## What is the licence?
 
-The code and the model file are under Apache-2.0. The C runtime of the 0.1.x track (`runtime/`) is under MIT-0. Programs you build with Neno are yours. See `LICENSE` and `THIRD_PARTY_NOTICES.md`.
+The code and the model file are under Apache-2.0. The C runtime of the 0.1.x track (no longer in this repository) was under MIT-0. Programs you build with Neno are yours. See `LICENSE` and `THIRD_PARTY_NOTICES.md`.
+
+## Does a model have a face?
+
+Every model has a face.
+
+## How much memory does a built program use?
+
+As much as it needs, and it has no limit of its own. It takes memory a megabyte at a time, clears what a phrase made when the phrase
+ends, and keeps its tables in an area of 8 MiB. It does not hand memory back to the system, so its resident size shows the most it has
+needed. Set a cap with the service (`MemoryMax` in systemd, `--memory` in Docker). See "Memory" in `docs/language-guide.md` and
+`docs/production.md`.
 
 ## Where do I report a problem?
 

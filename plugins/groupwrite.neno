@@ -1,0 +1,452 @@
+# groupwrite: the phrases of write_groups.neno and gen_native.neno: writes the groups part of assets/native.txt (the T, G, O and W lines of the three targets) from the assembly text files of tools/native/groups/TARGET/.
+# Run it in tools/native (the folders groups/linux-arm64, groups/macos-arm64 and groups/linux-x86 are read from there); it logs the lines, one per line. An operation file is: `; word NAME KIND STRING ENC` lines (the data word fields, in order),
+# an optional `; loop LABEL` line, then the assembly text. The text holds one marker number per data word field (word number i); the assembler (the ARM or the Intel one) makes the bytes, the marker fields are found by their marker and
+# zeroed (the shell fills them), and each is written as an `O` line: its place, kind, string number and encoding. A group the assembler refuses is logged as `E NAME` and the message.
+use the assembler_intel plugin
+use the system plugin
+use the args plugin
+use the bytes plugin
+
+make a buffer of 16384 bytes as grp_raw
+
+# the whole file as text (the unset when it cannot be opened); -100 is "the current folder" on Linux, -2 on a Mac
+define "grp.read" taking fpath
+  do "sys.cstring" with the fpath as zname
+  calculate 0 minus 100 as cwd
+  do "args.mac" with 0 as mac
+  if the mac is 1
+    calculate 0 minus 2 as cwd
+  ask the system for call 56 with the cwd, the zname, 0 and 0 as fd
+  if the fd is less than 0, give back the unset
+  make a buffer of 0 bytes as data
+  make a buffer of 65536 bytes as chunk
+  remember 0 as done
+  remember 1 as going
+  repeat while the going is 1
+    ask the system for call 63 with the fd, the chunk and 65536 as n
+    if the n is less than 1
+      calculate 0 plus 0 as going
+    otherwise
+      calculate the done plus the n as total
+      make a buffer of the total bytes as grown
+      if the done is more than 0
+        copy the done bytes from 0 of data to 0 of grown
+      copy the n bytes from 0 of chunk to the done of grown
+      remember the grown as data
+      calculate the total plus 0 as done
+  ask the system for call 57 with the fd as closed
+  give back the data
+
+# the line number which of text (lines end with a newline), without the newline
+define "grp.line" taking text and which
+  remember 0 as seen
+  remember 0 as startat
+  remember the length of the text as tlen
+  if the tlen is 0, give back the unset
+  calculate the tlen minus 1 as lastb
+  for each i from 0 to the lastb
+    if the byte at the i of text is 10
+      if the seen is the which
+        do "part of" with the text, the startat and the i as one
+        give back the one
+      calculate the seen plus 1 as seen
+      calculate the i plus 1 as startat
+  give back the unset
+
+# how many lines (newline ended) the text has
+define "grp.lines" taking text
+  remember 0 as n
+  remember the length of the text as tlen
+  if the tlen is 0, give back 0
+  calculate the tlen minus 1 as lastb
+  for each i from 0 to the lastb
+    if the byte at the i of text is 10
+      calculate the n plus 1 as n
+  give back the n
+
+
+# the 32 bit word at byte j of grp_raw (little endian)
+define "grp.w32" taking j
+  remember the byte at the j of grp_raw as b0
+  calculate the j plus 1 as q
+  remember the byte at the q of grp_raw as b1
+  calculate the j plus 2 as q
+  remember the byte at the q of grp_raw as b2
+  calculate the j plus 3 as q
+  remember the byte at the q of grp_raw as b3
+  calculate the b1 shifted left by 8 as t1
+  calculate the b2 shifted left by 16 as t2
+  calculate the b3 shifted left by 24 as t3
+  calculate the b0 plus the t1 as v
+  calculate the v plus the t2 as v
+  calculate the v plus the t3 as v
+  give back the v
+
+# writes the 32 bit word v at byte j of grp_raw
+define "grp.put32" taking j and v
+  calculate the v and bits 255 as b
+  put the byte the b at the j of grp_raw
+  calculate the v shifted right by 8 as t
+  calculate the t and bits 255 as b
+  calculate the j plus 1 as q
+  put the byte the b at the q of grp_raw
+  calculate the v shifted right by 16 as t
+  calculate the t and bits 255 as b
+  calculate the j plus 2 as q
+  put the byte the b at the q of grp_raw
+  calculate the v shifted right by 24 as t
+  calculate the t and bits 255 as b
+  calculate the j plus 3 as q
+  put the byte the b at the q of grp_raw
+  give back 0
+
+# the value of a hex digit character
+define "grp.nib" taking c
+  if the c is less than 58
+    calculate the c minus 48 as v
+    give back the v
+  calculate the c minus 87 as v
+  give back the v
+
+# the bytes of the hex text hx into grp_raw; gives back how many bytes
+define "grp.unhex" taking hx
+  remember the length of the hx as hl
+  calculate the hl shifted right by 1 as n
+  if the n is 0, give back 0
+  calculate the n minus 1 as lastk
+  for each k from 0 to the lastk
+    calculate the k times 2 as p
+    remember the byte at the p of hx as c1
+    calculate the p plus 1 as p
+    remember the byte at the p of hx as c2
+    do "grp.nib" with the c1 as hi
+    do "grp.nib" with the c2 as lo
+    calculate the hi shifted left by 4 as hs
+    calculate the hs plus the lo as v
+    put the byte the v at the k of grp_raw
+  give back the n
+
+# the n bytes of grp_raw as lower case hex text
+define "grp.hex" taking n
+  calculate the n times 2 as size
+  make a buffer of the size bytes as hx
+  if the n is 0, give back the hx
+  calculate the n minus 1 as lastk
+  for each k from 0 to the lastk
+    remember the byte at the k of grp_raw as b
+    calculate the b shifted right by 4 as hi
+    calculate the b and bits 15 as lo
+    do "asm.digit" with the hi as c1
+    do "asm.digit" with the lo as c2
+    calculate the k times 2 as p
+    put the byte the c1 at the p of hx
+    calculate the p plus 1 as p
+    put the byte the c2 at the p of hx
+  give back the hx
+
+# the whole number v as decimal text
+define "grp.dec" taking v
+  if the v is 0, give back "0"
+  make a buffer of 20 bytes as tmp
+  remember 0 as n
+  remember the v as rest
+  repeat while the rest is more than 0
+    calculate the rest remainder 10 as d
+    calculate the d plus 48 as c
+    put the byte the c at the n of tmp
+    calculate the rest minus the d as whole10
+    calculate the whole10 divided by 10 as rest
+    calculate the n plus 1 as n
+  make a buffer of the n bytes as out
+  calculate the n minus 1 as lastk
+  for each k from 0 to the lastk
+    calculate the lastk minus the k as back
+    remember the byte at the back of tmp as c
+    put the byte the c at the k of out
+  give back the out
+
+# the text of line number which of text (lines end with a newline) split at spaces: word number n
+define "grp.word" taking line and n
+  remember 0 as seen
+  remember 0 as begin
+  remember the length of the line as ll
+  if the ll is 0, give back ""
+  calculate the ll minus 1 as lastk
+  for each k from 0 to the lastk
+    if the byte at the k of line is 32
+      if the seen is the n
+        do "part of" with the line, the begin and the k as one
+        give back the one
+      calculate the seen plus 1 as seen
+      calculate the k plus 1 as begin
+  if the seen is the n
+    do "part of" with the line, the begin and the ll as one
+    give back the one
+  give back ""
+
+# a field of an instruction word that is of the kind (the top bits are the tag) or 4294967296: 12 bits at 10
+define "grp.f12" taking w and tag
+  calculate the w and bits 4290772992 as top
+  if the top is the tag
+    calculate the w shifted right by 10 as t
+    calculate the t and bits 4095 as f
+    give back the f
+  give back 4294967296
+
+# the field of the instruction word w when it is of the kind of the encoding enc, else 4294967296
+define "grp.field" taking enc and w
+  if the enc is "q12"
+    do "grp.f12" with the w and 1035993088 as f
+    if the f is less than 4294967296, give back the f
+    do "grp.f12" with the w and 1031798784 as f
+    give back the f
+  if the enc is "imm12"
+    do "grp.f12" with the w and 2432696320 as f
+    give back the f
+  if the enc is "lo12"
+    do "grp.f12" with the w and 2432696320 as f
+    give back the f
+  if the enc is "imm16"
+    calculate the w and bits 4292870144 as top
+    if the top is 1384120320
+      calculate the w shifted right by 5 as t
+      calculate the t and bits 65535 as f
+      give back the f
+    give back 4294967296
+  if the enc is "b26"
+    calculate the w and bits 2080374784 as top
+    if the top is 335544320
+      calculate the w and bits 67108863 as t
+      calculate the t shifted left by 2 as f
+      give back the f
+    give back 4294967296
+  calculate the w and bits 2667577344 as top
+  if the enc is "adr"
+    if the top is not 268435456, give back 4294967296
+  if the enc is "pg21"
+    if the top is not 2415919104, give back 4294967296
+  calculate the w shifted right by 5 as t
+  calculate the t and bits 524287 as lo
+  calculate the lo shifted left by 2 as lo4
+  calculate the w shifted right by 29 as hi
+  calculate the hi and bits 3 as hi2
+  calculate the lo4 or bits the hi2 as f
+  give back the f
+
+# the marker of the data word number i in the encoding enc
+define "grp.marker" taking enc and i
+  if the enc is "imm16"
+    calculate 53248 plus the i as m
+    give back the m
+  if the enc is "adr"
+    calculate the i times 4 as i4
+    calculate 262144 plus the i4 as m
+    give back the m
+  if the enc is "pg21"
+    calculate the i times 4 as i4
+    calculate 262144 plus the i4 as m
+    give back the m
+  if the enc is "b26"
+    calculate the i times 4 as i4
+    calculate 16777216 plus the i4 as m
+    give back the m
+  calculate 3328 plus the i as m
+  give back the m
+
+# the bits of the instruction word that the field of the encoding takes up
+define "grp.mask" taking enc
+  if the enc is "imm16", give back 2097120
+  if the enc is "adr", give back 1627389920
+  if the enc is "pg21", give back 1627389920
+  if the enc is "b26", give back 67108863
+  give back 4193280
+
+# the word number i (kind, string number, encoding as given): finds its fields in grp_raw (n bytes) and zeroes them; gives back the O lines found (each ends with a newline)
+define "grp.fields" taking n and i and hl and x86
+  make a buffer of 0 bytes as found
+  do "grp.word" with the hl and 3 as kind
+  do "grp.word" with the hl and 4 as si
+  do "grp.word" with the hl and 5 as enc
+  if the n is less than 4, give back the found
+  do "grp.dec" with the i as ds
+  calculate the n minus 4 as lastj
+  if the x86 is 0
+    do "grp.marker" with the enc and the i as mk
+    do "grp.mask" with the enc as bitmask
+    for each j from 0 to the lastj
+      calculate the j and bits 3 as low2
+      if the low2 is 0
+        do "grp.w32" with the j as w
+        do "grp.field" with the enc and the w as f
+        if the f is the mk
+          calculate the w and bits the bitmask as cut
+          calculate the w minus the cut as w
+          do "grp.put32" with the j and the w as z
+          do "grp.dec" with the j as ps
+          do "join of" with "O " and the ps as line
+          do "join of" with the line and " " as line
+          do "join of" with the line and the kind as line
+          do "join of" with the line and " " as line
+          do "join of" with the line and the si as line
+          do "join of" with the line and " " as line
+          do "join of" with the line and the enc as line
+          do "join of" with the line and "\n" as line
+          do "join of" with the found and the line as found
+  otherwise
+    calculate 973078528 plus the i as mk
+    for each j from 0 to the lastj
+      do "grp.w32" with the j as w
+      if the w is the mk
+        do "grp.put32" with the j and 0 as z
+        do "grp.dec" with the j as ps
+        do "join of" with "O " and the ps as line
+        do "join of" with the line and " " as line
+        do "join of" with the line and the kind as line
+        do "join of" with the line and " " as line
+        do "join of" with the line and the si as line
+        do "join of" with the line and " " as line
+        do "join of" with the line and the enc as line
+        do "join of" with the line and "\n" as line
+        do "join of" with the found and the line as found
+  give back the found
+
+# the place that the loop label points to: the text is assembled once more with one branch to the label after it (hex text of the longer one is given), and the branch is read back.
+define "grp.loop at" taking short and long and x86
+  remember the length of the short as sl
+  calculate the sl shifted right by 1 as n
+  do "grp.unhex" with the long as m
+  calculate the n plus 0 as at
+  if the x86 is 0
+    do "grp.w32" with the n as w
+    calculate the w and bits 67108863 as off
+    calculate the off shifted right by 25 as sign
+    if the sign is 1
+      calculate the off minus 67108864 as off
+    calculate the off times 4 as off4
+    calculate the n plus the off4 as at
+    give back the at
+  calculate the m minus the n as tail
+  calculate the tail minus 1 as k
+  calculate the n plus 1 as p
+  remember 0 as v
+  remember 0 as sh
+  for each t from 0 to the k
+    if the t is less than the k
+      calculate the p plus the t as q
+      remember the byte at the q of grp_raw as b
+      calculate the b shifted left by the sh as bs
+      calculate the v plus the bs as v
+      calculate the sh plus 8 as sh
+  calculate the k times 8 as bits
+  calculate the bits minus 1 as top
+  calculate the v shifted right by the top as sign
+  if the sign is 1
+    remember 1 as one
+    calculate the one shifted left by the bits as full
+    calculate the v minus the full as v
+  calculate the m plus the v as at
+  give back the at
+
+# the G line: G, the name, the bytes as hex and the place of the loop label (-1 when there is none)
+define "grp.blank" taking unused
+  make a buffer of 1 bytes as one
+  put the byte 32 at 0 of one
+  give back the one
+
+define "grp.gline" taking name, hexed and at
+  do "grp.blank" with 0 as right
+  do "join of" with "G " and the name as left
+  do "join of" with the left and the right as total
+  do "join of" with the total and the hexed as whole
+  do "join of" with the whole and the right as more
+  if the at is less than 0
+    do "join of" with the more and "-1" as last
+    give back the last
+  do "grp.dec" with the at as ats
+  do "join of" with the more and the ats as last
+  give back the last
+
+# one operation: the file of the group; logs the G line and the O lines
+define "grp.one" taking folder and name and x86
+  do "join of" with the folder and "/" as slashed
+  do "join of" with the slashed and the name as named
+  do "join of" with the named and ".asm" as whole
+  do "grp.read" with the whole as ftext
+  remember the length of the ftext as fl
+  remember 0 as pos
+  remember 0 as words
+  make a buffer of 0 bytes as heads
+  make a buffer of 0 bytes as loop
+  remember the byte at the pos of ftext as c0
+  repeat while the c0 is 59
+    do "position of" with "\n", the ftext and the pos as nl
+    do "part of" with the ftext, the pos and the nl as hl
+    do "grp.word" with the hl and 1 as w1
+    if the w1 is "loop"
+      do "grp.word" with the hl and 2 as lab
+      remember the lab as loop
+    otherwise
+      do "join of" with the heads and the hl as heads
+      do "join of" with the heads and "\n" as heads
+      calculate the words plus 1 as words
+    calculate the nl plus 1 as pos
+    remember the byte at the pos of ftext as c0
+  calculate the fl minus 1 as lastb
+  do "part of" with the ftext, the pos and the lastb as text
+  if the x86 is 0
+    do "asm.hex" with the text as hx
+  otherwise
+    do "ix.hex" with the text as hx
+  do "part of" with the hx, 0 and 5 as head5
+  if the head5 is "ERROR"
+    do "join of" with "E " and the name as msg
+    do "join of" with the msg and " " as msg
+    do "join of" with the msg and the hx as msg
+    log the msg
+    give back 0
+  do "grp.unhex" with the hx as n
+  calculate 0 minus 1 as at
+  if the length of the loop is more than 0
+    if the x86 is 0
+      do "join of" with the text and "\nb " as longtext
+    otherwise
+      do "join of" with the text and "\njmp " as longtext
+    do "join of" with the longtext and the loop as longtext
+    if the x86 is 0
+      do "asm.hex" with the longtext as lhx
+    otherwise
+      do "ix.hex" with the longtext as lhx
+    do "grp.loop at" with the hx, the lhx and the x86 as at
+    do "grp.unhex" with the hx as n
+  make a buffer of 0 bytes as olines
+  remember 0 as i
+  repeat while the i is less than the words
+    do "grp.line" with the heads and the i as hl
+    do "grp.fields" with the n, the i, the hl and the x86 as found
+    do "join of" with the olines and the found as olines
+    calculate the i plus 1 as i
+  do "grp.hex" with the n as hexed
+  do "grp.gline" with the name, the hexed and the at as line
+  log the line
+  if the length of the olines is more than 0
+    calculate the length of the olines minus 1 as ol
+    do "part of" with the olines, 0 and the ol as olines
+    log the olines
+  give back 0
+
+# one target: the operations of folder/index.txt in order, then its W line
+define "grp.target" taking target and x86
+  do "join of" with "T " and the target as head
+  log the head
+  do "join of" with "groups/" and the target as folder
+  do "join of" with the folder and "/index.txt" as whole
+  do "grp.read" with the whole as listing
+  do "grp.lines" with the listing as count
+  calculate the count minus 1 as last
+  for each i from 0 to the last
+    do "grp.line" with the listing and the i as name
+    if the byte at 0 of name is 87
+      log the name
+    otherwise
+      do "grp.one" with the folder, the name and the x86 as z
+  give back 0

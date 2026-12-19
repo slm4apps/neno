@@ -39,6 +39,13 @@ else
   exit 1
 fi
 
+# NENO_SANDBOX_SCRATCH_CWD=1 (set by `neno test`): the program starts inside the scratch directory, the one place it may write on a Mac, so relative
+# file names (a table log, files a test writes) work the same on every host
+if [ "${NENO_SANDBOX_SCRATCH_CWD:-}" = 1 ]; then
+  case "$1" in /*) ;; *) set -- "$(pwd)/$1" "${@:2}" ;; esac
+  cd "$scratch" || exit 1
+fi
+
 if [ "$os" = Darwin ]; then
   TMPDIR="$scratch" "${timer[@]}" /usr/bin/sandbox-exec -D "SCRATCH=$scratch" -f "$here/neno.sb" "$@" &
 else

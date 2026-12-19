@@ -1,0 +1,114 @@
+# The list work of examples/poll, written in Neno. A list of options is a text with a bar between the items,
+# such as "Tea|Coffee|Water". The tally is a text with commas, such as "3,0,5", one count for each option.
+#   poll.count   how many items a list has (0 for an empty text)
+#   poll.item    the item with a place (0 is the first), without the spaces around it
+#   poll.zeros   a tally of N zeros: 3 gives "0,0,0"
+#   poll.bump    a tally with one more at a place
+#   poll.sum     the sum of a tally
+#   poll.check   "" when a question and its options are good, otherwise a sentence that says what is wrong
+
+define "poll.count" taking list
+  remember the length of the list as len
+  if the len is 0, give back 0
+  remember 1 as total
+  calculate the len minus 1 as lastk
+  for each k from 0 to the lastk
+    if the byte at the k of list is 124
+      calculate the total plus 1 as total
+  give back the total
+
+define "poll.item" taking list and want
+  remember the length of the list as len
+  remember 0 as seen
+  remember 0 as begin
+  remember the len as finish
+  remember 0 as k
+  repeat while the k is less than the len
+    if the byte at the k of list is 124
+      if the seen is the want
+        remember the k as finish
+        remember the len as k
+      otherwise
+        calculate the seen plus 1 as seen
+        calculate the k plus 1 as begin
+    calculate the k plus 1 as k
+  if the seen is less than the want, give back ""
+  remember 1 as going
+  repeat while the going is 1
+    remember 0 as going
+    if the begin is less than the finish
+      if the byte at the begin of list is 32
+        calculate the begin plus 1 as begin
+        remember 1 as going
+  remember 1 as going
+  repeat while the going is 1
+    remember 0 as going
+    if the finish is more than the begin
+      calculate the finish minus 1 as prev
+      if the byte at the prev of list is 32
+        remember the prev as finish
+        remember 1 as going
+  give back the part of the list from the begin to the finish
+
+define "poll.zeros" taking n
+  remember "0" as out
+  if the n is less than 2, give back the out
+  for each k from 2 to the n
+    join the out and ",0" as out
+  give back the out
+
+# The same tally with one more at the place. A place outside the tally changes nothing.
+define "poll.bump" taking tally and spot
+  remember the length of the tally as len
+  remember "" as out
+  remember 0 as at
+  remember 0 as begin
+  for each k from 0 to the len
+    remember 0 as cut
+    if the k is the len
+      remember 1 as cut
+    otherwise
+      if the byte at the k of tally is 44
+        remember 1 as cut
+    if the cut is 1
+      remember the part of the tally from the begin to the k as word
+      if the at is the spot
+        calculate the word plus 1 as word
+      if the at is 0
+        join the word and "" as out
+      otherwise
+        join the out and "," as out
+        join the out and the word as out
+      calculate the at plus 1 as at
+      calculate the k plus 1 as begin
+  give back the out
+
+define "poll.sum" taking tally
+  remember the length of the tally as len
+  remember 0 as total
+  remember 0 as begin
+  for each k from 0 to the len
+    remember 0 as cut
+    if the k is the len
+      remember 1 as cut
+    otherwise
+      if the byte at the k of tally is 44
+        remember 1 as cut
+    if the cut is 1
+      remember the part of the tally from the begin to the k as word
+      calculate the total plus the word as total
+      calculate the k plus 1 as begin
+  give back the total
+
+define "poll.check" taking question and options
+  if the length of the question is 0, give back "ask a question"
+  if the length of the question is more than 140, give back "the question is at most 140 letters"
+  do "poll.count" with the options as n
+  if the n is less than 2, give back "give at least 2 options"
+  if the n is more than 6, give back "give at most 6 options"
+  calculate the n minus 1 as lastk
+  for each k from 0 to the lastk
+    do "poll.item" with the options and the k as w
+    if the length of the w is 0, give back "every option needs a name"
+    if the length of the w is more than 40, give back "an option is at most 40 letters"
+  give back ""

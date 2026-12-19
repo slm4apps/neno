@@ -1,0 +1,18 @@
+ok 155 ops
+ok op 0 name
+ok op 0 strings
+ok op 1 name
+ok op 1 strings
+ok op 1 children
+ok op 29 name
+ok op 29 children
+ok op 153 name
+ok op 153 pops
+ok op 154 name
+ok op 154 pops
+ok no op 155
+ok index of for_each
+ok index of the last op
+ok no such op
+ok a decimal word
+ok a word with a letter is no number

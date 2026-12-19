@@ -1,0 +1,649 @@
+# Test of the request plugin. The expected lines were captured from the real C runtime: plugins/request.capture (described in the report) builds a program with one route /echo (GET and POST)
+# that replies with the four query values q, r, ab, k, the five headers x-a, x-b, host, content-length, content-type and the body (a missing value as <none>; the C reads an empty body as missing),
+# sends every request below as raw bytes and records the status and the reply text. "t.show" makes the same line from the plugin: the status (drop when the C sends nothing), 404 for another
+# path, 405 for another method, else 200: and the same fields. A ~HH in a text below is one byte (a text cannot hold a quote, a backslash, a new line or a zero byte).
+# The "incomplete" cases are not from the C (it waits for more bytes there): they follow the rule that the blank line and Content-Length bytes must be in.
+# the stand in program (no plugin, see CHECKS in run.py) prints ok for every case, so the plugin must print exactly the same ok lines and nothing else.
+use the request plugin
+
+define "same" taking name, got and want
+  if the got is the want
+    join "ok " and the name as line
+    log the line
+  otherwise
+    join "bad " and the name as line
+    log the line
+    log the got
+  give back 1
+
+define "hexval" taking c
+  if the c is more than 96
+    calculate the c minus 87 as v
+    give back the v
+  if the c is more than 64
+    calculate the c minus 55 as v
+    give back the v
+  calculate the c minus 48 as v
+  give back the v
+
+# mk: the bytes of a text where %HH stands for one byte
+define "mk" taking src
+  remember the length of the src as len
+  remember 0 as pct
+  if the len is more than 0
+    calculate the len minus 1 as last
+    for each i from 0 to the last
+      if the byte at the i of src is 126, calculate the pct plus 1 as pct
+  calculate the pct times 2 as drop
+  calculate the len minus the drop as size
+  make a buffer of the size bytes as out
+  remember 0 as i
+  remember 0 as o
+  repeat while the i is less than the len
+    remember the byte at the i of src as c
+    if the c is 126
+      calculate the i plus 1 as i1
+      calculate the i plus 2 as i2
+      do "hexval" with the byte at the i1 of src as hi
+      do "hexval" with the byte at the i2 of src as lo
+      calculate the hi times 16 as c
+      calculate the c plus the lo as c
+      calculate the i plus 2 as i
+    put the byte the c at the o of out
+    calculate the o plus 1 as o
+    calculate the i plus 1 as i
+  give back the out
+
+# a text from mk
+define "txt" taking src
+  do "mk" with the src as m
+  join "" and the m as t
+  give back the t
+
+define "t.val" taking v
+  if the v is missing, give back "<none>"
+  remember the length of the v as n
+  if the n is 0, give back "<none>"
+  join "" and the v as t
+  give back the t
+
+define "t.valq" taking v
+  if the v is missing, give back "<none>"
+  join "" and the v as t
+  give back the t
+
+# the line the route of the C replies with, made from the plugin's answers
+define "t.show" taking rq and n
+  do "http.complete" with the rq and the n as cp
+  if the cp is 0, give back "incomplete"
+  do "http.status" with the rq and the n as st
+  calculate 0 minus 1 as drop
+  if the st is the drop, give back "drop"
+  if the st is not 0
+    join "" and the st as s
+    give back the s
+  do "http.target" with the rq and the n as tg
+  join "" and the tg as tt
+  if the tt is not "/echo", give back "404"
+  do "http.method" with the rq and the n as mm
+  join "" and the mm as m
+  remember 0 as ok
+  if the m is "GET", remember 1 as ok
+  if the m is "POST", remember 1 as ok
+  if the ok is 0, give back "405"
+  join "200:" and "" as o
+  do "http.query value" with the rq, the n and "q" as v
+  do "t.valq" with the v as t
+  join the o and "|q=" as o
+  join the o and the t as o
+  do "http.query value" with the rq, the n and "r" as v
+  do "t.valq" with the v as t
+  join the o and "|r=" as o
+  join the o and the t as o
+  do "http.query value" with the rq, the n and "ab" as v
+  do "t.valq" with the v as t
+  join the o and "|ab=" as o
+  join the o and the t as o
+  do "http.query value" with the rq, the n and "k" as v
+  do "t.valq" with the v as t
+  join the o and "|k=" as o
+  join the o and the t as o
+  do "http.header value" with the rq, the n and "x-a" as v
+  do "t.valq" with the v as t
+  join the o and "|x-a=" as o
+  join the o and the t as o
+  do "http.header value" with the rq, the n and "x-b" as v
+  do "t.valq" with the v as t
+  join the o and "|x-b=" as o
+  join the o and the t as o
+  do "http.header value" with the rq, the n and "host" as v
+  do "t.valq" with the v as t
+  join the o and "|host=" as o
+  join the o and the t as o
+  do "http.header value" with the rq, the n and "content-length" as v
+  do "t.valq" with the v as t
+  join the o and "|content-length=" as o
+  join the o and the t as o
+  do "http.header value" with the rq, the n and "content-type" as v
+  do "t.valq" with the v as t
+  join the o and "|content-type=" as o
+  join the o and the t as o
+  do "http.body" with the rq and the n as v
+  do "t.val" with the v as t
+  join the o and "|body=" as o
+  join the o and the t as o
+  give back the o
+
+define "t.rep" taking pre, unit, count and suf
+  do "mk" with the pre as p
+  do "mk" with the unit as u
+  do "mk" with the suf as s
+  remember the length of the p as pl
+  remember the length of the u as ul
+  remember the length of the s as sl
+  calculate the ul times the count as mid
+  calculate the pl plus the mid as tot
+  calculate the tot plus the sl as tot
+  make a buffer of the tot bytes as out
+  copy the pl bytes from 0 of p to 0 of out
+  remember the pl as o
+  repeat while the count is more than 0
+    copy the ul bytes from 0 of u to the o of out
+    calculate the o plus the ul as o
+    calculate the count minus 1 as count
+  copy the sl bytes from 0 of s to the o of out
+  give back the out
+
+define "t.head40" taking text
+  remember the length of the text as n
+  if the n is more than 40, remember 40 as n
+  make a buffer of the n bytes as piece
+  copy the n bytes from 0 of text to 0 of piece
+  join "" and the piece as t
+  give back the t
+
+when the program starts
+  do "mk" with "GET /echo HTTP/1.1~0D~0AHost: h~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "200:|q=<none>|r=<none>|ab=<none>|k=<none>|x-a=<none>|x-b=<none>|host=h|content-length=<none>|content-type=<none>|body=<none>" as want
+  do "same" with "plain get", the got and the want as r
+  do "mk" with "GET /echo HTTP/1.1~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "200:|q=<none>|r=<none>|ab=<none>|k=<none>|x-a=<none>|x-b=<none>|host=<none>|content-length=<none>|content-type=<none>|body=<none>" as want
+  do "same" with "no headers", the got and the want as r
+  do "mk" with "GET /echo?q=1&r=2 HTTP/1.1~0D~0AHost: h~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "200:|q=1|r=2|ab=<none>|k=<none>|x-a=<none>|x-b=<none>|host=h|content-length=<none>|content-type=<none>|body=<none>" as want
+  do "same" with "query two values", the got and the want as r
+  do "mk" with "GET /echo?q=a%20b+c%2Bd HTTP/1.1~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "200:|q=a b c+d|r=<none>|ab=<none>|k=<none>|x-a=<none>|x-b=<none>|host=<none>|content-length=<none>|content-type=<none>|body=<none>" as want
+  do "same" with "query percent and plus", the got and the want as r
+  do "mk" with "GET /echo?a%62=7&k=8 HTTP/1.1~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "200:|q=<none>|r=<none>|ab=7|k=8|x-a=<none>|x-b=<none>|host=<none>|content-length=<none>|content-type=<none>|body=<none>" as want
+  do "same" with "query key decoded", the got and the want as r
+  do "mk" with "GET /echo?q=&r HTTP/1.1~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "200:|q=|r=|ab=<none>|k=<none>|x-a=<none>|x-b=<none>|host=<none>|content-length=<none>|content-type=<none>|body=<none>" as want
+  do "same" with "query empty value and no equals", the got and the want as r
+  do "mk" with "GET /echo?q HTTP/1.1~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "200:|q=|r=<none>|ab=<none>|k=<none>|x-a=<none>|x-b=<none>|host=<none>|content-length=<none>|content-type=<none>|body=<none>" as want
+  do "same" with "query key only", the got and the want as r
+  do "mk" with "GET /echo?q=1&q=2 HTTP/1.1~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "200:|q=1|r=<none>|ab=<none>|k=<none>|x-a=<none>|x-b=<none>|host=<none>|content-length=<none>|content-type=<none>|body=<none>" as want
+  do "same" with "query duplicate name first wins", the got and the want as r
+  do "mk" with "GET /echo?q=%zz&r=%4 HTTP/1.1~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "200:|q=%zz|r=%4|ab=<none>|k=<none>|x-a=<none>|x-b=<none>|host=<none>|content-length=<none>|content-type=<none>|body=<none>" as want
+  do "same" with "query bad percent kept", the got and the want as r
+  do "mk" with "GET /echo?q=%41 HTTP/1.1~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "200:|q=A|r=<none>|ab=<none>|k=<none>|x-a=<none>|x-b=<none>|host=<none>|content-length=<none>|content-type=<none>|body=<none>" as want
+  do "same" with "query percent at the very end", the got and the want as r
+  do "mk" with "GET /echo?q=a%4 HTTP/1.1~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "200:|q=a%4|r=<none>|ab=<none>|k=<none>|x-a=<none>|x-b=<none>|host=<none>|content-length=<none>|content-type=<none>|body=<none>" as want
+  do "same" with "query percent one digit at end", the got and the want as r
+  do "mk" with "GET /echo?q=%C3%A9%7F%0A HTTP/1.1~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "200:|q=~C3~A9~7F~0A|r=<none>|ab=<none>|k=<none>|x-a=<none>|x-b=<none>|host=<none>|content-length=<none>|content-type=<none>|body=<none>" as want
+  do "same" with "query percent high bytes", the got and the want as r
+  do "mk" with "GET /echo? HTTP/1.1~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "200:|q=<none>|r=<none>|ab=<none>|k=<none>|x-a=<none>|x-b=<none>|host=<none>|content-length=<none>|content-type=<none>|body=<none>" as want
+  do "same" with "query bare question mark", the got and the want as r
+  do "mk" with "GET /echo?q=a?b&r=c HTTP/1.1~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "200:|q=a?b|r=c|ab=<none>|k=<none>|x-a=<none>|x-b=<none>|host=<none>|content-length=<none>|content-type=<none>|body=<none>" as want
+  do "same" with "query second question mark in value", the got and the want as r
+  do "mk" with "GET /echo?q=1#x HTTP/1.1~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "200:|q=1#x|r=<none>|ab=<none>|k=<none>|x-a=<none>|x-b=<none>|host=<none>|content-length=<none>|content-type=<none>|body=<none>" as want
+  do "same" with "query hash stays in value", the got and the want as r
+  do "mk" with "GET /echo?&&q=5&&r=6& HTTP/1.1~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "200:|q=5|r=6|ab=<none>|k=<none>|x-a=<none>|x-b=<none>|host=<none>|content-length=<none>|content-type=<none>|body=<none>" as want
+  do "same" with "query stray ampersands", the got and the want as r
+  do "mk" with "GET /echo?q=a=b HTTP/1.1~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "200:|q=a=b|r=<none>|ab=<none>|k=<none>|x-a=<none>|x-b=<none>|host=<none>|content-length=<none>|content-type=<none>|body=<none>" as want
+  do "same" with "query equals in value", the got and the want as r
+  do "mk" with "GET /echo?=x&q=3 HTTP/1.1~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "200:|q=3|r=<none>|ab=<none>|k=<none>|x-a=<none>|x-b=<none>|host=<none>|content-length=<none>|content-type=<none>|body=<none>" as want
+  do "same" with "query name is cut at the first equals only", the got and the want as r
+  do "mk" with "GET /echo HTTP/1.1~0D~0AX-A: one~0D~0AX-B: two~0D~0AHOST: h~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "200:|q=<none>|r=<none>|ab=<none>|k=<none>|x-a=one|x-b=two|host=h|content-length=<none>|content-type=<none>|body=<none>" as want
+  do "same" with "header names in any case", the got and the want as r
+  do "mk" with "GET /echo HTTP/1.1~0D~0Ax-a: one~0D~0AContent-Type: text/plain~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "200:|q=<none>|r=<none>|ab=<none>|k=<none>|x-a=one|x-b=<none>|host=<none>|content-length=<none>|content-type=text/plain|body=<none>" as want
+  do "same" with "header lower case name", the got and the want as r
+  do "mk" with "GET /echo HTTP/1.1~0D~0AX-A:     one~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "200:|q=<none>|r=<none>|ab=<none>|k=<none>|x-a=one|x-b=<none>|host=<none>|content-length=<none>|content-type=<none>|body=<none>" as want
+  do "same" with "header leading spaces cut", the got and the want as r
+  do "mk" with "GET /echo HTTP/1.1~0D~0AX-A:~0D~0AX-B: 2~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "200:|q=<none>|r=<none>|ab=<none>|k=<none>|x-a=|x-b=2|host=<none>|content-length=<none>|content-type=<none>|body=<none>" as want
+  do "same" with "header empty value", the got and the want as r
+  do "mk" with "GET /echo HTTP/1.1~0D~0AX-A:   ~0D~0AX-B: 2~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "200:|q=<none>|r=<none>|ab=<none>|k=<none>|x-a=|x-b=2|host=<none>|content-length=<none>|content-type=<none>|body=<none>" as want
+  do "same" with "header only spaces value", the got and the want as r
+  do "mk" with "GET /echo HTTP/1.1~0D~0AX-A:one~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "200:|q=<none>|r=<none>|ab=<none>|k=<none>|x-a=one|x-b=<none>|host=<none>|content-length=<none>|content-type=<none>|body=<none>" as want
+  do "same" with "header no space after colon", the got and the want as r
+  do "mk" with "GET /echo HTTP/1.1~0D~0AX-A:~09one  ~0D~0AX-B: two~09~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "200:|q=<none>|r=<none>|ab=<none>|k=<none>|x-a=~09one  |x-b=two~09|host=<none>|content-length=<none>|content-type=<none>|body=<none>" as want
+  do "same" with "header tab kept and trailing spaces kept", the got and the want as r
+  do "mk" with "GET /echo HTTP/1.1~0D~0AX-A: 1~0D~0Ax-a: 2~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "200:|q=<none>|r=<none>|ab=<none>|k=<none>|x-a=1|x-b=<none>|host=<none>|content-length=<none>|content-type=<none>|body=<none>" as want
+  do "same" with "header repeated first wins", the got and the want as r
+  do "mk" with "GET /echo HTTP/1.1~0D~0Agarbage~0D~0AX-A: 1~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "200:|q=<none>|r=<none>|ab=<none>|k=<none>|x-a=1|x-b=<none>|host=<none>|content-length=<none>|content-type=<none>|body=<none>" as want
+  do "same" with "header line without colon skipped", the got and the want as r
+  do "mk" with "GET /echo HTTP/1.1~0D~0A:novalue~0D~0AX-A: 1~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "200:|q=<none>|r=<none>|ab=<none>|k=<none>|x-a=1|x-b=<none>|host=<none>|content-length=<none>|content-type=<none>|body=<none>" as want
+  do "same" with "header empty name skipped over", the got and the want as r
+  do "mk" with "GET /echo HTTP/1.1~0D~0AX-A: a:b:c~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "200:|q=<none>|r=<none>|ab=<none>|k=<none>|x-a=a:b:c|x-b=<none>|host=<none>|content-length=<none>|content-type=<none>|body=<none>" as want
+  do "same" with "header value has a colon", the got and the want as r
+  do "mk" with "GET /echo HTTP/1.1~0D~0AX-A : 1~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "400" as want
+  do "same" with "header space before colon is 400", the got and the want as r
+  do "mk" with "GET /echo HTTP/1.1~0D~0AX-A: 1~0D~0A X-B: 2~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "400" as want
+  do "same" with "header folded line with colon is 400", the got and the want as r
+  do "mk" with "GET /echo HTTP/1.1~0D~0AX~01A: 1~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "400" as want
+  do "same" with "header name with a control byte is 400", the got and the want as r
+  do "mk" with "GET /echo HTTP/1.1~0D~0AX~7FA: 1~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "400" as want
+  do "same" with "header name with DEL is 400", the got and the want as r
+  do "mk" with "POST /echo HTTP/1.1~0D~0AContent-Length: 5~0D~0A~0D~0Ahello" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "200:|q=<none>|r=<none>|ab=<none>|k=<none>|x-a=<none>|x-b=<none>|host=<none>|content-length=5|content-type=<none>|body=hello" as want
+  do "same" with "post with a body", the got and the want as r
+  do "mk" with "POST /echo HTTP/1.1~0D~0AContent-Length: 3~0D~0A~0D~0Ahello" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "200:|q=<none>|r=<none>|ab=<none>|k=<none>|x-a=<none>|x-b=<none>|host=<none>|content-length=3|content-type=<none>|body=hel" as want
+  do "same" with "post body longer than the length is cut", the got and the want as r
+  do "mk" with "POST /echo HTTP/1.1~0D~0AContent-Length: 0~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "200:|q=<none>|r=<none>|ab=<none>|k=<none>|x-a=<none>|x-b=<none>|host=<none>|content-length=0|content-type=<none>|body=<none>" as want
+  do "same" with "post length zero", the got and the want as r
+  do "mk" with "POST /echo HTTP/1.1~0D~0AHost: h~0D~0A~0D~0Ahello" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "200:|q=<none>|r=<none>|ab=<none>|k=<none>|x-a=<none>|x-b=<none>|host=h|content-length=<none>|content-type=<none>|body=<none>" as want
+  do "same" with "post no length and bytes after", the got and the want as r
+  do "mk" with "POST /echo HTTP/1.1~0D~0ACONTENT-LENGTH:3~0D~0A~0D~0Aabc" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "200:|q=<none>|r=<none>|ab=<none>|k=<none>|x-a=<none>|x-b=<none>|host=<none>|content-length=3|content-type=<none>|body=abc" as want
+  do "same" with "post length in capitals no space", the got and the want as r
+  do "mk" with "POST /echo HTTP/1.1~0D~0AContent-Length: 05~0D~0A~0D~0Ahello" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "200:|q=<none>|r=<none>|ab=<none>|k=<none>|x-a=<none>|x-b=<none>|host=<none>|content-length=05|content-type=<none>|body=hello" as want
+  do "same" with "post length with leading zero", the got and the want as r
+  do "mk" with "POST /echo HTTP/1.1~0D~0AContent-Length: 5 ~09~0D~0A~0D~0Ahello" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "200:|q=<none>|r=<none>|ab=<none>|k=<none>|x-a=<none>|x-b=<none>|host=<none>|content-length=5 ~09|content-type=<none>|body=hello" as want
+  do "same" with "post length trailing spaces and tab", the got and the want as r
+  do "mk" with "POST /echo HTTP/1.1~0D~0AContent-Length: 7~0D~0A~0D~0Aa~0D~0A~0D~0Ab!" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "200:|q=<none>|r=<none>|ab=<none>|k=<none>|x-a=<none>|x-b=<none>|host=<none>|content-length=7|content-type=<none>|body=a~0D~0A~0D~0Ab!" as want
+  do "same" with "post body with a blank line inside", the got and the want as r
+  do "mk" with "POST /echo HTTP/1.1~0D~0AContent-Length: 4~0D~0A~0D~0A~C3~A9~FF~7F" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "200:|q=<none>|r=<none>|ab=<none>|k=<none>|x-a=<none>|x-b=<none>|host=<none>|content-length=4|content-type=<none>|body=~C3~A9~FF~7F" as want
+  do "same" with "post body with high bytes", the got and the want as r
+  do "mk" with "POST /echo HTTP/1.1~0D~0AContent-Length: 2~0D~0A~0D~0AhiGET /echo HTTP/1.1~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "200:|q=<none>|r=<none>|ab=<none>|k=<none>|x-a=<none>|x-b=<none>|host=<none>|content-length=2|content-type=<none>|body=hi" as want
+  do "same" with "post second request after the body ignored", the got and the want as r
+  do "mk" with "GET /echo HTTP/1.1~0D~0AContent-Length: 2~0D~0A~0D~0Ahi" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "200:|q=<none>|r=<none>|ab=<none>|k=<none>|x-a=<none>|x-b=<none>|host=<none>|content-length=2|content-type=<none>|body=hi" as want
+  do "same" with "get with a body", the got and the want as r
+  do "mk" with "POST /echo HTTP/1.1~0D~0AContent-Length: abc~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "400" as want
+  do "same" with "length not a number is 400", the got and the want as r
+  do "mk" with "POST /echo HTTP/1.1~0D~0AContent-Length:~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "400" as want
+  do "same" with "length empty is 400", the got and the want as r
+  do "mk" with "POST /echo HTTP/1.1~0D~0AContent-Length: -1~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "400" as want
+  do "same" with "length negative is 400", the got and the want as r
+  do "mk" with "POST /echo HTTP/1.1~0D~0AContent-Length: +5~0D~0A~0D~0Ahello" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "400" as want
+  do "same" with "length plus sign is 400", the got and the want as r
+  do "mk" with "POST /echo HTTP/1.1~0D~0AContent-Length: 0x5~0D~0A~0D~0Ahello" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "400" as want
+  do "same" with "length hex is 400", the got and the want as r
+  do "mk" with "POST /echo HTTP/1.1~0D~0AContent-Length: 5~0D~0Acontent-length: 5~0D~0A~0D~0Ahello" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "400" as want
+  do "same" with "length twice is 400", the got and the want as r
+  do "mk" with "POST /echo HTTP/1.1~0D~0AContent-Length: 5~0D~0AX B: 1~0D~0A~0D~0Ahello" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "400" as want
+  do "same" with "length twice and bad name first is 400", the got and the want as r
+  do "mk" with "POST /echo HTTP/1.1~0D~0AContent-Length: 0000000000000000005~0D~0A~0D~0Ahello" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "413" as want
+  do "same" with "length 19 digits is 413", the got and the want as r
+  do "mk" with "POST /echo HTTP/1.1~0D~0AContent-Length: 999999999999999999~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "413" as want
+  do "same" with "length 18 digits over the limit is 413", the got and the want as r
+  do "mk" with "POST /echo HTTP/1.1~0D~0AContent-Length: 1048577~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "413" as want
+  do "same" with "length one over the body limit is 413", the got and the want as r
+  do "mk" with "POST /echo HTTP/1.1~0D~0ATransfer-Encoding: chunked~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "501" as want
+  do "same" with "chunked is 501", the got and the want as r
+  do "mk" with "POST /echo HTTP/1.1~0D~0ATRANSFER-ENCODING: gzip, Chunked~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "501" as want
+  do "same" with "chunked in capitals is 501", the got and the want as r
+  do "mk" with "POST /echo HTTP/1.1~0D~0ATransfer-Encoding: identity~0D~0AContent-Length: 2~0D~0A~0D~0Aok" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "200:|q=<none>|r=<none>|ab=<none>|k=<none>|x-a=<none>|x-b=<none>|host=<none>|content-length=2|content-type=<none>|body=ok" as want
+  do "same" with "transfer encoding identity passes", the got and the want as r
+  do "mk" with "POST /echo HTTP/1.1~0D~0ATransfer-Encoding: chunked~0D~0AContent-Length: x~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "501" as want
+  do "same" with "chunked before a bad length is 501", the got and the want as r
+  do "mk" with "POST /echo HTTP/1.1~0D~0AContent-Length: x~0D~0ATransfer-Encoding: chunked~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "400" as want
+  do "same" with "bad length before chunked is 400", the got and the want as r
+  do "mk" with "GET~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "drop" as want
+  do "same" with "request line one word is dropped", the got and the want as r
+  do "mk" with "   ~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "drop" as want
+  do "same" with "request line spaces only is dropped", the got and the want as r
+  do "mk" with "GET   /echo   HTTP/1.1~0D~0AHost: h~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "200:|q=<none>|r=<none>|ab=<none>|k=<none>|x-a=<none>|x-b=<none>|host=h|content-length=<none>|content-type=<none>|body=<none>" as want
+  do "same" with "request line two spaces between words", the got and the want as r
+  do "mk" with "GET~09/echo~09HTTP/1.1~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "200:|q=<none>|r=<none>|ab=<none>|k=<none>|x-a=<none>|x-b=<none>|host=<none>|content-length=<none>|content-type=<none>|body=<none>" as want
+  do "same" with "request line tab between words", the got and the want as r
+  do "mk" with "GET /echo~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "200:|q=<none>|r=<none>|ab=<none>|k=<none>|x-a=<none>|x-b=<none>|host=<none>|content-length=<none>|content-type=<none>|body=<none>" as want
+  do "same" with "request line no version", the got and the want as r
+  do "mk" with "get /echo HTTP/1.1~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "405" as want
+  do "same" with "request line lower case method is 405 or 404", the got and the want as r
+  do "mk" with "ABCDEFGHIJKLMNOPQRST /echo HTTP/1.1~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "404" as want
+  do "same" with "request line method of 20 letters splits at 15", the got and the want as r
+  do "mk" with "ABCDEFGHIJKLMNO /echo HTTP/1.1~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "405" as want
+  do "same" with "request line method of 15 letters", the got and the want as r
+  do "mk" with "HEAD /echo HTTP/1.1~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "405" as want
+  do "same" with "request line head method", the got and the want as r
+  do "mk" with "DELETE /echo HTTP/1.1~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "405" as want
+  do "same" with "request line delete method", the got and the want as r
+  do "mk" with "GET /echo/ HTTP/1.1~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "404" as want
+  do "same" with "request line trailing slash", the got and the want as r
+  do "mk" with "GET /ECHO HTTP/1.1~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "404" as want
+  do "same" with "request line other case path", the got and the want as r
+  do "mk" with "GET http://h/echo HTTP/1.1~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "404" as want
+  do "same" with "request line absolute form", the got and the want as r
+  do "mk" with "GET /ech%6F HTTP/1.1~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "404" as want
+  do "same" with "request line percent in the path is kept", the got and the want as r
+  do "mk" with "GET /nothing?q=1 HTTP/1.1~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "404" as want
+  do "same" with "request line other path", the got and the want as r
+  do "mk" with "GET /echo~00x HTTP/1.1~0D~0AX-A: 1~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "200:|q=<none>|r=<none>|ab=<none>|k=<none>|x-a=<none>|x-b=<none>|host=<none>|content-length=<none>|content-type=<none>|body=<none>" as want
+  do "same" with "request line zero byte ends it", the got and the want as r
+  do "mk" with "GET /echo HTTP/1.1~0D~0AX-A: v~00w~0D~0AX-B: 2~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "200:|q=<none>|r=<none>|ab=<none>|k=<none>|x-a=v|x-b=<none>|host=<none>|content-length=<none>|content-type=<none>|body=<none>" as want
+  do "same" with "request line zero byte inside a header value", the got and the want as r
+  do "mk" with "GET /echo?q=1~00 HTTP/1.1~0D~0AX-A: 1~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "200:|q=1|r=<none>|ab=<none>|k=<none>|x-a=<none>|x-b=<none>|host=<none>|content-length=<none>|content-type=<none>|body=<none>" as want
+  do "same" with "request line zero byte before the headers", the got and the want as r
+  do "t.rep" with "GET /echo HTTP/1.1~0D~0A", "X-A: 1~0D~0A", 128 and "~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "t.head40" with the got as g40
+  remember the length of the got as glen
+  do "txt" with "200:|q=<none>|r=<none>|ab=<none>|k=<none" as w40
+  do "same" with "headers 128 are fine", the g40 and the w40 as r
+  do "same" with "headers 128 are fine length", the glen and 124 as r
+  do "t.rep" with "GET /echo HTTP/1.1~0D~0A", "X-A: 1~0D~0A", 129 and "~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "431" as want
+  do "same" with "headers 129 are 431", the got and the want as r
+  do "t.rep" with "GET /echo HTTP/1.1~0D~0A", "no colon here~0D~0A", 300 and "~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "t.head40" with the got as g40
+  remember the length of the got as glen
+  do "txt" with "200:|q=<none>|r=<none>|ab=<none>|k=<none" as w40
+  do "same" with "headers without a colon are not counted", the g40 and the w40 as r
+  do "same" with "headers without a colon are not counted length", the glen and 129 as r
+  do "t.rep" with "GET /", "a", 2045 and " HTTP/1.1~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "404" as want
+  do "same" with "target of 2046 bytes is fine", the got and the want as r
+  do "t.rep" with "GET /", "a", 2046 and " HTTP/1.1~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "414" as want
+  do "same" with "target of 2047 bytes is 414", the got and the want as r
+  do "t.rep" with "GET /", "a", 2047 and " HTTP/1.1~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "414" as want
+  do "same" with "target of 2048 bytes is 414", the got and the want as r
+  do "t.rep" with "GET /echo?q=", "a", 2038 and " HTTP/1.1~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "t.head40" with the got as g40
+  remember the length of the got as glen
+  do "txt" with "200:|q=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" as w40
+  do "same" with "target of 2046 bytes with a query is fine", the g40 and the w40 as r
+  do "same" with "target of 2046 bytes with a query is fine length", the glen and 2161 as r
+  do "t.rep" with "GET /echo?q=", "a", 2039 and " HTTP/1.1~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "414" as want
+  do "same" with "target of 2047 bytes with a query is 414", the got and the want as r
+  do "t.rep" with "GET /echo HTTP/1.1~0D~0AX-A: ", "b", 16200 and "~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "t.head40" with the got as g40
+  remember the length of the got as glen
+  do "txt" with "200:|q=<none>|r=<none>|ab=<none>|k=<none" as w40
+  do "same" with "head of 16300 bytes is fine", the g40 and the w40 as r
+  do "same" with "head of 16300 bytes is fine length", the glen and 16323 as r
+  do "t.rep" with "GET /echo HTTP/1.1~0D~0AX-A: ", "b", 17000 and "" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "431" as want
+  do "same" with "head over 16383 with no blank line is 431", the got and the want as r
+  do "t.rep" with "GET /echo HTTP/1.1~0D~0AX-A: ", "b", 16354 and "~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "t.head40" with the got as g40
+  remember the length of the got as glen
+  do "txt" with "200:|q=<none>|r=<none>|ab=<none>|k=<none" as w40
+  do "same" with "head blank line ends at byte 16383", the g40 and the w40 as r
+  do "same" with "head blank line ends at byte 16383 length", the glen and 16477 as r
+  do "t.rep" with "GET /echo HTTP/1.1~0D~0AX-A: ", "b", 16355 and "~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "txt" with "431" as want
+  do "same" with "head blank line ends at byte 16384 is 431", the got and the want as r
+  do "mk" with "" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "same" with "incomplete: nothing yet", the got and "incomplete" as r
+  do "mk" with "GET /echo HTTP/1.1" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "same" with "incomplete: request line only", the got and "incomplete" as r
+  do "mk" with "GET /echo HTTP/1.1~0D~0AHost: h~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "same" with "incomplete: headers without the blank line", the got and "incomplete" as r
+  do "mk" with "GET /echo HTTP/1.1~0D~0AHost: h~0D~0A~0D" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "same" with "incomplete: blank line half", the got and "incomplete" as r
+  do "mk" with "POST /echo HTTP/1.1~0D~0AContent-Length: 5~0D~0A~0D~0Ahell" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "same" with "incomplete: body one byte short", the got and "incomplete" as r
+  do "mk" with "POST /echo HTTP/1.1~0D~0AContent-Length: 5~0D~0A~0D~0A" as rq
+  remember the length of the rq as n
+  do "t.show" with the rq and the n as got
+  do "same" with "incomplete: body not started", the got and "incomplete" as r

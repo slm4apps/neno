@@ -1,4 +1,4 @@
-"""The assembler step, done by Neno: plugins02/assembler.neno for ARM, plugins02/assembler_intel.neno for Intel/AMD. No clang, otool or nm.
+"""The assembler step, done by Neno: plugins/assembler.neno for ARM, plugins/assembler_intel.neno for Intel/AMD. No clang, otool or nm.
 
 seed-arm64.json holds the bytes of every piece, found by the sha256 of its assembly text, and the pieces the assemblers themselves are
 built from (both run on ARM). seed-x86.json holds the bytes of the Intel/AMD pieces. A text that is in the seed is looked up. A new text is assembled by assembler, built from the seed's own pieces.
@@ -57,7 +57,7 @@ def _run(pieces, arch):
         (d / "test.neno").write_text(src)
         blocks = refc.compile_source(src, path=d / "test.neno") + refc.compile_source((HERE / "values.neno").read_text())
         have = {b.unit.strings[0] for b in blocks if b.unit.ops[0] == "d_define"}
-        blocks += [b for b in refc.compile_source((HERE.parent.parent / "plugins02" / "bytes.neno").read_text()) if b.unit.strings[0] not in have]
+        blocks += [b for b in refc.compile_source((HERE.parent.parent / "plugins" / "bytes.neno").read_text()) if b.unit.strings[0] not in have]
         kind = lambda b: {"d_define": 0, "d_start": 2}.get(b.unit.ops[0], 1)
         L, blob = link.link(sorted(blocks, key=kind))
         text, how = link.run_native(link.load_native(blob), L.phr.get("\0main", L.phr.get("\0start")))

@@ -1,0 +1,106 @@
+# FOUND FAULT (19 Dec 2026): store.compact had no caller, so the data file only grew (every change adds a whole row), and a long running server
+# failed to open at its next restart once the file passed the 8 MiB image. Fixed: store.open compacts a log that holds much more than the live rows (a new file beside it,
+# fsynced, renamed over it, read again) before anything is handed out.
+# This test: many updates and removes, then the store is opened again: the file is smaller, the rows, the ids and the next id are the same, no tmp file is left, a second open
+# does not rewrite a compact file and a table kept in memory does not stop the compaction.
+use the test plugin
+use the store plugin
+use the json plugin
+use the system plugin
+
+# a text with the quote marks written as '
+define "mk" taking src
+  remember the length of the src as len
+  make a buffer of the len bytes as out
+  calculate the len minus 1 as last
+  for each i from 0 to the last
+    remember the byte at the i of src as c
+    if the c is 39
+      remember 34 as c
+    put the byte the c at the i of out
+  give back the out
+
+# the size of the file in bytes (0 when it is not there)
+define "size of" taking fname
+  do "sys.read file" with the fname as raw
+  if the raw is missing, give back 0
+  remember the length of the raw as len
+  give back the len
+
+define "open store"
+  do "store.memory" with "tmp" as m
+  do "store.open" with "t_compact.log" and "links:code#t#u,url,hits#n;tmp:note" as opened
+  give back the opened
+
+when the program starts
+  do "open store" as opened
+  do "test.same" with "store opens", the opened and 1 as x
+
+  # 30 links, one of them changed 3000 times, 10 removed (the highest id, 30, among them)
+  remember 1 as n
+  repeat while the n is at most 30
+    join "{'url':'http://example.com/page/" and the n as p1
+    join the p1 and "','code':'c" as p2
+    join the p2 and the n as p3
+    join the p3 and "'}" as p4
+    do "mk" with the p4 as jbody
+    do "store.add" with "links" and the jbody as row
+    calculate the n plus 1 as n
+  remember 0 as j
+  repeat while the j is less than 3000
+    do "store.set" with "links", 3, "hits" and the j as upd
+    calculate the j plus 1 as j
+  remember 21 as k
+  repeat while the k is at most 30
+    do "store.remove" with "links" and the k as gone
+    calculate the k plus 1 as k
+  do "mk" with "{'note':'in memory only'}" as nb
+  do "store.add" with "tmp" and the nb as memrow
+  do "store.count" with "links" as cnt1
+  do "test.same" with "20 links are live", the cnt1 and 20 as x
+  do "store.find all" with "links" as before
+  do "size of" with "t_compact.log" as size1
+  do "store.close" as c1
+
+  # the next open compacts
+  do "open store" as reopened
+  do "test.same" with "the store opens again", the reopened and 1 as x
+  do "size of" with "t_compact.log" as size2
+  log "file bytes before and after the open"
+  log the size1
+  log the size2
+  remember 0 as smaller
+  calculate the size2 times 5 as size2x5
+  if the size2x5 is less than the size1
+    remember 1 as smaller
+  do "test.same" with "the file is more than 5 times smaller after the open", the smaller and 1 as x
+  do "size of" with "t_compact.log.tmp" as tmpsize
+  do "test.same" with "no tmp file is left", the tmpsize and 0 as x
+  do "store.find all" with "links" as after
+  do "json.same" with the before and the after as same
+  do "test.same" with "the rows are equal after the open", the same and 1 as x
+  do "store.count" with "links" as cnt2
+  do "test.same" with "20 links after the open", the cnt2 and 20 as x
+  do "store.count" with "tmp" as cnt3
+  do "test.same" with "the table kept in memory is empty after a restart", the cnt3 and 0 as x
+  do "store.row" with "links" and 3 as row3
+  do "json.field" with the row3 and "hits" as hits3
+  do "test.same" with "the last change of a row is kept", the hits3 and 2999 as x
+  do "mk" with "{'url':'http://example.com/after','code':'after1'}" as ab
+  do "store.add" with "links" and the ab as added
+  do "json.field" with the added and "id" as newid
+  do "test.same" with "ids are never reused (the highest id was removed)", the newid and 31 as x
+  do "store.set" with "links", 5, "code" and "c6" as clash
+  do "test.missing" with "a unique value is still refused after the compaction", the clash as x
+  do "store.close" as c2
+
+  # a compact file is not written again by the next open
+  do "size of" with "t_compact.log" as size3
+  do "open store" as third
+  do "test.same" with "the compact file opens", the third and 1 as x
+  do "size of" with "t_compact.log" as size4
+  do "test.same" with "a compact file keeps its size on open", the size4 and the size3 as x
+  do "store.count" with "links" as cnt4
+  do "test.same" with "21 links after the third open", the cnt4 and 21 as x
+  do "store.close" as c3
+  do "test.done" as x

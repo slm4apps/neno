@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.2.1, updates and pinned versions
+
+Release notes for 0.2.1 are in [`docs/release-0.2.1.md`](docs/release-0.2.1.md). The model file is the same as in 0.2.0 (`neno.nmw`, sha256 `40cee7c4...`); 0.2.1 changes the program, the installer and the documents.
+
+- The Mac is a host again: 0.2.1 builds and runs on a Mac with Apple silicon, on Linux on arm64 and on Linux on x86-64 (0.2.0 was Linux only). `neno build --target` takes `linux-arm64`, `linux-x86` and `macos-arm64`; `android-arm64` is accepted and means `linux-arm64`. On Windows, use WSL (Ubuntu).
+- The programs `neno`, `neno-build` and `neno-engine` are built by Neno from Neno source. There is no Rust and no C compiler. The release build reproduces itself byte for byte on all three targets.
+- Installing needs no settings: the installer and `neno` find their own plugins, assets and engine.
+- Versions sit side by side in `~/.neno/versions/X.Y.Z/`; `~/.neno/bin/neno` links to the active one. `install.sh --version X.Y.Z` (or `NENO_VERSION`) installs a given release.
+- New commands: `neno update [--to X.Y.Z]`, `neno versions`, `neno use X.Y.Z`, `neno remove X.Y.Z`. Downloads are checked against the release's `SHA256SUMS`.
+- After a build, at most once a day, one line says when a newer release exists (`NENO_NO_UPDATE_CHECK=1` turns it off).
+- A project is pinned: the first line of `FILE.neno.lock` is `neno X.Y.Z model SHA256`, written by the first successful build. A build with another active version uses the pinned one when installed; `neno build --repin` moves the pin.
+- Support policy: [`docs/support.md`](docs/support.md).
+
+Changed from 0.2.0 (everything else works as before):
+
+- Fixed a silent wrong result: a name at the top level of your program (such as `total`, `out` or `shown`) shared one slot with a local of the same name inside a phrase of the built-in routines (for example the ones `round` links), so a program could print 17 where 5 was right, with no message. The names of your program and of the built-in routines are now kept apart.
+- Updates and versions side by side, `neno update`, `neno versions`, `neno use`, `neno remove`, the project pin and `neno build --repin`, and the update notice (all described above) are new.
+- A bare decimal (`2.5` with no quotes): `neno lint` now only asks "did you mean" and changes nothing; before, `--write` put it in quotes for you.
+- The documents were checked against the release model: wrong notes, a negative-number example, error examples and the status table were corrected, and the decimals, pin and lock text was added.
+- The folders and files of the project lost the `02` in their names (plugins, tests, examples, tools); the public files no longer point into private folders.
+- The 0.1 C runtime and its linker are no longer shipped, and the shell no longer links the 0.1 models.
+
 ## 0.2.0, the model writes the whole program
 
 Release notes for 0.2.0 are in [`docs/release-0.2.0.md`](docs/release-0.2.0.md).

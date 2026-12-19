@@ -1,0 +1,56 @@
+# The row index of the store plugin holds 65,536 rows ever added (16 bytes each in a 1 MiB buffer). The 65,537th add must be refused with a clean answer
+# (no row, no error text, which the server turns into its internal error reply), never a trap that ends the program; the rows stay readable and the store opens again.
+use the test plugin
+use the store plugin
+use the json plugin
+
+define "mk" taking src
+  remember the length of the src as len
+  make a buffer of the len bytes as out
+  calculate the len minus 1 as last
+  for each i from 0 to the last
+    remember the byte at the i of src as c
+    if the c is 39
+      remember 34 as c
+    put the byte the c at the i of out
+  give back the out
+
+when the program starts
+  do "store.open" with "t_row_limit.log" and "solo:name" as opened
+  do "test.same" with "store opens", the opened and 1 as x
+  remember 0 as i
+  remember 0 as refused
+  repeat while the i is less than 65536
+    do "mk" with "{'name':'x'}" as jbody
+    do "store.add" with "solo" and the jbody as row
+    if the row is missing
+      calculate the refused plus 1 as refused
+    calculate the i plus 1 as i
+  do "test.same" with "65536 adds are all kept", the refused and 0 as x
+  do "store.count" with "solo" as cnt
+  do "test.same" with "65536 rows", the cnt and 65536 as x
+
+  do "mk" with "{'name':'x'}" as jbody2
+  do "store.add" with "solo" and the jbody2 as over
+  do "test.missing" with "the 65537th add is refused", the over as x
+  do "store.error" as why
+  do "test.same" with "the refusal has no error text", the why and "" as x
+  do "store.count" with "solo" as cnt2
+  do "test.same" with "still 65536 rows", the cnt2 and 65536 as x
+  do "store.row" with "solo" and 65536 as lastrow
+  do "json.field" with the lastrow and "name" as lastname
+  do "test.same" with "the last row is readable", the lastname and "x" as x
+  do "store.set" with "solo", 65536, "name" and "y" as changed
+  do "json.field" with the changed and "name" as changedname
+  do "test.same" with "a row can still be changed", the changedname and "y" as x
+
+  do "store.close" as closed
+  do "store.open" with "t_row_limit.log" and "solo:name" as reopened
+  do "test.same" with "the full store opens again", the reopened and 1 as x
+  do "store.count" with "solo" as cnt3
+  do "test.same" with "65536 rows after reopening", the cnt3 and 65536 as x
+  do "store.row" with "solo" and 65536 as again
+  do "json.field" with the again and "name" as againname
+  do "test.same" with "the changed row stays changed", the againname and "y" as x
+  do "store.close" as closedagain
+  do "test.done" as x

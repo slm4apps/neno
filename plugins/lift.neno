@@ -1,0 +1,558 @@
+# lift: the model's output tokens to units, and the unit's group bytes to operations, as the Rust shell does it (the earlier Rust shell's format.rs parse_output and unit, the earlier Rust shell's native.rs decode and lift).
+# A list of tokens is a buffer of 2 bytes each (low byte first, the engine's and the line cache's way). The output of the model is <BIN> unit <END>, <FIX> line <BIN> unit <END> or <ASK> text <END>; a unit is its code bytes, <STR>, its strings (each ends with a zero byte),
+# then any number of <SUB> unit <ENDSUB> children. The code of a unit is the bytes of instruction groups: the groups of the linux-arm64 target (the groups.txt of this folder, one row `name hex` for each of the 155 ops in the order of abi.txt; made once from
+# assets/native.txt) are looked for at every place of the code and each one found is an operation; bytes that are no group, or two groups that fit the same place, are an error, with the words of the Rust messages.
+#   "lift.table" with the text of groups.txt = the table (a buffer). "lift.name" with the table and op number k = its name.
+#   "lift.output" with the table, the tokens and the number of tokens = the answer text, as the Rust code gives it. First row: BIN, FIX xHEX (the hex of the line the model wrote), ASK xHEX or ERR followed by the Rust message. For BIN and FIX the rows of the unit follow
+#   in the format of the text `neno link` and `neno runtime build` write (the earlier Rust shell's native.rs): `U ops strings children`, the names of its ops with a space between (or a dot when there are none), one row `xHEX` for each string, then the children one after the other
+#   in the same way. Rows are joined with a line feed, no line feed at the end. The unit rows come only when the whole output parses AND every unit lifts: the first unit (in the order of the code) that does not lift gives its ERR row and nothing else.
+#   "lift.tokens" with a text of decimal numbers with a space between = the tokens as a buffer (for tests and tools).
+use the abi plugin
+use the modelio plugin
+
+# the state buffer st holds numbers of 4 bytes: 0 error code, 4 5 6 its numbers, 16 units, 24 ops of the unit, 28 place of the unit records, 32 place of the stack, 36 place of the op list. Error codes: 1 ends too early, 2 marker inside bytes (number a),
+# 3 expected marker (found a, wanted b), 4 unknown bytes (at a, from token b to token c), 5 two groups fit (at a, ops b and c), 6 strings do not end with zero, 7 bad start, 8 tokens after the end
+
+define "lift.fail" taking st, code, a, b and c
+  do "cache.put32" with the st, 0 and the code as done
+  do "cache.put32" with the st, 4 and the a as done
+  do "cache.put32" with the st, 8 and the b as done
+  do "cache.put32" with the st, 12 and the c as done
+  give back 1
+
+define "lift.decimal" taking v
+  if the v is 0, give back "0"
+  make a buffer of 24 bytes as rev
+  remember 0 as count
+  remember the v as rest
+  repeat while the rest is more than 0
+    do "modelio.quotient" with the rest and 10 as q
+    calculate the q times 10 as back
+    calculate the rest minus the back as digit
+    calculate the digit plus 48 as ch
+    put the byte the ch at the count of rev
+    calculate the count plus 1 as count
+    remember the q as rest
+  make a buffer of the count bytes as text
+  remember 0 as j
+  repeat while the j is less than the count
+    calculate the count minus 1 as top
+    calculate the top minus the j as from
+    remember the byte at the from of rev as ch
+    put the byte the ch at the j of text
+    calculate the j plus 1 as j
+  give back the text
+
+# two hex digits of every byte from token a up to token b
+define "lift.hex" taking toks, a and b
+  calculate the b minus the a as count
+  calculate the count times 2 as size
+  make a buffer of the size bytes as text
+  remember 0 as j
+  repeat while the j is less than the count
+    calculate the a plus the j as at
+    calculate the at times 2 as spot
+    do "cache.get16" with the toks and the spot as v
+    calculate the v shifted right by 4 as hi
+    calculate the v and bits 15 as lo
+    calculate the hi plus 48 as c1
+    if the hi is more than 9
+      calculate the hi plus 87 as c1
+    calculate the lo plus 48 as c2
+    if the lo is more than 9
+      calculate the lo plus 87 as c2
+    calculate the j times 2 as at2
+    calculate the at2 plus 1 as at3
+    put the byte the c1 at the at2 of text
+    put the byte the c2 at the at3 of text
+    calculate the j plus 1 as j
+  give back the text
+
+define "lift.table" taking text
+  remember the length of the text as len
+  remember 0 as at
+  remember 0 as count
+  repeat while the at is less than the len
+    do "lock.line end" with the text and the at as last
+    if the last is more than the at
+      calculate the count plus 1 as count
+    calculate the last plus 1 as at
+  calculate the count times 16 as recs
+  calculate the recs plus 8 as head
+  calculate the head plus the len as size
+  make a buffer of the size bytes as tbl
+  do "cache.put32" with the tbl, 0 and the count as done
+  remember the head as put
+  remember 0 as at
+  remember 0 as row
+  repeat while the at is less than the len
+    do "lock.line end" with the text and the at as last
+    if the last is more than the at
+      do "lock.line" with the text, the at and the last as line
+      do "lock.word" with the line and 0 as name
+      do "lock.word" with the line and 1 as hex
+      remember the length of the hex as hl
+      calculate the hl shifted right by 1 as glen
+      calculate the row times 16 as rb
+      calculate the rb plus 4 as rb
+      calculate the rb plus 4 as rb2
+      calculate the rb plus 8 as rb3
+      calculate the rb plus 12 as rb4
+      do "cache.put32" with the tbl, the rb and the put as done
+      do "cache.put32" with the tbl, the rb2 and the glen as done
+      remember 0 as j
+      repeat while the j is less than the glen
+        calculate the j times 2 as k
+        calculate the k plus 1 as k1
+        remember the byte at the k of hex as c1
+        remember the byte at the k1 of hex as c2
+        do "cache.digit" with the c1 as d1
+        do "cache.digit" with the c2 as d2
+        calculate the d1 times 16 as v
+        calculate the v plus the d2 as v
+        calculate the put plus the j as spot
+        put the byte the v at the spot of tbl
+        calculate the j plus 1 as j
+      calculate the put plus the glen as put
+      remember the length of the name as nl
+      do "cache.put32" with the tbl, the rb3 and the put as done
+      do "cache.put32" with the tbl, the rb4 and the nl as done
+      copy the nl bytes from 0 of name to the put of tbl
+      calculate the put plus the nl as put
+      calculate the row plus 1 as row
+    calculate the last plus 1 as at
+  give back the tbl
+
+define "lift.name" taking tbl and k
+  calculate the k times 16 as rb
+  calculate the rb plus 12 as at
+  calculate the rb plus 16 as at2
+  do "cache.get32" with the tbl and the at as from
+  do "cache.get32" with the tbl and the at2 as nl
+  calculate the from plus the nl as upto
+  do "part of" with the tbl, the from and the upto as name
+  give back the name
+
+# 1 when the group of op k is the bytes of the tokens from place at (the code of the unit ends at last)
+define "lift.match" taking tbl, toks, at and last and k
+  calculate the k times 16 as rb
+  calculate the rb plus 4 as at1
+  calculate the rb plus 8 as at2
+  do "cache.get32" with the tbl and the at1 as off
+  do "cache.get32" with the tbl and the at2 as glen
+  if the glen is less than 4, give back 0
+  calculate the at plus the glen as upto
+  if the upto is more than the last, give back 0
+  remember 0 as j
+  repeat while the j is less than the glen
+    calculate the at plus the j as t
+    calculate the t times 2 as spot
+    do "cache.get16" with the toks and the spot as v
+    calculate the off plus the j as bs
+    remember the byte at the bs of tbl as w
+    if the v is less than the w, give back 0
+    if the v is more than the w, give back 0
+    calculate the j plus 1 as j
+  give back 1
+
+# the length of the group of op k
+define "lift.group length" taking tbl and k
+  calculate the k times 16 as rb
+  calculate the rb plus 8 as at
+  do "cache.get32" with the tbl and the at as glen
+  give back the glen
+
+# decodes the code of unit u into the op list of st (word 24 = how many); 1 when it worked, else 0 and the error is in st
+define "lift.ops" taking tbl, toks, st and u
+  do "cache.get32" with the st and 28 as ubase
+  do "cache.get32" with the st and 36 as obase
+  calculate the u times 20 as ur
+  calculate the ubase plus the ur as ur
+  calculate the ur plus 4 as ur2
+  do "cache.get32" with the st and the ur as from
+  do "cache.get32" with the st and the ur2 as last
+  do "cache.get32" with the tbl and 0 as count
+  remember the from as i
+  remember 0 as nops
+  repeat while the i is less than the last
+    remember 0 as hits
+    remember 0 as hit
+    remember 0 as k
+    repeat while the k is less than the count
+      do "lift.match" with the tbl, the toks, the i, the last and the k as m
+      if the m is 1
+        if the hits is 1
+          calculate the i minus the from as rel
+          do "lift.fail" with the st, 5, the rel, the hit and the k as done
+          give back 0
+        remember the k as hit
+        remember 1 as hits
+      calculate the k plus 1 as k
+    if the hits is 0
+      calculate the i minus the from as rel
+      do "lift.fail" with the st, 4, the rel, the i and the last as done
+      give back 0
+    calculate the nops times 4 as step
+    calculate the obase plus the step as spot
+    do "cache.put32" with the st, the spot and the hit as done
+    calculate the nops plus 1 as nops
+    do "lift.group length" with the tbl and the hit as glen
+    calculate the i plus the glen as i
+  do "cache.put32" with the st, 24 and the nops as done
+  give back 1
+
+# from place p on, the tokens that are not markers, until one of the stops (kind 1: STR; 2: SUB, ENDSUB or END; 3: BIN; 4: END) or the end; the place where it stopped, or the unset after an error
+define "lift.bytes until" taking toks, n, p, st and kind
+  remember the p as q
+  repeat while the q is less than the n
+    calculate the q times 2 as spot
+    do "cache.get16" with the toks and the spot as v
+    if the kind is 1
+      if the v is 261, give back the q
+    if the kind is 2
+      if the v is 262, give back the q
+      if the v is 263, give back the q
+      if the v is 264, give back the q
+    if the kind is 3
+      if the v is 258, give back the q
+    if the kind is 4
+      if the v is 264, give back the q
+    if the v is more than 255
+      do "lift.fail" with the st, 2, the v, 0 and 0 as done
+      give back the unset
+    calculate the q plus 1 as q
+  give back the q
+
+# the marker `want` at place p: the place after it, or the unset after an error
+define "lift.expect" taking toks, n, p, st and want
+  if the p is at least the n
+    do "lift.fail" with the st, 1, 0, 0 and 0 as done
+    give back the unset
+  calculate the p times 2 as spot
+  do "cache.get16" with the toks and the spot as v
+  if the v is less than the want
+    do "lift.fail" with the st, 3, the v, the want and 0 as done
+    give back the unset
+  if the v is more than the want
+    do "lift.fail" with the st, 3, the v, the want and 0 as done
+    give back the unset
+  calculate the p plus 1 as after
+  give back the after
+
+# one unit and its children, read from place p; the records of the units are in st (20 bytes each, in the order of reading: code from, code to, strings from, strings to, children); word 16 is the number of units; gives the place after the last child
+define "lift.units" taking toks, n, p and st
+  do "cache.get32" with the st and 28 as ubase
+  do "cache.get32" with the st and 32 as sbase
+  remember 0 as sp
+  remember 0 as count
+  remember 1 as todo
+  remember 1 as going
+  repeat while the going is 1
+    if the todo is 1
+      remember 0 as todo
+      calculate the count times 20 as ur
+      calculate the ubase plus the ur as ur
+      do "lift.bytes until" with the toks, the n, the p, the st and 1 as q
+      if the q is missing, give back the unset
+      do "cache.put32" with the st, the ur and the p as done
+      calculate the ur plus 4 as ur2
+      do "cache.put32" with the st, the ur2 and the q as done
+      do "lift.expect" with the toks, the n, the q, the st and 261 as p2
+      if the p2 is missing, give back the unset
+      do "lift.bytes until" with the toks, the n, the p2, the st and 2 as q2
+      if the q2 is missing, give back the unset
+      calculate the ur plus 8 as ur3
+      calculate the ur plus 12 as ur4
+      calculate the ur plus 16 as ur5
+      do "cache.put32" with the st, the ur3 and the p2 as done
+      do "cache.put32" with the st, the ur4 and the q2 as done
+      do "cache.put32" with the st, the ur5 and 0 as done
+      if the q2 is more than the p2
+        calculate the q2 minus 1 as lastp
+        calculate the lastp times 2 as spot
+        do "cache.get16" with the toks and the spot as lastv
+        if the lastv is more than 0
+          do "lift.fail" with the st, 6, 0, 0 and 0 as done
+          give back the unset
+      if the sp is more than 0
+        calculate the sp minus 1 as below
+        calculate the below times 4 as step
+        calculate the sbase plus the step as sspot
+        do "cache.get32" with the st and the sspot as parent
+        calculate the parent times 20 as pr
+        calculate the ubase plus the pr as pr
+        calculate the pr plus 16 as pr
+        do "cache.get32" with the st and the pr as kids
+        calculate the kids plus 1 as kids
+        do "cache.put32" with the st, the pr and the kids as done
+      calculate the sp times 4 as step
+      calculate the sbase plus the step as sspot
+      do "cache.put32" with the st, the sspot and the count as done
+      calculate the sp plus 1 as sp
+      calculate the count plus 1 as count
+      remember the q2 as p
+    otherwise
+      remember 0 as sub
+      if the p is less than the n
+        calculate the p times 2 as spot
+        do "cache.get16" with the toks and the spot as v
+        if the v is 262
+          remember 1 as sub
+      if the sub is 1
+        calculate the p plus 1 as p
+        remember 1 as todo
+      otherwise
+        calculate the sp minus 1 as sp
+        if the sp is 0
+          remember 0 as going
+        otherwise
+          do "lift.expect" with the toks, the n, the p, the st and 263 as p3
+          if the p3 is missing, give back the unset
+          remember the p3 as p
+  do "cache.put32" with the st, 16 and the count as done
+  give back the p
+
+# the Rust message of the error in st
+define "lift.message" taking tbl, toks and st
+  do "cache.get32" with the st and 0 as code
+  do "cache.get32" with the st and 4 as a
+  do "cache.get32" with the st and 8 as b
+  do "cache.get32" with the st and 12 as c
+  if the code is 1, give back "output ends too early"
+  if the code is 6, give back "string list does not end with a zero byte"
+  if the code is 7, give back "output must start with <BIN>, <FIX> or <ASK>"
+  if the code is 8, give back "tokens after <END>"
+  if the code is 2
+    do "lift.decimal" with the a as num
+    do "join of" with "unexpected marker token " and the num as left
+    do "join of" with the left and " inside bytes" as msg
+    give back the msg
+  if the code is 3
+    remember "STR" as want
+    if the b is 263
+      remember "ENDSUB" as want
+    if the b is 258
+      remember "BIN" as want
+    if the b is 264
+      remember "END" as want
+    do "lift.decimal" with the a as num
+    do "join of" with "expected <" and the want as left
+    do "join of" with the left and ">, found token " as left
+    do "join of" with the left and the num as msg
+    give back the msg
+  if the code is 4
+    do "lift.decimal" with the a as num
+    do "join of" with "unknown bytes at " and the num as left
+    do "join of" with the left and ": " as left
+    calculate the b plus 8 as far
+    if the far is more than the c
+      remember the c as far
+    do "lift.hex" with the toks, the b and the far as hx
+    do "join of" with the left and the hx as msg
+    give back the msg
+  do "lift.decimal" with the a as num
+  do "lift.name" with the tbl and the b as nb
+  do "lift.name" with the tbl and the c as nc
+  do "join of" with "ambiguous at " and the num as left
+  do "join of" with the left and ": " as left
+  do "join of" with the left and the nb as left
+  do "join of" with the left and " " as left
+  do "join of" with the left and the nc as msg
+  give back the msg
+
+define "lift.error" taking tbl, toks and st
+  do "lift.message" with the tbl, the toks and the st as msg
+  do "join of" with "ERR " and the msg as text
+  give back the text
+
+# writes the text and a line feed at the place in word 40 of st, and moves that place on
+define "lift.put" taking out, st and text
+  do "cache.get32" with the st and 40 as pos
+  remember the length of the text as len
+  copy the len bytes from 0 of text to the pos of out
+  calculate the pos plus the len as pos
+  put the byte 10 at the pos of out
+  calculate the pos plus 1 as pos
+  do "cache.put32" with the st, 40 and the pos as done
+  give back 1
+
+# the rows of unit u: 1 when it lifts, else 0 and the error is in st
+define "lift.unit rows" taking tbl, toks, st, out and u
+  do "lift.ops" with the tbl, the toks, the st and the u as ok
+  if the ok is 0, give back 0
+  do "cache.get32" with the st and 28 as ubase
+  do "cache.get32" with the st and 36 as obase
+  do "cache.get32" with the st and 24 as nops
+  calculate the u times 20 as ur
+  calculate the ubase plus the ur as ur
+  calculate the ur plus 8 as ur3
+  calculate the ur plus 12 as ur4
+  calculate the ur plus 16 as ur5
+  do "cache.get32" with the st and the ur3 as sb
+  do "cache.get32" with the st and the ur4 as se
+  do "cache.get32" with the st and the ur5 as kids
+  remember 0 as nstr
+  remember the sb as j
+  repeat while the j is less than the se
+    calculate the j times 2 as spot
+    do "cache.get16" with the toks and the spot as v
+    if the v is 0
+      calculate the nstr plus 1 as nstr
+    calculate the j plus 1 as j
+  do "lift.decimal" with the nops as t1
+  do "lift.decimal" with the nstr as t2
+  do "lift.decimal" with the kids as t3
+  do "join of" with "U " and the t1 as head
+  do "join of" with the head and " " as head
+  do "join of" with the head and the t2 as head
+  do "join of" with the head and " " as head
+  do "join of" with the head and the t3 as head
+  do "lift.put" with the out, the st and the head as done
+  if the nops is 0
+    do "lift.put" with the out, the st and "." as done
+  otherwise
+    do "cache.get32" with the st and 40 as pos
+    remember 0 as i
+    repeat while the i is less than the nops
+      calculate the i times 4 as step
+      calculate the obase plus the step as spot
+      do "cache.get32" with the st and the spot as k
+      do "lift.name" with the tbl and the k as name
+      remember the length of the name as nl
+      copy the nl bytes from 0 of name to the pos of out
+      calculate the pos plus the nl as pos
+      calculate the i plus 1 as i
+      if the i is less than the nops
+        put the byte 32 at the pos of out
+        calculate the pos plus 1 as pos
+    put the byte 10 at the pos of out
+    calculate the pos plus 1 as pos
+    do "cache.put32" with the st, 40 and the pos as done
+  remember the sb as from
+  remember the sb as j
+  repeat while the j is less than the se
+    calculate the j times 2 as spot
+    do "cache.get16" with the toks and the spot as v
+    if the v is 0
+      do "lift.hex" with the toks, the from and the j as hx
+      do "join of" with "x" and the hx as row
+      do "lift.put" with the out, the st and the row as done
+      calculate the j plus 1 as from
+    calculate the j plus 1 as j
+  give back 1
+
+# the answer text for the tokens of one output of the model
+define "lift.output" taking tbl, toks and n
+  calculate the n plus 2 as m
+  calculate the m times 20 as usz
+  calculate the usz plus 64 as sbase
+  calculate the m times 4 as ssz
+  calculate the sbase plus the ssz as obase
+  calculate the obase plus the ssz as total
+  calculate the total plus 16 as total
+  make a buffer of the total bytes as st
+  do "cache.put32" with the st, 28 and 64 as done
+  do "cache.put32" with the st, 32 and the sbase as done
+  do "cache.put32" with the st, 36 and the obase as done
+  calculate the n times 80 as osz
+  calculate the osz plus 256 as osz
+  make a buffer of the osz bytes as out
+  if the n is 0
+    do "lift.fail" with the st, 1, 0, 0 and 0 as done
+    do "lift.error" with the tbl, the toks and the st as text
+    give back the text
+  do "cache.get16" with the toks and 0 as kind
+  remember "BIN" as head
+  remember the unset as p
+  if the kind is 258
+    do "lift.units" with the toks, the n, 1 and the st as p
+  if the kind is 259
+    do "lift.bytes until" with the toks, the n, 1, the st and 3 as q
+    if the q is missing
+      do "lift.error" with the tbl, the toks and the st as text
+      give back the text
+    do "lift.expect" with the toks, the n, the q, the st and 258 as q2
+    if the q2 is missing
+      do "lift.error" with the tbl, the toks and the st as text
+      give back the text
+    do "lift.hex" with the toks, 1 and the q as hx
+    do "join of" with "FIX x" and the hx as head
+    do "lift.units" with the toks, the n, the q2 and the st as p
+  if the kind is 260
+    do "lift.bytes until" with the toks, the n, 1, the st and 4 as q
+    if the q is missing
+      do "lift.error" with the tbl, the toks and the st as text
+      give back the text
+    do "lift.hex" with the toks, 1 and the q as hx
+    do "join of" with "ASK x" and the hx as head
+    remember the q as p
+  if the kind is less than 258
+    do "lift.fail" with the st, 7, 0, 0 and 0 as done
+    do "lift.error" with the tbl, the toks and the st as text
+    give back the text
+  if the kind is more than 260
+    do "lift.fail" with the st, 7, 0, 0 and 0 as done
+    do "lift.error" with the tbl, the toks and the st as text
+    give back the text
+  if the p is missing
+    do "lift.error" with the tbl, the toks and the st as text
+    give back the text
+  do "lift.expect" with the toks, the n, the p, the st and 264 as p3
+  if the p3 is missing
+    do "lift.error" with the tbl, the toks and the st as text
+    give back the text
+  if the p3 is less than the n
+    do "lift.fail" with the st, 8, 0, 0 and 0 as done
+    do "lift.error" with the tbl, the toks and the st as text
+    give back the text
+  do "lift.put" with the out, the st and the head as done
+  if the kind is 260
+    do "cache.get32" with the st and 40 as pos
+    calculate the pos minus 1 as last
+    do "part of" with the out, 0 and the last as text
+    give back the text
+  do "cache.get32" with the st and 16 as units
+  remember 0 as u
+  repeat while the u is less than the units
+    do "lift.unit rows" with the tbl, the toks, the st, the out and the u as ok
+    if the ok is 0
+      do "lift.error" with the tbl, the toks and the st as text
+      give back the text
+    calculate the u plus 1 as u
+  do "cache.get32" with the st and 40 as pos
+  calculate the pos minus 1 as last
+  do "part of" with the out, 0 and the last as text
+  give back the text
+
+# the tokens of a text of decimal numbers with a space between (a buffer of 2 bytes each)
+define "lift.tokens" taking text
+  remember the length of the text as len
+  calculate the len plus 2 as size
+  make a buffer of the size bytes as toks
+  remember 0 as count
+  remember 0 as value
+  remember 0 as inside
+  remember 0 as i
+  repeat while the i is less than the len
+    remember the byte at the i of text as c
+    if the c is more than 47
+      if the c is less than 58
+        calculate the value times 10 as value
+        calculate the value plus the c as value
+        calculate the value minus 48 as value
+        remember 1 as inside
+    if the c is 32
+      if the inside is 1
+        calculate the count times 2 as spot
+        do "cache.put16" with the toks, the spot and the value as done
+        calculate the count plus 1 as count
+        remember 0 as value
+        remember 0 as inside
+    calculate the i plus 1 as i
+  if the inside is 1
+    calculate the count times 2 as spot
+    do "cache.put16" with the toks, the spot and the value as done
+    calculate the count plus 1 as count
+  calculate the count times 2 as upto
+  do "part of" with the toks, 0 and the upto as out
+  give back the out

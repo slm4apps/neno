@@ -1,0 +1,93 @@
+ok naming of NENOW7
+ok the tiny model is valid
+ok d
+ok layers
+ok heads
+ok vocab
+ok ctx
+ok ff of 8
+ok ff of 64
+ok params
+ok tensors
+ok size
+ok tensor name
+ok tensor rows
+ok tensor cols
+ok tensor name
+ok tensor rows
+ok tensor cols
+ok tensor name
+ok tensor rows
+ok tensor cols
+ok tensor name
+ok tensor rows
+ok tensor cols
+ok tensor name
+ok tensor rows
+ok tensor cols
+ok tensor name
+ok tensor rows
+ok tensor cols
+ok tensor name
+ok tensor rows
+ok tensor cols
+ok tensor name
+ok tensor rows
+ok tensor cols
+ok tensor name
+ok tensor rows
+ok tensor cols
+ok tensor name
+ok tensor rows
+ok tensor cols
+ok tensor name
+ok tensor rows
+ok tensor cols
+ok offset 0
+ok offset 1
+ok offset 2
+ok offset 7
+ok offset 8
+ok offset 15
+ok weight 0 0
+ok weight 0 1
+ok weight 0 40
+ok weight 0 79
+ok weight 1 7
+ok weight 4 2
+ok weight 8 4
+ok weight 15 7
+ok fixed 0 0
+ok fixed 0 1
+ok fixed 0 40
+ok fixed 0 79
+ok fixed 1 7
+ok fixed 4 2
+ok fixed 8 4
+ok fixed 15 7
+ok fixed of zero
+ok fixed of one
+ok sign of a negative
+ok sign of a positive
+ok id of the tiny file
+ok no marker
+ok header too short
+ok heads 0
+ok heads 3
+ok ctx too big
+ok cut short
+ok NENOW1 naming
+ok NENOW1 is valid
+ok NENOW3 naming
+ok NENOW8 is no marker
+ok token 256
+ok token 258
+ok token 264
+ok token 97
+ok input tokens: 5 tokens
+ok input token 0 is CTX
+ok input token 1 is a
+ok input token 2 is b
+ok input token 3 is SRC
+ok input token 4 is x
+ok real model

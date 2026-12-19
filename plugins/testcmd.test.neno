@@ -1,0 +1,97 @@
+# Test of the testcmd plugin (the Rust tests of the earlier Rust shell's testcmd.rs, in Neno): the judge of a test run, the report and the finder of test files.
+use the test plugin
+use the testcmd plugin
+use the files plugin
+
+when the program starts
+  remember the unset as none
+  remember "ok a\nok b\ntest.done\n" as good
+
+  do "testcmd.judge" with the good, 0, 0, 1 and the none as f
+  do "testcmd.passed" with 0 as p
+  do "testcmd.failed" with 0 as n
+  do "test.same" with "a clean run: passed", the p and 2 as x
+  do "test.same" with "a clean run: failed", the n and 0 as x
+  do "test.same" with "a clean run: no failure text", the f and "" as x
+
+  do "testcmd.judge" with the good, 1, 0, 1 and the none as f
+  do "testcmd.failed" with 0 as n
+  do "test.same" with "exit code 1 fails once", the n and 1 as x
+  do "test.same" with "exit code 1 text", the f and "       the program ended with exit code 1\n" as x
+
+  do "testcmd.judge" with the good, 0, 5, 1 and the none as f
+  do "test.same" with "a timeout says how long", the f and "       it did not end within 5 s\n" as x
+
+  do "testcmd.judge" with "ok a\n", 0, 0, 1 and the none as f
+  do "testcmd.failed" with 0 as n
+  do "test.same" with "no test.done at the end fails", the n and 1 as x
+  do "test.same" with "no test.done at the end text", the f and "       it stopped before its end: the last line is not test.done\n" as x
+
+  do "testcmd.judge" with "test.done\n", 0, 0, 1 and the none as f
+  do "test.same" with "no checks", the f and "       it made no checks\n" as x
+
+  do "testcmd.judge" with "ok a\n", 0, 0, 0 and the none as f
+  do "testcmd.failed" with 0 as n
+  do "test.same" with "no kit and no expect file fails", the n and 1 as x
+
+  do "testcmd.judge" with "ok a\nbad sum\n  got 3\n  want 4\nok b\ntest.done\n", 0, 0, 1 and the none as f
+  do "testcmd.passed" with 0 as p
+  do "testcmd.failed" with 0 as n
+  do "test.same" with "a bad check: passed", the p and 2 as x
+  do "test.same" with "a bad check: failed", the n and 1 as x
+  do "test.same" with "a bad check shows what it got and wanted", the f and "       sum\n         got 3\n         want 4\n" as x
+
+  do "testcmd.judge" with "1\n2\n", 0, 0, 0 and "1\n2\n" as f
+  do "testcmd.failed" with 0 as n
+  do "test.same" with "expect: equal", the n and 0 as x
+  do "testcmd.judge" with "1\n", 0, 0, 0 and "1\n2\n" as f
+  do "testcmd.failed" with 0 as n
+  do "test.same" with "expect: a line missing", the n and 1 as x
+  do "test.same" with "expect: a line missing text", the f and "       line 2\n         got <no line>\n         want 2\n" as x
+  do "testcmd.judge" with "1\n2\n3\n", 0, 0, 0 and "1\n2\n" as f
+  do "testcmd.failed" with 0 as n
+  do "test.same" with "expect: a line too many", the n and 1 as x
+  do "testcmd.judge" with "", 0, 0, 0 and "" as f
+  do "testcmd.failed" with 0 as n
+  do "test.same" with "expect: an empty file", the n and 1 as x
+
+  do "testcmd.report" with "a.test.neno", 2, 1 and "       sum\n" as r
+  do "test.same" with "report of a failing file", the r and "FAIL a.test.neno: 2 passed, 1 failed\n       sum\n" as x
+  do "testcmd.report" with "b.test.neno", 3, 0 and "" as r
+  do "test.same" with "report of a good file", the r and "ok   b.test.neno: 3 passed, 0 failed\n" as x
+
+  do "testcmd.kit" with "use the args plugin\nuse the test plugin  \nwhen the program starts\n" as k
+  do "test.same" with "the test plugin is found", the k and 1 as x
+  do "testcmd.kit" with "use the args plugin\n" as k
+  do "test.same" with "no test plugin", the k and 0 as x
+
+  do "files.private" with "neno-testcmd" as dir
+  do "join of" with the dir and "/a" as sub
+  do "files.mkdir" with the sub and 493 as z
+  do "join of" with the dir and "/.git" as hidden
+  do "files.mkdir" with the hidden and 493 as z
+  do "join of" with the dir and "/target" as tdir
+  do "files.mkdir" with the tdir and 493 as z
+  do "join of" with the dir and "/b.test.neno" as f1
+  do "files.write atomic" with the f1, "x" and 1 as z
+  do "join of" with the sub and "/x.test.neno" as f2
+  do "files.write atomic" with the f2, "x" and 1 as z
+  do "join of" with the hidden and "/h.test.neno" as f3
+  do "files.write atomic" with the f3, "x" and 1 as z
+  do "join of" with the tdir and "/t.test.neno" as f4
+  do "files.write atomic" with the f4, "x" and 1 as z
+  do "join of" with the dir and "/plain.neno" as f5
+  do "files.write atomic" with the f5, "x" and 1 as z
+  do "testcmd.find" with the dir as found
+  do "join of" with the dir and "/a/x.test.neno\n" as w1
+  do "join of" with the dir and "/b.test.neno\n" as w2
+  do "join of" with the w1 and the w2 as want
+  do "test.same" with "the finder sorts and skips hidden folders and target", the found and the want as x
+  do "testcmd.find" with the f1 as one
+  do "join of" with the f1 and "\n" as want1
+  do "test.same" with "a file is its own test", the one and the want1 as x
+  do "join of" with the dir and "/none" as nofolder
+  do "testcmd.find" with the nofolder as nothing
+  do "test.missing" with "no such folder", the nothing as x
+  do "files.remove tree" with the dir as z
+  do "test.done" as x

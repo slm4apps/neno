@@ -1,0 +1,172 @@
+# groupdata: reads assets/native.txt and writes the group table of one target the way the linker (plugins/linker.neno) is given it (plan item G1; the format of tools/tests/linker/linker_test.py `request`, the part after the ops):
+# 4 bytes (little endian) number of groups; each group: its name (length, then the characters), its code (length, then the bytes), its loop place (4294967295 when none), the number of fill-in places; each place: position,
+# kind (length, characters), string number (4294967295 when none), encoding (length, characters). A group with an @ in its name is left out (the linker does not get them). The T line of the target starts the
+# part that is read; the next T line or the first R line ends it. The table is in the buffer gd_out; "gd.table" gives back its length.
+use the lockfile plugin
+
+make a buffer of 4194304 bytes as gd_out
+
+# writes the 32 bit number v at position at of gd_out
+define "gd.put32" taking at and v
+  calculate the v and bits 255 as b
+  put the byte the b at the at of gd_out
+  calculate the v shifted right by 8 as t
+  calculate the t and bits 255 as b
+  calculate the at plus 1 as q
+  put the byte the b at the q of gd_out
+  calculate the v shifted right by 16 as t
+  calculate the t and bits 255 as b
+  calculate the at plus 2 as q
+  put the byte the b at the q of gd_out
+  calculate the v shifted right by 24 as t
+  calculate the t and bits 255 as b
+  calculate the at plus 3 as q
+  put the byte the b at the q of gd_out
+  give back 0
+
+# the text, as its length and its characters, at position at of gd_out; gives back the position after it
+define "gd.puttext" taking at and text
+  remember the length of the text as n
+  do "gd.put32" with the at and the n as z
+  calculate the at plus 4 as q
+  if the n is more than 0
+    copy the n bytes from 0 of text to the q of gd_out
+  calculate the q plus the n as q
+  give back the q
+
+# the position of the next space in the line from position beg (the length of the line when there is none)
+define "gd.space" taking line and beg
+  remember the length of the line as n
+  remember the beg as i
+  repeat while the i is less than the n
+    if the byte at the i of line is 32, give back the i
+    calculate the i plus 1 as i
+  give back the n
+
+# field k of the line (counting from 0), fields are cut at single spaces
+define "gd.field" taking line and k
+  remember 0 as beg
+  remember 0 as seen
+  repeat while the seen is less than the k
+    do "gd.space" with the line and the beg as sp
+    calculate the sp plus 1 as beg
+    calculate the seen plus 1 as seen
+  do "gd.space" with the line and the beg as sp
+  do "part of" with the line, the beg and the sp as f
+  give back the f
+
+# the value of a hex digit character
+define "gd.nib" taking c
+  if the c is less than 58
+    calculate the c minus 48 as v
+    give back the v
+  calculate the c minus 87 as v
+  give back the v
+
+# a whole number written in decimal, or -1 (4294967295 as the linker is given it)
+define "gd.int" taking text
+  remember the byte at 0 of text as c0
+  if the c0 is 45, give back 4294967295
+  remember the length of the text as n
+  remember 0 as v
+  remember 0 as i
+  repeat while the i is less than the n
+    calculate the v times 10 as v
+    remember the byte at the i of text as c
+    calculate the v plus the c as v
+    calculate the v minus 48 as v
+    calculate the i plus 1 as i
+  give back the v
+
+# the code of a group: the length, then the bytes of the hex text, at position at of gd_out; gives back the position after it
+define "gd.code" taking at and hx
+  remember the length of the hx as hl
+  calculate the hl shifted right by 1 as n
+  do "gd.put32" with the at and the n as z
+  calculate the at plus 4 as q
+  remember 0 as k
+  repeat while the k is less than the n
+    calculate the k times 2 as p
+    remember the byte at the p of hx as c1
+    calculate the p plus 1 as p
+    remember the byte at the p of hx as c2
+    do "gd.nib" with the c1 as h1
+    do "gd.nib" with the c2 as h2
+    calculate the h1 times 16 as h1
+    calculate the h1 plus the h2 as h1
+    calculate the q plus the k as w
+    put the byte the h1 at the w of gd_out
+    calculate the k plus 1 as k
+  calculate the q plus the n as q
+  give back the q
+
+# 1 when the text has an @
+define "gd.has at" taking text
+  remember the length of the text as n
+  remember 0 as i
+  repeat while the i is less than the n
+    remember the byte at the i of text as c
+    if the c is 64, give back 1
+    calculate the i plus 1 as i
+  give back 0
+
+# the table of the target (its name) from the text of native.txt into gd_out; gives back its length
+define "gd.table" taking text and target
+  remember the length of the text as tlen
+  remember 0 as at
+  remember 0 as inside
+  remember 0 as skipping
+  remember 0 as groups
+  remember 4 as out
+  remember 0 as pat
+  remember 0 as places
+  repeat while the at is less than the tlen
+    do "lock.line end" with the text and the at as fin
+    do "part of" with the text, the at and the fin as line
+    calculate the fin plus 1 as at
+    remember the byte at 0 of line as kind
+    if the kind is 82
+      calculate the tlen plus 0 as at
+    if the kind is 84
+      do "gd.field" with the line and 1 as name
+      remember 0 as inside
+      if the name is the target
+        remember 1 as inside
+    if the kind is 71
+      if the inside is 1
+        if the pat is more than 0
+          do "gd.put32" with the pat and the places as z
+        remember 0 as pat
+        do "gd.field" with the line and 1 as name
+        do "gd.has at" with the name as skipping
+        if the skipping is 0
+          do "gd.field" with the line and 2 as hx
+          do "gd.field" with the line and 3 as lp
+          do "gd.puttext" with the out and the name as out
+          do "gd.code" with the out and the hx as out
+          do "gd.int" with the lp as lv
+          do "gd.put32" with the out and the lv as z
+          calculate the out plus 4 as pat
+          calculate the out plus 8 as out
+          calculate the groups plus 1 as groups
+          remember 0 as places
+    if the kind is 79
+      if the inside is 1
+        if the skipping is 0
+          do "gd.field" with the line and 1 as ps
+          do "gd.field" with the line and 2 as kd
+          do "gd.field" with the line and 3 as si
+          do "gd.field" with the line and 4 as en
+          do "gd.int" with the ps as pv
+          do "gd.put32" with the out and the pv as z
+          calculate the out plus 4 as out
+          do "gd.puttext" with the out and the kd as out
+          do "gd.int" with the si as sv
+          do "gd.put32" with the out and the sv as z
+          calculate the out plus 4 as out
+          do "gd.puttext" with the out and the en as out
+          calculate the places plus 1 as places
+  if the pat is more than 0
+    do "gd.put32" with the pat and the places as z
+  do "gd.put32" with 0 and the groups as z
+  give back the out

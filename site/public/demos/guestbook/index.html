@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#FF5A1F" />
+    <title>Wall, a guestbook whose server runs in your browser (Neno)</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23FF5A1F'/%3E%3Cpath d='M9 8h12a2 2 0 0 1 2 2v14H11a2 2 0 0 1-2-2zM13 13h6M13 17h4' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+    <style>
+      :root { --ink:#15130F; --paper:#F6F1E7; --card:#fff; --muted:#6d675c; --accent:#FF5A1F; --line:#e3dccd; }
+      @media (prefers-color-scheme: dark) { :root { --ink:#F6F1E7; --paper:#15130F; --card:#1f1c17; --muted:#b4ad9f; --line:#37322a; } }
+      * { box-sizing: border-box; }
+      body { margin:0; background:var(--paper); color:var(--ink); font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif; }
+      main { max-width:42rem; margin:0 auto; padding:1.2rem 1rem 4rem; }
+      h1 { font-size:2rem; margin:.2rem 0 .2rem; letter-spacing:-.02em; }
+      .lead { color:var(--muted); margin:0 0 1rem; }
+      .here { border:2px solid var(--accent); border-radius:14px; padding:.9rem 1rem; background:var(--card); margin:0 0 1.2rem; }
+      .here strong { display:block; font-size:1.1rem; }
+      .here small { display:block; color:var(--muted); margin-top:.3rem; }
+      form { display:grid; gap:.6rem; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:1rem; }
+      label { font-weight:600; font-size:.9rem; }
+      input, textarea { width:100%; font:inherit; padding:.55rem .7rem; border-radius:9px; border:1px solid var(--line); background:var(--paper); color:var(--ink); }
+      button { font:inherit; font-weight:700; cursor:pointer; border:0; border-radius:10px; padding:.6rem 1rem; background:var(--accent); color:#fff; }
+      button.quiet { background:transparent; color:var(--muted); border:1px solid var(--line); padding:.2rem .6rem; font-weight:600; font-size:.8rem; }
+      .err { color:#c0301a; min-height:1.4em; font-size:.9rem; margin:0; }
+      ul { list-style:none; padding:0; margin:1.2rem 0; display:grid; gap:.7rem; }
+      li { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:.8rem 1rem; }
+      li .who { font-weight:700; } li .when { color:var(--muted); font-size:.8rem; margin-left:.4rem; }
+      li p { margin:.3rem 0 .4rem; white-space:pre-wrap; overflow-wrap:anywhere; }
+      .empty { color:var(--muted); text-align:center; padding:1.2rem; }
+      .stat { font:12px/1.5 ui-monospace,Menlo,Consolas,monospace; color:var(--muted); background:var(--card); border:1px dashed var(--line); border-radius:10px; padding:.5rem .7rem; margin-top:1rem; }
+      details { margin-top:1.2rem; } summary { cursor:pointer; font-weight:700; }
+      pre { overflow:auto; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:.8rem; font-size:.85rem; }
+      a { color:var(--accent); }
+    </style>
+    <script src="/neno/config.js"></script>
+    <script src="/neno/demo-shim.js" data-app="guestbook"></script>
+  </head>
+  <body>
+    <main>
+      <h1>Wall</h1>
+      <p class="lead">A guestbook. Sign it, reload the page, your words are still there.</p>
+      <div class="here" data-neno-own-notice>
+        <strong>This server runs in your browser.</strong>
+        There is no server behind this page. The program that answers is a real Neno 0.2 server: a small Linux file, written as fifteen English lines and built by the Neno model. This page runs it in JavaScript and hands it each request. The entries are kept on this device only.
+        <small id="where">Starting the server&hellip;</small>
+      </div>
+      <form id="f" autocomplete="off">
+        <div><label for="n">Your name</label><input id="n" name="name" maxlength="40" /></div>
+        <div><label for="m">Message</label><textarea id="m" name="message" rows="3" maxlength="400"></textarea></div>
+        <p class="err" id="err" role="alert"></p>
+        <div><button type="submit">Sign the wall</button></div>
+      </form>
+      <ul id="list" aria-live="polite"></ul>
+      <p><button class="quiet" id="reset" type="button">Forget everything on this device</button></p>
+      <div class="stat" id="stat">No request yet.</div>
+      <details>
+        <summary>The whole server, in English</summary>
+        <pre>serve on port 8084
+
+there is a table entries with name, message, created as a time
+
+when someone GETs /api/entries
+  find all the entries in entries
+  sort the entries by id descending
+  reply with the entries as JSON
+
+when someone POSTs /api/entries
+  the body must have a name and a message
+  add it to entries
+  reply 201 with the new entry as JSON
+
+when someone DELETEs /api/entries/:id
+  find the entry in entries whose id is the id in the path
+  if there is none, reply 404 with "no such entry"
+  remove the entry
+  reply 204</pre>
+        <p>Build it yourself: <code>neno build guestbook.neno --target linux-arm64</code>. The file <code>/neno/run/guestbook.elf</code> on this site is that build. <a href="guestbook.neno">guestbook.neno</a></p>
+      </details>
+      <p><a href="/neno/#demos">Back to the Neno demos</a></p>
+    </main>
+    <script>
+      (function () {
+        var list = document.getElementById('list'), err = document.getElementById('err'), stat = document.getElementById('stat'), where = document.getElementById('where');
+        function say(m, p, r) {
+          var n = window.NENO_LAST || {};
+          stat.textContent = m + ' ' + p + '  ->  ' + r.status + (n.insns ? '   ' + n.insns.toLocaleString('en') + ' machine instructions, ' + n.ms + ' ms' : '');
+        }
+        function api(method, path, body) {
+          var init = { method: method };
+          if (body) { init.headers = { 'Content-Type': 'application/json' }; init.body = JSON.stringify(body); }
+          return fetch('/api' + path, init).then(function (r) { say(method, '/api' + path, r); return r; });
+        }
+        function render(items) {
+          list.textContent = '';
+          if (!items.length) { var e = document.createElement('li'); e.className = 'empty'; e.textContent = 'Nobody has signed yet. Be the first.'; list.appendChild(e); return; }
+          items.forEach(function (it) {
+            var li = document.createElement('li'), who = document.createElement('span'), when = document.createElement('span'), p = document.createElement('p'), b = document.createElement('button');
+            who.className = 'who'; who.textContent = it.name; when.className = 'when';
+            var d = new Date(it.created); when.textContent = isNaN(d) ? '' : d.toLocaleString();
+            p.textContent = it.message; b.className = 'quiet'; b.type = 'button'; b.textContent = 'Delete';
+            b.addEventListener('click', function () { api('DELETE', '/entries/' + it.id).then(load); });
+            li.appendChild(who); li.appendChild(when); li.appendChild(p); li.appendChild(b); list.appendChild(li);
+          });
+        }
+        function load() { return api('GET', '/entries').then(function (r) { return r.json(); }).then(render).catch(function () { err.textContent = 'The server did not answer.'; }); }
+        document.getElementById('f').addEventListener('submit', function (ev) {
+          ev.preventDefault(); err.textContent = '';
+          var name = document.getElementById('n').value.trim(), message = document.getElementById('m').value.trim();
+          var body = {}; if (name) body.name = name; if (message) body.message = message;
+          api('POST', '/entries', body).then(function (r) {
+            if (r.status === 201) { document.getElementById('m').value = ''; return load(); }
+            return r.text().then(function (t) { err.textContent = 'The Neno server says: ' + t; });
+          });
+        });
+        document.getElementById('reset').addEventListener('click', function () { window.nenoReset().then(function () { location.reload(); }); });
+        window.addEventListener('neno-served', function () { where.textContent = 'Answered here, in this page (' + (window.NENO_LAST.transport === 'sw' ? 'through a service worker' : 'inside the page') + ').'; });
+        window.nenoHostReady.then(function (m) {
+          if (m === 'offline') { where.textContent = 'This browser cannot run it (it needs BigInt and typed arrays).'; return; }
+          load();
+        });
+      })();
+    </script>
+  </body>
+</html>

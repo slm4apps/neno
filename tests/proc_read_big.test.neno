@@ -1,0 +1,46 @@
+# FOUND FAULT (19 Dec 2026): `proc.read all` made a new buffer for every 4,096-byte read and the old ones stayed until the phrase ended,
+# so the memory held grew with the square of the output (a 10 MB output took about 12 GB, the 11 GB process of the 19 Dec test). Now one buffer that grows by 4 times.
+# This test reads 50 MB (52,428,800 bytes) of child output and checks the length and the bytes. tests/proc_read_memory.sh runs it and checks that the resident memory
+# stays under 3 times the size (measured 2.7: the buffer that grows is zeroed whole and the result is one exact copy) (and kills it at 2 GB). The child is written to be read first and waited for after (a pipe holds 64 KiB, so a wait first would block).
+use the test plugin
+use the proc plugin
+use the bytes plugin
+
+when the program starts
+  do "proc.pipe" with 0 as rfd
+  do "proc.pipe out" with 0 as wfd
+  do "proc.spawn" with "/bin/sh", "-c\nyes aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa | head -c 52428800", 0 and the wfd as pid
+  do "proc.close" with the wfd as z
+  do "proc.read all" with the rfd as said
+  do "proc.close" with the rfd as z2
+  do "proc.wait" with the pid as code
+  do "test.same" with "the child ended well", the code and 0 as x
+  remember the length of the said as len
+  do "test.same" with "all 50 MB were read", the len and 52428800 as x
+  remember the byte at 0 of said as byte0
+  do "test.same" with "the first byte is a", the byte0 and 97 as x
+  remember the byte at 63 of said as byte63
+  do "test.same" with "the 64th byte is a newline", the byte63 and 10 as x
+  remember the byte at 4095 of said as byte4095
+  do "test.same" with "a byte at a 4 KiB edge is a newline", the byte4095 and 10 as x
+  remember the byte at 65535 of said as byte65535
+  do "test.same" with "a byte at the 64 KiB edge is a newline", the byte65535 and 10 as x
+  remember the byte at 262143 of said as byte262143
+  do "test.same" with "a byte at the first growth edge is a newline", the byte262143 and 10 as x
+  remember the byte at 33554431 of said as bytemid
+  do "test.same" with "a byte in the middle is a newline", the bytemid and 10 as x
+  remember the byte at 52428799 of said as bytelast
+  do "test.same" with "the bytelast byte is a newline", the bytelast and 10 as x
+  remember the byte at 52428798 of said as bytepre
+  do "test.same" with "the one before is a", the bytepre and 97 as x
+
+  do "proc.pipe" with 0 as rfd2
+  do "proc.pipe out" with 0 as wfd2
+  do "proc.spawn" with "/bin/sh", "-c\ntrue", 0 and the wfd2 as pid2
+  do "proc.close" with the wfd2 as z3
+  do "proc.read all" with the rfd2 as none
+  do "proc.close" with the rfd2 as z4
+  do "proc.wait" with the pid2 as code2
+  remember the length of the none as nlen
+  do "test.same" with "no output is an empty text", the nlen and 0 as x
+  do "test.done" as x

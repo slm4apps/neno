@@ -1,0 +1,49 @@
+# Model gap (d): the name after `as` in `round V to N decimals as NAME` is misread (the model writes another name or a part of it).
+# Names are what a user would pick: words, words with an underscore, the runtime phrase locals (total, out, shown), and short names.
+# Expected to FAIL (some of them) with the 0.2.0 model; the data fix is more round rows with varied value kinds and result names.
+use the test plugin
+
+when the program starts
+  # case round-rounded
+  remember "2.345" as t
+  round the t to 2 decimals as rounded
+  do "test.same" with "result named rounded", the rounded and "2.35" as x
+
+  # case round-price-shown
+  remember "19.994" as price
+  round the price to 2 decimals as shown_price
+  do "test.same" with "result named shown_price", the shown_price and "19.99" as x
+
+  # case round-total
+  remember "7.125" as amount
+  round the amount to 1 decimal as total
+  do "test.same" with "result named total", the total and "7.1" as x
+
+  # case round-out
+  remember "3.14159" as pi
+  round the pi to 3 decimals as out
+  do "test.same" with "result named out", the out and "3.142" as x
+
+  # case round-result
+  remember "1.005" as v
+  round the v to 2 decimals as result
+  do "test.same" with "result named result", the result and "1.01" as x
+
+  # case round-literal-text
+  round "9.876" to 1 decimal as nearest
+  do "test.same" with "rounding a text literal", the nearest and "9.9" as x
+
+  # case round-use-after
+  remember "2.5" as base
+  round the base to 0 decimals as whole
+  calculate the whole plus 1 as next_whole
+  do "test.same" with "the rounded name is used on the next line", the next_whole and 4 as x
+
+  # case round-two-results
+  remember "4.567" as a
+  round the a to 2 decimals as first_round
+  round the a to 1 decimal as second_round
+  do "test.same" with "two rounded names", the first_round and "4.57" as x
+  do "test.same" with "second rounded name", the second_round and "4.6" as x
+
+  do "test.done" as x

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Links the Units of the reference compiler (tools/refc/refc.py) with the fixed groups of groups.py: every op is its group, the data words are filled from the unit's
 string list in order of appearance (and from the unit's structure for block distances, frame sizes, hidden slots), child units are laid inline.
-Test use (Mac, arm64): link.py test [name ...]   builds each plugins02 test (bytes crypto json text login by default) as a dylib, runs it
-natively and compares the log lines with plugins02/NAME.expect. log_pop is the memory buffer test group there (the real group needs the Linux write call)."""
+Test use (Mac, arm64): link.py test [name ...]   builds each plugins test (bytes crypto json text login by default) as a dylib, runs it
+natively and compares the log lines with plugins/NAME.expect. log_pop is the memory buffer test group there (the real group needs the Linux write call)."""
 import time, ctypes, os, re, shutil, struct, subprocess, sys, tempfile
 from pathlib import Path
 HERE = Path(__file__).resolve().parent
@@ -37,14 +37,15 @@ def unesc(b):
     return bytes(out)
 
 
-# The system calls the Neno sources use (plugins02/*.neno, tools/native/*.neno), by name: the call number of each target. The source writes the Linux arm64 number today; for another target the linker
+# The system calls the Neno sources use (plugins/*.neno, tools/native/*.neno), by name: the call number of each target. The source writes the Linux arm64 number today; for another target the linker
 # puts that target's number in the data word of the call (a data word only, the group is the same). A source that writes the NAME instead (`ask the system for call "openat" with ...`) needs no table of numbers
 # in the source at all. macOS (no accept4, no ppoll, no clock_gettime, no getrandom call of this number set): see CALLS_MAC_NOTES.
 CALLS = {"dup": (23, 32, 41), "unlinkat": (35, 263, 472), "renameat": (38, 264, 465), "openat": (56, 257, 463), "close": (57, 3, 6), "read": (63, 0, 3), "write": (64, 1, 4), "ppoll": (73, 271, None),
          "fsync": (82, 74, 95), "clock_gettime": (113, 228, None), "socket": (198, 41, 97), "bind": (200, 49, 104), "listen": (201, 50, 106), "getsockname": (204, 51, 32), "recvfrom": (207, 45, 29),
-         "setsockopt": (208, 54, 105), "accept4": (242, 288, None), "getrandom": (278, 318, 563), "exit_group": (94, 231, 1),
-         "ioctl": (29, 16, 54), "nanosleep": (101, 35, None)}
-MAC_ONLY = {93: "select", 500: "getentropy"}     # calls Linux arm64 has no equal for: a NAME.macos.neno file writes the Mac number itself
+         "setsockopt": (208, 54, 105), "accept4": (242, 288, 30), "getrandom": (278, 318, 500), "exit_group": (94, 231, 1),
+         "ioctl": (29, 16, 54), "nanosleep": (101, 35, None),
+         "getpid": (172, 39, 20), "clone": (220, 56, 2), "execve": (221, 59, 59), "wait4": (260, 61, 7), "kill": (129, 62, 37), "pipe2": (59, 293, 42), "dup2": (24, 33, 90), "mmap": (222, 9, 197), "munmap": (215, 11, 73), "pselect6": (72, 270, 93), "sysctl": (202, 202, 202), "getdents64": (61, 217, 344), "newfstatat": (79, 262, 470), "readlinkat": (78, 267, 473), "mkdirat": (34, 258, 475), "symlinkat": (36, 266, 474), "fcntl": (25, 72, 92), "setpgid": (154, 109, 82), "gettimeofday": (169, 96, 116), "connect": (203, 42, 98), "chdir": (49, 80, 12)}
+MAC_ONLY = {93: "select", 230: "poll", 500: "getentropy"}     # calls Linux arm64 has no equal for: a NAME.macos.neno file writes the Mac number itself
 CALL_COL = {"linux-arm64": 0, "linux-x86": 1, "macos-arm64": 2}
 def call_number(s):
     """the number of the call written in the source (a Linux arm64 number or a name) on the target"""
@@ -509,8 +510,8 @@ def run_native(lib, entry):
 def stage(name, folder, seen=None):
     seen = set() if seen is None else seen
     if name in seen: return
-    seen.add(name); shutil.copy(ROOT / "plugins02" / f"{name}.neno", folder / f"{name}.neno")
-    for line in (ROOT / "plugins02" / f"{name}.neno").read_text().splitlines():
+    seen.add(name); shutil.copy(ROOT / "plugins" / f"{name}.neno", folder / f"{name}.neno")
+    for line in (ROOT / "plugins" / f"{name}.neno").read_text().splitlines():
         m = re.match(r"^use the ([a-z][a-z0-9_]*) plugin\s*$", line)
         if m: stage(m[1], folder, seen)
 
@@ -520,12 +521,12 @@ def test(names):
     for n in names:
         d = Path(tempfile.mkdtemp(prefix="neno-native-"))
         (d / "plugins").mkdir(); stage(n, d / "plugins")
-        (d / "test.neno").write_text((ROOT / "plugins02" / f"{n}.test.neno").read_text())
+        (d / "test.neno").write_text((ROOT / "plugins" / f"{n}.test.neno").read_text())
         blocks = refc.compile_source((d / "test.neno").read_text(), path=d / "test.neno")
         vals = HERE / "values.neno"
         if vals.exists(): blocks += refc.compile_source(vals.read_text())
         have = {b.unit.strings[0] for b in blocks if b.unit.ops[0] == "d_define"}
-        blocks += [b for b in refc.compile_source((ROOT / "plugins02" / "bytes.neno").read_text()) if b.unit.strings[0] not in have]      # the phrases behind the built in word ops v_part, v_position, v_find_one_of, v_find_not_one_of
+        blocks += [b for b in refc.compile_source((ROOT / "plugins" / "bytes.neno").read_text()) if b.unit.strings[0] not in have]      # the phrases behind the built in word ops v_part, v_position, v_find_one_of, v_find_not_one_of
         starts = [b for b in blocks if b.unit.ops[0] == "d_start"]
         order = [b for b in blocks if b.unit.ops[0] == "d_define"] + starts
         try:
@@ -534,7 +535,7 @@ def test(names):
             print(f"{n}: LINK FAIL {str(e)[:300]}"); tot[n] = (0, 0); continue
         lib = load_native(blob)
         text, how = run_native(lib, L.phr.get("\0main", L.phr.get("\0start"))); out = text.splitlines()
-        exp = (ROOT / "plugins02" / f"{n}.expect").read_text().splitlines()
+        exp = (ROOT / "plugins" / f"{n}.expect").read_text().splitlines()
         ok = sum(1 for a, b in zip(out, exp) if a == b)
         first = next((i for i, (a, b) in enumerate(zip(out, exp)) if a != b), None)
         print(f"{n}: {ok} of {len(exp)} lines equal (native output lines {len(out)}, {how}); blob {len(blob)} bytes; unresolved phrase calls: {sorted(L.missing) or 'none'}" +

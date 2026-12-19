@@ -35,15 +35,15 @@ You do not need to clone this repository. One command installs Neno:
 curl -fsSL https://raw.githubusercontent.com/slm4apps/neno/main/install.sh | sh
 ```
 
-Neno 0.2 runs on Linux on arm64 and Linux on x86-64. You need `curl` (or
+Neno 0.2.1 builds and runs on a Mac with Apple silicon, on Linux on arm64 and on Linux on x86-64. You need `curl` (or
 `wget`) and `tar`, nothing else: no C compiler and no Rust. On Windows, run it inside WSL (Ubuntu) and
 use the same command there.
 
 The installer asks nothing and needs no admin rights. It downloads the program for your system from the
-GitHub release and the model (about 2 MB) from
+GitHub release (a download of about 1.1 MB; the `neno` program in it is 2.7 MB on arm64 and 3.0 MB on x86-64) and the model (about 2 MB) from
 [Hugging Face](https://huggingface.co/slm4apps/Neno), and checks the sha256 of both. It puts `neno`, the
-sandbox tools, the examples and the model in `~/.neno`, links `neno` into `~/.local/bin` and adds that
-folder to your PATH (one line in `~/.zshrc`, `~/.bash_profile` or `~/.bashrc`).
+sandbox tools, the examples and the model in `~/.neno/versions/0.2.1/`, makes that the active version, links `neno` into
+`~/.local/bin` and adds that folder to your PATH (one line in `~/.zshrc`, `~/.bash_profile` or `~/.bashrc`).
 
 Open a new terminal window, then build the example and run it for 15 seconds:
 
@@ -65,10 +65,29 @@ working app (`app.neno`, a page in `public/`, a README and a `.gitignore`). `nen
 scratch folder when `bwrap` (bubblewrap) is installed and allowed; without it only the time limit and
 the scratch folder apply, and the network is not restricted. `neno help` says the same.
 
+### Updates and versions
+
+Versions sit side by side, so an update never takes away the one you have. `neno update` installs the latest release beside the
+others (checking the sha256 of the download against the release's `SHA256SUMS`), switches to it and prints what changed. Nothing updates by itself; after a build,
+at most once a day, one line tells you when a newer release exists (`NENO_NO_UPDATE_CHECK=1` turns it off).
+
+```
+neno update              # latest release
+neno update --to 0.2.0   # a given version
+neno versions            # installed and available
+neno use 0.2.0           # switch to an installed version
+neno remove 0.2.0        # delete one (not the active one)
+```
+
+A project is pinned to the Neno version and model of its first build (the first line of `app.neno.lock`), so it keeps
+building with that version after you update: `neno build --repin` moves the pin on purpose. Install a version straight away with
+`curl -fsSL https://raw.githubusercontent.com/slm4apps/neno/main/install.sh | sh -s -- --version 0.2.1`.
+What is supported and for how long: [`docs/support.md`](docs/support.md).
+
 <details>
 <summary>Other ways to install</summary>
 
-Build from a clone (needs Rust):
+Install from a clone (needs a `neno` program built by Neno: `--shell-archive FILE.tar.gz`, or `NENO_RELEASE_DIR`, the folder `tools/release/build.neno` writes):
 
 ```
 git clone https://github.com/slm4apps/neno
@@ -77,7 +96,7 @@ cd neno
 ```
 
 `./install.sh --model PATH/TO/MODEL.nmw` installs a model file you give it. Otherwise the installer
-downloads `neno.nmw` from [huggingface.co/slm4apps/Neno](https://huggingface.co/slm4apps/Neno) (tag v0.2.0)
+downloads `neno.nmw` from [huggingface.co/slm4apps/Neno](https://huggingface.co/slm4apps/Neno) (tag v0.2.1)
 and checks its sha256.
 
 Other settings:
@@ -85,11 +104,13 @@ Other settings:
 | Setting | Effect |
 |---|---|
 | `NENO_HOME` | install folder instead of `~/.neno` |
+| `NENO_VERSION` | install this version (the same as `--version X.Y.Z`) |
+| `NENO_NO_UPDATE_CHECK=1` | no "newer release" line after a build |
 | `NENO_NO_MODIFY_PATH=1` | leave your shell files alone |
 | `NENO_MODEL` | model file for one command |
 | `--model PATH` | model file for one command (`neno build`, `neno run`) |
 
-[`tools/release/bundle.sh`](tools/release/bundle.sh) builds the bundle of each system that the one-line command downloads (`neno-0.2.0-linux-arm64.tar.gz`, `neno-0.2.0-linux-x86_64.tar.gz`).
+[`tools/release/bundle.sh`](tools/release/bundle.sh) builds the bundle of each system that the one-line command downloads (`neno-0.2.1-linux-arm64.tar.gz`, `neno-0.2.1-linux-x86_64.tar.gz`, `neno-0.2.1-macos-arm64.tar.gz`).
 
 To remove Neno:
 
@@ -97,7 +118,7 @@ To remove Neno:
 curl -fsSL https://raw.githubusercontent.com/slm4apps/neno/main/install.sh | sh -s -- --uninstall
 ```
 
-From a clone: `./install.sh --uninstall`. It removes the link, the install in `~/.neno` (your model
+From a clone: `./install.sh --uninstall`. It removes the link, every version in `~/.neno` (your model
 file too) and the PATH line it added.
 
 </details>
@@ -112,6 +133,10 @@ This is a build of [`examples/hello.neno`](examples/hello.neno), line by line:
 
 <img src="docs/img/build.svg" alt="A build of examples/hello.neno: three source lines on the left, the line the tool prints for each, and the bytes the model wrote on the right." width="800">
 
+One program runs on every platform. The language and the model are the same everywhere; each platform adds only its system calls and its program file:
+
+<img src="docs/img/platforms.svg" alt="One Neno program on three platforms: your English, the model writes the machine code, one list of operations; then Linux on ARM, macOS on Apple silicon and Linux on x86-64 each add their own system calls and program file." width="800">
+
 ## What you can build
 
 - Routes, JSON replies, path and query parameters, validation of request bodies.
@@ -121,8 +146,8 @@ This is a build of [`examples/hello.neno`](examples/hello.neno), line by line:
 - Loops and values: `repeat while`, `for each X in the LIST`, `remember V as NAME`, tables `kept in memory`, and your own phrases with `define`, `give back` and `do`. Neno is Turing complete.
 - Exact decimals: `divided by`, `remainder` and `round V to N decimals as NAME`.
 - Plugins written in Neno: `use the NAME plugin`.
-- `neno build app.neno` writes a native Linux executable for this machine (arm64 or x86-64); `--target linux-arm64` or
-  `--target linux-x86` picks the other one.
+- `neno build app.neno` writes a native program for this machine (Linux on arm64 or x86-64, macOS on Apple silicon);
+  `--target linux-arm64`, `--target linux-x86` or `--target macos-arm64` picks another one.
 - `neno run app.neno` builds and runs the program on this machine, with a time limit.
 - `neno test` runs your `*.test.neno` files.
 - The same source, lock file, model and shell version give the same code for each statement.
@@ -168,7 +193,7 @@ A built program reads these environment variables once at startup. Every setting
 
 ## Roadmap
 
-Next is the Mac and a model trained for x86-64, then Windows, then apps of every kind on every platform.
+Next is a model trained for x86-64, then Windows, then apps of every kind on every platform.
 
 ![Neno roadmap](docs/img/roadmap.svg)
 
@@ -176,7 +201,7 @@ Details in [ROADMAP.md](ROADMAP.md), history in [CHANGELOG.md](CHANGELOG.md).
 
 ## Tests
 
-`make test` runs the Rust tests (`cargo test` in [`shell/`](shell/)).
+`make test` runs the Neno tests (`neno test` over [`tests/`](tests/) and [`plugins/`](plugins/)); it needs a `neno` program: `NENO=...`, or `NENO_RELEASE_DIR` (see `tests/run.sh`).
 
 ## Documentation
 
@@ -193,4 +218,4 @@ Details in [ROADMAP.md](ROADMAP.md), history in [CHANGELOG.md](CHANGELOG.md).
 
 ## Licence
 
-Code and model weights: Apache-2.0. The C runtime of the 0.1.x track in [`runtime/`](runtime/): MIT-0. Programs you build with Neno are yours. See `LICENSE` and [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+Code and model weights: Apache-2.0. The C runtime of the 0.1.x track (no longer in this repository): MIT-0. Programs you build with Neno are yours. See `LICENSE` and [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).

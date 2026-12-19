@@ -1,0 +1,140 @@
+# Test of the lockfile plugin against the Rust shell (versions.rs pin_of / with_pin, plugins.rs plugin_lines, main.rs write_lock). Every wanted text below is what that Rust code gives for the same lock text
+# (a copy of the functions run on these inputs, 19 Dec 2026, and the Rust unit test rewriting_the_lock_file_keeps_the_plugin_lines); a number above 2^64 in a version is the one input not checked (Rust says no); a case prints "ok NAME" or "bad NAME" and then the two values.
+use the lockfile plugin
+use the bytes plugin
+
+define "same" taking name, got and want
+  if the got is the want
+    join "ok " and the name as line
+    log the line
+  otherwise
+    join "bad " and the name as line
+    log the line
+    log the got
+    log the want
+  give back 1
+
+define "missing check" taking name and v
+  if the v is missing
+    join "ok " and the name as line
+    log the line
+  otherwise
+    join "bad " and the name as line
+    log the line
+  give back 1
+
+when the program starts
+  remember "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" as sha
+  remember "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd" as other
+  remember "neno 0.2.0 model aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n1f 2a\nplugin twice abc123\n" as pinned
+  remember "1f 2a\nplugin twice abc123\nplugin bytes def456\n" as plain
+  remember "neno 0.2.0 model aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" as bare
+
+  do "lock.pin version" with the pinned as v
+  do "same" with "pin version", the v and "0.2.0" as r
+  do "lock.pin model" with the pinned as m
+  do "same" with "pin model", the m and the sha as r
+  do "lock.pin version" with the bare as v
+  do "same" with "pin without a line feed", the v and "0.2.0" as r
+  do "lock.pin version" with the plain as v
+  do "missing check" with "no pin in a file of keys", the v as r
+  do "lock.pin version" with "" as v
+  do "missing check" with "no pin in an empty file", the v as r
+  do "lock.pin version" with "neno 0.2 model aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n" as v
+  do "missing check" with "a version of two numbers is no pin", the v as r
+  do "lock.pin version" with "neno 0.2.0 modl aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n" as v
+  do "missing check" with "the word model is needed", the v as r
+  do "lock.pin version" with "neno 0.2.x model aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n" as v
+  do "missing check" with "a version with a letter is no pin", the v as r
+  do "lock.pin version" with "neno 0.2.0 model\n" as v
+  do "missing check" with "three words are no pin", the v as r
+
+  do "lock.with pin" with "", "0.2.1" and the other as t
+  do "same" with "with pin on an empty file", the t and "neno 0.2.1 model dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\n" as r
+  do "lock.with pin" with the plain, "0.2.1" and the other as t
+  do "same" with "with pin on a file of keys", the t and "neno 0.2.1 model dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\n1f 2a\nplugin twice abc123\nplugin bytes def456\n" as r
+  do "lock.with pin" with the pinned, "0.2.1" and the other as t
+  do "same" with "with pin replaces the old pin", the t and "neno 0.2.1 model dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\n1f 2a\nplugin twice abc123\n" as r
+  do "lock.with pin" with the bare, "0.2.1" and the other as t
+  do "same" with "with pin on a pin alone", the t and "neno 0.2.1 model dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\n" as r
+
+  do "lock.pin move" with the plain, "0.2.1", the other and 0 as t
+  do "same" with "move: no pin yet gets one", the t and "neno 0.2.1 model dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\n1f 2a\nplugin twice abc123\nplugin bytes def456\n" as r
+  do "lock.pin move" with the pinned, "0.2.1", the other and 0 as t
+  do "missing check" with "move: a pin stays without repin", the t as r
+  do "lock.pin move" with the pinned, "0.2.0", the sha and 1 as t
+  do "missing check" with "move: the same pin stays with repin", the t as r
+  do "lock.pin move" with the pinned, "0.2.1", the other and 1 as t
+  do "same" with "move: repin moves the pin", the t and "neno 0.2.1 model dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\n1f 2a\nplugin twice abc123\n" as r
+
+  do "lock.restore pin" with the plain and "neno 0.2.0 model aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" as t
+  do "same" with "restore: a lost pin comes back first", the t and "neno 0.2.0 model aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n1f 2a\nplugin twice abc123\nplugin bytes def456\n" as r
+  do "lock.restore pin" with the pinned and "neno 0.2.0 model aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" as t
+  do "same" with "restore: the pin that is there is kept", the t and the pinned as r
+  do "lock.restore pin" with the pinned and "neno 0.2.1 model dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd" as t
+  do "same" with "restore: another pin is put back", the t and "neno 0.2.1 model dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\n1f 2a\nplugin twice abc123\n" as r
+  do "lock.restore pin" with the plain and "not a pin" as t
+  do "same" with "restore: a line that is no pin changes nothing", the t and the plain as r
+
+  do "lock.plugin lines" with the plain as t
+  do "same" with "plugin lines", the t and "plugin twice abc123\nplugin bytes def456\n" as r
+  make a buffer of 1 bytes as cr
+  put the byte 13 at 0 of cr
+  do "join of" with "3 4" and the cr as head
+  do "join of" with the head and "\n+1F 0002A\nzz 1\nplugin a b c\nplugin onlytwo\nplugin  spaced   sha9  \nff ffffffffffffffff\n1f 2a\n1f 2a extra\n10000000000000000 1\n" as messy
+  do "lock.plugin lines" with the messy as t
+  do "same" with "plugin lines: three words only, spacing kept", the t and "plugin  spaced   sha9  \n" as r
+  do "lock.plugin lines" with "" as t
+  do "same" with "plugin lines of an empty file", the t and "" as r
+
+  do "lock.plugin sha" with the plain and "bytes" as t
+  do "same" with "plugin sha", the t and "def456" as r
+  do "lock.plugin sha" with the plain and "json" as t
+  do "missing check" with "plugin sha of a plugin not locked", the t as r
+  do "lock.plugin status" with the plain, "json" and "abc" as t
+  do "same" with "status new", the t and 0 as r
+  do "lock.plugin status" with the plain, "twice" and "abc123" as t
+  do "same" with "status same", the t and 1 as r
+  do "lock.plugin status" with the plain, "twice" and "ffff" as t
+  do "same" with "status changed", the t and 2 as r
+  do "lock.plugin changed" with "twice", "plugins/twice.neno", "ffff" and "abc123" as t
+  do "same" with "the plugin changed message", the t and "the twice plugin changed: plugins/twice.neno has sha256 ffff but the lock file says abc123" as r
+
+  do "lock.add plugin" with "", "json" and "abc" as t
+  do "same" with "add plugin to an empty file", the t and "plugin json abc\n" as r
+  do "lock.add plugin" with the plain, "json" and "abc" as t
+  do "same" with "add plugin after the others", the t and "1f 2a\nplugin twice abc123\nplugin bytes def456\nplugin json abc\n" as r
+  do "lock.add plugin" with "3 4", "json" and "abc" as t
+  do "same" with "add plugin when the last line has no line feed", the t and "3 4\nplugin json abc\n" as r
+
+  do "lock.sha of" with "abc" as t
+  do "same" with "sha of abc", the t and "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" as r
+
+  do "lock.keys of" with the plain as keys
+  do "lock.key count" with the keys as n
+  do "same" with "one key in the plain file", the n and 1 as r
+  do "lock.add key" with the keys, "0000000000000003" and "0000000000000004" as keys
+  do "lock.key count" with the keys as n
+  do "same" with "two keys after adding one", the n and 2 as r
+  do "lock.add key" with the keys, "0000000000000003" and "0000000000000004" as keys
+  do "lock.key count" with the keys as n
+  do "same" with "a key added twice is one key", the n and 2 as r
+  do "lock.has key" with the keys, "000000000000001f" and "000000000000002a" as t
+  do "same" with "has key", the t and 1 as r
+  do "lock.has key" with the keys, "000000000000001f" and "000000000000002b" as t
+  do "same" with "has no other key", the t and 0 as r
+  do "lock.write" with the plain and the keys as t
+  do "same" with "write keeps the plugin lines (the Rust unit test)", the t and "3 4\n1f 2a\nplugin twice abc123\nplugin bytes def456\n" as r
+  do "lock.write" with the t and the keys as t2
+  do "same" with "a second write does not repeat them", the t2 and the t as r
+  do "lock.write" with the pinned and the keys as t
+  do "same" with "write keeps the pin first", the t and "neno 0.2.0 model aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n3 4\n1f 2a\nplugin twice abc123\n" as r
+  do "lock.write" with the bare and the keys as t
+  do "same" with "write on a pin alone", the t and "neno 0.2.0 model aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n3 4\n1f 2a\n" as r
+
+  do "lock.keys of" with the messy as keys
+  do "lock.write" with "" and the keys as t
+  do "same" with "keys of a messy file, sorted, once each, bad lines dropped", the t and "3 4\n1f 2a\nff ffffffffffffffff\n" as r
+  do "lock.keys of" with "" as keys
+  do "lock.write" with "" and the keys as t
+  do "same" with "write of nothing is nothing", the t and "" as r

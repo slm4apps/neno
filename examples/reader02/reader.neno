@@ -1,6 +1,0 @@
-# the source reader: reads the program and its plugin files on its input and writes the lines the model is given; the test is tools/tests/reader02/reader_test.py
-use the reader plugin
-
-when the program starts
-  do "rd.run" with 0
-  ask the system for call 94 with 0 as ended

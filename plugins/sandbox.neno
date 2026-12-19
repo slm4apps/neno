@@ -1,0 +1,189 @@
+# sandbox: run a program that holds model written machine code with a hard time limit, a scratch folder and, where the host has one, a guard.
+# It replaces tools/sandbox/neno-sandbox (bash) and limited.pl (Perl); the words on stderr and the end codes are the same:
+#   macOS    /usr/bin/sandbox-exec with the Seatbelt profile neno.sb (outbound network only to this machine, writes only to the scratch folder);
+#   Linux    with bwrap that works here: the whole file system read only except the scratch folder, the program dies with the sandbox. NENO_SANDBOX=plain turns the guard off.
+#            without bwrap: no guard, only the time limit, the process group kill and the scratch folder; it says so on stderr.
+# The program runs in a process group of its own, and TMPDIR is the scratch folder (a new folder of mode 0700, removed when the run ends). When the time is up the whole group is killed with signal 9, the
+# end code is 124 and stderr says "neno-sandbox: timeout after Ns, process group killed". Otherwise the end code is the program's own, or 128 plus the signal that ended it (137 KILL, 133 TRAP, 139 SEGV).
+# Whatever the program started is killed when the program ends. Not done: a signal sent to the sandbox itself (Ctrl-C) does not clean up (Neno has no signal handler); the program's group is not in the terminal's.
+# Phrases: "sandbox.run" binary, arglist (one argument per line, "" for none), secs, sbfile (the neno.sb of a Mac) and fdout (1 keeps the standard output) gives the end code;
+# "sandbox.last pid" the process number of the last run's group, "sandbox.last scratch" its scratch folder, "sandbox.last code" its end code, "sandbox.last guard" 2 Seatbelt, 1 bwrap, 0 none.
+use the proc plugin
+use the files plugin
+use the args plugin
+use the bytes plugin
+
+make a buffer of 32 bytes as sb_st
+make a buffer of 600 bytes as sb_scratch
+
+# whole numbers up to 4294967295 in sb_st at slot (4 bytes each): 0 last pid, 1 last guard, 2 last end code
+define "sandbox.set" taking slot and value
+  calculate the slot times 4 as pos
+  for each j from 0 to 3
+    calculate the pos plus the j as q
+    calculate the value and bits 255 as b
+    put the byte the b at the q of sb_st
+    calculate the value shifted right by 8 as value
+  give back 0
+
+define "sandbox.num" taking slot
+  calculate the slot times 4 as pos
+  do "files.get" with the sb_st, the pos and 4 as v
+  give back the v
+
+define "sandbox.last pid" taking unused
+  do "sandbox.num" with 0 as v
+  give back the v
+
+define "sandbox.last code" taking unused
+  do "sandbox.num" with 2 as v
+  give back the v
+
+define "sandbox.last guard" taking unused
+  do "sandbox.num" with 1 as v
+  give back the v
+
+define "sandbox.last scratch" taking unused
+  do "files.record end" with the sb_scratch and 0 as e
+  do "part of" with the sb_scratch, 0 and the e as held
+  give back the held
+
+# a text on the standard error
+define "sandbox.say" taking text
+  remember the length of the text as tlen
+  do "join of" with the text and "\n" as line
+  calculate the tlen plus 1 as llen
+  ask the system for call 64 with 2, the line and the llen as z
+  give back 0
+
+# microseconds since 1970
+define "sandbox.now" taking unused
+  make a buffer of 16 bytes as tv
+  ask the system for call 169 with the tv and 0 as r
+  do "files.get" with the tv, 0 and 8 as secs
+  do "files.get" with the tv, 8 and 4 as usec
+  calculate the secs times 1000000 as us
+  calculate the us plus the usec as us
+  give back the us
+
+# the end code of a wait status: the exit code, or 128 plus the signal
+define "sandbox.decode" taking st
+  remember the byte at 0 of st as low
+  remember the byte at 1 of st as high
+  calculate the low and bits 127 as sig
+  if the sig is 0, give back the high
+  calculate the sig plus 128 as code
+  give back the code
+
+# kills the group of the process number pid, and the process itself
+define "sandbox.kill group" taking pid
+  calculate 0 minus the pid as neg
+  do "proc.kill" with the neg and 9 as z
+  do "proc.kill" with the pid and 9 as z2
+  give back 0
+
+# 1 when bwrap works here, with the scratch folder bound
+define "sandbox.bwrap works" taking scratch
+  do "join of" with "command -v bwrap >/dev/null 2>&1 && bwrap --ro-bind / / --dev-bind /dev /dev --proc /proc --bind " and the scratch as c1
+  do "join of" with the c1 and " " as c2
+  do "join of" with the c2 and the scratch as c3
+  do "join of" with the c3 and " --die-with-parent --new-session true >/dev/null 2>&1" as cmd
+  do "join of" with "-c\n" and the cmd as arglist
+  do "proc.spawn" with "/bin/sh", the arglist, 0 and 1 as pid
+  if the pid is less than 1, give back 0
+  do "proc.wait" with the pid as code
+  if the code is 0, give back 1
+  give back 0
+
+define "sandbox.run" taking binary, arglist, secs, sbfile and fdout
+  do "args.mac" with 0 as mac
+  do "files.private" with "neno-sandbox" as made
+  if the made is missing
+    do "sandbox.say" with "neno-sandbox: could not make a scratch folder" as z
+    give back 1
+  do "files.realpath" with the made as real
+  remember the made as scratch
+  if the real is missing
+    remember 0 as nothing
+  otherwise
+    remember the real as scratch
+  remember the length of the scratch as slen
+  if the slen is less than 590
+    copy the slen bytes from 0 of scratch to 0 of sb_scratch
+    put the byte 0 at the slen of sb_scratch
+  do "join of" with "TMPDIR=" and the scratch as cmd
+  remember 0 as guard
+  if the mac is 1
+    remember 2 as guard
+    do "join of" with the cmd and "\n/usr/bin/sandbox-exec\n-D\nSCRATCH=" as c1
+    do "join of" with the c1 and the scratch as c2
+    do "join of" with the c2 and "\n-f\n" as c3
+    do "join of" with the c3 and the sbfile as c4
+    do "join of" with the c4 and "\n" as c5
+    do "join of" with the c5 and the binary as cmd
+  otherwise
+    do "args.env value" with "NENO_SANDBOX" as want
+    remember 0 as plain
+    if the want is missing
+      remember 0 as plain
+    otherwise
+      if the want is "plain"
+        remember 1 as plain
+    if the plain is 0
+      do "sandbox.bwrap works" with the scratch as works
+      if the works is 1
+        remember 1 as guard
+    if the guard is 1
+      do "join of" with the cmd and "\nbwrap\n--ro-bind\n/\n/\n--dev-bind\n/dev\n/dev\n--proc\n/proc\n--bind\n" as c1
+      do "join of" with the c1 and the scratch as c2
+      do "join of" with the c2 and "\n" as c3
+      do "join of" with the c3 and the scratch as c4
+      do "join of" with the c4 and "\n--die-with-parent\n--new-session\n" as c5
+      do "join of" with the c5 and the binary as cmd
+    otherwise
+      do "sandbox.say" with "neno-sandbox: no file or network guard on this Linux (bwrap not available or not allowed): only the timeout and a scratch directory" as z
+      do "join of" with the cmd and "\n" as c1
+      do "join of" with the c1 and the binary as cmd
+  if the length of the arglist is more than 0
+    do "join of" with the cmd and "\n" as c1
+    do "join of" with the c1 and the arglist as cmd
+  do "sandbox.set" with 1 and the guard as z
+  do "proc.group" with 1 as z
+  do "proc.spawn" with "/usr/bin/env", the cmd, 0 and the fdout as pid
+  do "proc.group" with 0 as z
+  do "sandbox.set" with 0 and the pid as z
+  if the pid is less than 1
+    do "files.remove tree" with the scratch as z
+    do "sandbox.say" with "neno-sandbox: could not start the program" as z2
+    give back 127
+  do "sandbox.now" with 0 as t0
+  calculate the secs times 1000000 as limit
+  calculate the t0 plus the limit as deadline
+  make a buffer of 8 bytes as st
+  remember 0 as state
+  remember 0 as code
+  repeat while the state is 0
+    ask the system for call 260 with the pid, the st, 1 and 0 as r
+    if the r is the pid
+      do "sandbox.decode" with the st as c
+      remember the c as code
+      remember 1 as state
+    if the r is less than 0
+      remember 127 as code
+      remember 1 as state
+    if the state is 0
+      do "sandbox.now" with 0 as now
+      if the now is more than the deadline
+        remember 2 as state
+      otherwise
+        do "proc.sleep" with 10 as z
+  do "sandbox.kill group" with the pid as z
+  if the state is 2
+    ask the system for call 260 with the pid, the st and 0 and 0 as r
+    join "neno-sandbox: timeout after " and the secs as m1
+    do "join of" with the m1 and "s, process group killed" as m2
+    do "sandbox.say" with the m2 as z
+    remember 124 as code
+  do "files.remove tree" with the scratch as z
+  do "sandbox.set" with 2 and the code as z
+  give back the code

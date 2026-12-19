@@ -1,0 +1,159 @@
+# FOUND FAULT (19 Dec 2026, phone, shortener example): the rate of POST /api/links fell 57, 27, 20, 17, 15, 13 per second as the table grew, because every write
+# of a unique field read every row of the table (and every update looked for its row in a list of all rows). Fixed in the store plugin with two hash indexes.
+# This test: a write with 5,000 rows in the table must not take more than twice as long as a write into an empty table, and the unique checks still give the same answers
+# (a changed value is free again, a removed row frees its value, a reopened store refuses the same values).
+use the test plugin
+use the store plugin
+use the json plugin
+use the system plugin
+
+make a buffer of 16 bytes as tsb
+
+# the microseconds of the real clock (gettimeofday: seconds then microseconds, 8 bytes each)
+define "now us"
+  ask the system for call 169 with the tsb and 0 as rc
+  remember 0 as secs
+  remember 7 as k
+  repeat while the k is at least 0
+    calculate the secs times 256 as secs
+    remember the byte at the k of tsb as b
+    calculate the secs plus the b as secs
+    calculate the k minus 1 as k
+  remember 0 as us
+  remember 15 as k
+  repeat while the k is at least 8
+    calculate the us times 256 as us
+    remember the byte at the k of tsb as b
+    calculate the us plus the b as us
+    calculate the k minus 1 as k
+  calculate the secs times 1000000 as t
+  calculate the t plus the us as t
+  give back the t
+
+# a text with the quote marks written as '
+define "mk" taking src
+  remember the length of the src as len
+  make a buffer of the len bytes as out
+  calculate the len minus 1 as last
+  for each i from 0 to the last
+    remember the byte at the i of src as c
+    if the c is 39
+      remember 34 as c
+    put the byte the c at the i of out
+  give back the out
+
+# many links the way the shortener makes them: add one, then set its code (the code is "c" and the number); the microseconds it took
+define "burst" taking base and many
+  do "now us" as t0
+  remember 0 as i
+  repeat while the i is less than the many
+    calculate the base plus the i as n
+    do "mk" with "{'url':'http://example.com/page'}" as jbody
+    do "store.add" with "links" and the jbody as row
+    do "json.field" with the row and "id" as id
+    join "c" and the n as code
+    do "store.set" with "links", the id, "code" and the code as changed
+    calculate the i plus 1 as i
+  do "now us" as t1
+  calculate the t1 minus the t0 as dt
+  give back the dt
+
+# the number of rows with this code (0 or 1)
+define "has code" taking code
+  do "store.find" with "links", "code" and the code as found
+  if the found is missing, give back 0
+  give back 1
+
+when the program starts
+  do "store.open" with "t_write_time.log" and "links:code#t#u,url,hits#n,created#d" as opened
+  do "test.same" with "store opens", the opened and 1 as x
+
+  do "burst" with 1 and 400 as dtzero
+  do "store.count" with "links" as cnt1
+  do "test.same" with "400 links made", the cnt1 and 400 as x
+
+  # fill the table to 5,000 rows, every row with its own code
+  do "burst" with 401 and 4600 as dtfill
+  do "store.count" with "links" as cnt2
+  do "test.same" with "5000 links in the table", the cnt2 and 5000 as x
+
+  do "burst" with 5001 and 400 as dtfull
+  do "store.count" with "links" as cnt3
+  do "test.same" with "5400 links in the table", the cnt3 and 5400 as x
+
+  log "microseconds for 400 links: with 0 rows"
+  log the dtzero
+  log "microseconds for 400 links: with 5000 rows"
+  log the dtfull
+  calculate the dtzero times 2 as limit
+  remember 1 as fast
+  if the dtfull is more than the limit
+    remember 0 as fast
+  do "test.same" with "a write with 5000 rows is at most 2 times slower than with 0 rows", the fast and 1 as x
+
+  # unique values: the answers are the same as before the index
+  do "mk" with "{'url':'http://example.com/dup','code':'c10'}" as dupbody
+  do "store.add" with "links" and the dupbody as dup
+  do "test.missing" with "a code in use is refused on add", the dup as x
+  do "store.error" as why
+  do "test.same" with "the refusal says already exists", the why and "already exists" as x
+
+  do "store.set" with "links", 1, "code" and "c2" as clash
+  do "test.missing" with "a code in use is refused on set", the clash as x
+  do "store.row" with "links" and 1 as row1
+  do "json.field" with the row1 and "code" as code1
+  do "test.same" with "the refused row keeps its code", the code1 and "c1" as x
+
+  do "store.set" with "links", 1, "code" and "c1" as same
+  do "json.field" with the same and "code" as samecode
+  do "test.same" with "a row may set its own code again", the samecode and "c1" as x
+
+  do "store.set" with "links", 1, "code" and "zz1" as moved
+  do "json.field" with the moved and "code" as movedcode
+  do "test.same" with "a code can change", the movedcode and "zz1" as x
+  do "has code" with "c1" as oldcode
+  do "test.same" with "the old code is not found any more", the oldcode and 0 as x
+  do "mk" with "{'url':'http://example.com/again','code':'c1'}" as againbody
+  do "store.add" with "links" and the againbody as again
+  do "json.field" with the again and "code" as againcode
+  do "test.same" with "the old code is free again", the againcode and "c1" as x
+  do "mk" with "{'url':'http://example.com/new','code':'zz1'}" as newbody
+  do "store.add" with "links" and the newbody as newer
+  do "test.missing" with "the new code is taken", the newer as x
+
+  do "store.remove" with "links" and 1 as gone
+  do "store.add" with "links" and the newbody as readded
+  do "json.field" with the readded and "code" as readdedcode
+  do "test.same" with "the code of a removed row is free", the readdedcode and "zz1" as x
+
+  # many changes of one row do not fill the index or break the checks
+  remember 0 as j
+  repeat while the j is less than 2000
+    do "store.set" with "links", 7, "url" and "http://example.com/changed" as upd
+    calculate the j plus 1 as j
+  do "store.set" with "links", 7, "code" and "c9" as clash9
+  do "test.missing" with "after 2000 changes a used code is still refused", the clash9 as x
+  do "store.row" with "links" and 4000 as row4000
+  do "json.field" with the row4000 and "code" as code4000
+  do "test.same" with "a row far down the table is found by its id", the code4000 and "c4000" as x
+
+  # the store opened again reads the same rows and refuses the same values
+  do "store.close" as closed
+  do "store.open" with "t_write_time.log" and "links:code#t#u,url,hits#n,created#d" as reopened
+  do "test.same" with "the store opens again", the reopened and 1 as x
+  do "store.count" with "links" as cnt4
+  do "test.same" with "the rows are all there after reopening", the cnt4 and 5401 as x
+  do "store.row" with "links" and 4000 as again4000
+  do "json.field" with the again4000 and "code" as againcode4000
+  do "test.same" with "a row far down the table is found after reopening", the againcode4000 and "c4000" as x
+  do "mk" with "{'url':'http://example.com/dup2','code':'c4000'}" as dup2body
+  do "store.add" with "links" and the dup2body as dup2
+  do "test.missing" with "a code in use is refused after reopening", the dup2 as x
+  do "mk" with "{'url':'http://example.com/dup3','code':'c1'}" as dup3body
+  do "store.add" with "links" and the dup3body as dup3
+  do "test.missing" with "the code made free again stays in use after reopening", the dup3 as x
+  do "has code" with "c1" as inuse
+  do "test.same" with "and it is found", the inuse and 1 as x
+
+  do "store.close" as closedagain
+  do "test.done" as x

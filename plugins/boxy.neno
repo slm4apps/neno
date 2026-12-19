@@ -1,0 +1,102 @@
+# boxy: `neno boxy`, the small game that comes with the compiler (examples/games/boxy.neno, built by the model for each system and kept in the assets folder as boxy-macos-arm64, boxy-linux-arm64 and boxy-linux-x86).
+# It replaces the earlier Rust shell's boxy.rs `play`. The game decides nothing about the work: it only plays.
+# Phrases: "boxy.note" folder gives the note when the game cannot be started (not in a terminal, no game for this system), else the unset; "boxy.run" folder starts the game and gives back its exit code.
+# While the game runs, the terminal does not turn a control and C into a signal (the key reaches the game, q quits), so this program is always there to put the terminal back as it was.
+use the args plugin
+use the bytes plugin
+use the files plugin
+use the proc plugin
+use the terminal plugin
+
+make a buffer of 80 bytes as bx_old
+
+# the number that reads the terminal settings on this system
+define "boxy.get code" taking unused
+  do "args.mac" with 0 as mac
+  if the mac is 1, give back 1078490131
+  give back 21505
+
+# the number that sets the terminal settings on this system
+define "boxy.set code" taking unused
+  do "args.mac" with 0 as mac
+  if the mac is 1, give back 2152231956
+  give back 21506
+
+# 1 when the standard input and the standard output are a terminal
+define "boxy.tty" taking unused
+  make a buffer of 80 bytes as tio
+  do "boxy.get code" with 0 as want
+  ask the system for call 29 with 0, the want and the tio as r1
+  ask the system for call 29 with 1, the want and the tio as r2
+  if the r1 is not 0, give back 0
+  if the r2 is not 0, give back 0
+  give back 1
+
+# the name of the game for this system: the folder, a slash, boxy- and the system
+define "boxy.game" taking folder
+  do "files.layout" with 0 as kind
+  remember "macos-arm64" as target
+  if the kind is 1, remember "linux-arm64" as target
+  if the kind is 2, remember "linux-x86" as target
+  do "join of" with the folder and "/boxy-" as name
+  do "join of" with the name and the target as name
+  give back the name
+
+define "boxy.note" taking folder
+  do "boxy.game" with the folder as name
+  do "files.kind" with the name as kind
+  if the kind is 0, give back "boxy has no version for this system yet"
+  do "boxy.tty" with 0 as tty
+  if the tty is 0, give back "boxy is a game: start it in a terminal"
+  give back the unset
+
+# keeps the terminal settings and turns the control and C signal off
+define "boxy.keep" taking unused
+  make a buffer of 80 bytes as tio
+  do "boxy.get code" with 0 as want
+  ask the system for call 29 with 0, the want and the tio as r
+  copy 80 bytes from 0 of tio to 0 of bx_old
+  do "args.mac" with 0 as mac
+  if the mac is 1
+    remember the byte at 24 of tio as c
+    calculate the c and bits 127 as c
+    put the byte the c at 24 of tio
+  otherwise
+    remember the byte at 12 of tio as c
+    calculate the c and bits 254 as c
+    put the byte the c at 12 of tio
+  do "boxy.set code" with 0 as setnum
+  ask the system for call 29 with 0, the setnum and the tio as r
+  give back the r
+
+# puts the terminal back as it was, drops the keys meant for the game, and when the game did not end well also the screen codes
+define "boxy.back" taking shown
+  if the shown is 1
+    do "term.code" with "[?7h" as z
+    do "term.code" with "[?1049l" as z
+    do "term.code" with "[?25h" as z
+  do "boxy.set code" with 0 as setnum
+  ask the system for call 29 with 0, the setnum and the bx_old as r
+  do "args.mac" with 0 as mac
+  if the mac is 1
+    make a buffer of 4 bytes as which
+    put the byte 1 at 0 of which
+    ask the system for call 29 with 0, 2147775504 and the which as r2
+  otherwise
+    remember 0 as none
+    ask the system for call 29 with 0, 21515 and the none as r2
+  give back the r
+
+define "boxy.run" taking folder
+  do "boxy.game" with the folder as name
+  do "boxy.keep" with 0 as z
+  make a buffer of 0 bytes as noargs
+  do "proc.spawn" with the name, the noargs, 0 and 1 as pid
+  if the pid is less than 1
+    do "boxy.back" with 0 as z
+    give back 2
+  do "proc.wait" with the pid as code
+  remember 0 as shown
+  if the code is not 0, remember 1 as shown
+  do "boxy.back" with the shown as z
+  give back the code

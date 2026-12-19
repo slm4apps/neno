@@ -4,14 +4,14 @@
 > million parameters) is the compiler: it reads one source line at a time and writes the machine code of
 > that line, and it wrote the routines underneath (HTTP, JSON, storage, passwords, tokens), which are Neno
 > programs too. There is no C runtime and no C compiler in the build. The `neno` tool checks every answer,
-> then links one native executable that serves HTTP. It runs on Linux on arm64 and on x86-64. Files end in
+> then links one native executable that serves HTTP. It builds and runs on a Mac with Apple silicon, on Linux on arm64 and on Linux on x86-64. Files end in
 > `.neno`. The language is Turing complete. Test what you write: a build with no message is the model's
 > reading of your lines.
 
 ## Build and run
 
 - `neno build FILE.neno` writes a program named after the file into the current folder.
-  `--target linux-arm64` or `--target linux-x86` picks the machine; the default is the one you are on.
+  `--target linux-arm64`, `--target linux-x86` or `--target macos-arm64` picks the machine; the default is the one you are on.
 - `neno run --time 15 FILE.neno` builds and runs it for 15 seconds. Always give `--time`; never use
   `--forever` or `neno dev` from an agent or a background job.
 - `neno test --time 10` runs every `*.test.neno` file (docs/testing.md).

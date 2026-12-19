@@ -11,15 +11,15 @@ Thank you for helping. Small pull requests, passing tests and honest numbers are
 
 ## Build and test
 
-You need Rust (cargo) and, to build Neno programs, a C compiler. Today the shell supports macOS on Apple silicon.
+You need a `neno` program built by Neno (install a release with the one-line command, or build one with `tools/release/build.neno`) and its
+model. There is no Rust: Neno is written in Neno.
 
 ```
-cd shell
-cargo build --release
-cargo test
+NENO=~/.neno/bin/neno make test
 ```
 
-`make test` at the top of the repository runs `cargo test` in `shell/`. Run it before you open a pull request. The sandbox
+`make test` at the top of the repository runs `neno test` over `tests/` and `plugins/` (see `tests/run.sh`; `MODEL` names the model file,
+`NENO_RELEASE_DIR` the folder of `tools/release/build.neno` when `NENO` is not set). Run it before you open a pull request. The sandbox
 has its own checks in `tools/sandbox/test/run_all.sh`; they need a test program builder that is not part of this release yet.
 
 To try a change on a real program, install with `./install.sh --model PATH/TO/MODEL.nmw` and run
@@ -38,7 +38,7 @@ Other things we hold to:
 
 - The same source, lock file, model and shell version give the same code for each statement.
 - No size limits inside a block, and no refusing output: unclear input gets an automatic fix or a "did you mean" to confirm.
-- The shell has no third party crates. Do not add one without asking first.
+- Neno has no third party code compiled into it. Do not add any without asking first.
 - Do not commit model files, data sets, or build outputs. Models go to Hugging Face.
 - A claim about speed or accuracy needs the command that produced it and the model sha256.
 
@@ -56,7 +56,7 @@ Every commit must carry a sign-off line saying you have the right to submit it u
 Signed-off-by: Your Name <your-address>
 ```
 
-Contributions to `runtime/` are under MIT-0, everything else under Apache-2.0. See LICENSE.
+Contributions are under Apache-2.0. See LICENSE.
 
 ## Reporting a security problem
 

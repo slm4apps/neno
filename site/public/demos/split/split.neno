@@ -1,0 +1,54 @@
+# Split: a bill splitter. The sums are done by the Neno plugin plugins/split.neno in whole cents, so they are exact.
+#   POST /api/splits  {"total": "84.50", "tip": "15", "names": "Ann, Bob, Cy", "shares": "1, 1, 2"}
+#       the tip and the shares are optional; the shares are one whole amount for each name (default 1 each).
+#       Saves the split and answers with it: code, total, tip, names, shares, tipamount, grand, amounts.
+#       The amounts are the money of each person in the order of the names, and they always add up to the grand total:
+#       the cents that do not divide are given one each to the people in order. A bad request answers 422.
+#   GET /api/splits        the 20 newest splits
+#   GET /api/splits/:code  one split, by the code that the page shares
+serve on port 8086
+use the split plugin
+
+there is a table splits with code as unique, total, tip, names, shares, tipamount, grand, amounts, created as a time
+
+when someone POSTs /api/splits
+  the body must have a total and a names
+  if the tip in the body is missing
+    remember "0" as tip
+  otherwise
+    remember the tip in the body as tip
+  if the shares in the body is missing
+    remember "" as shares
+  otherwise
+    remember the shares in the body as shares
+  do "split.check" with the total in the body, the tip, the names in the body and the shares as problem
+  if the problem is not "", reply 422 with the problem
+  do "split.cents" with the total in the body as cents
+  do "split.tipcents" with the cents and the tip as tipcents
+  calculate the cents plus the tipcents as grandcents
+  do "split.amounts" with the grandcents, the names in the body and the shares as parts
+  do "split.moneys" with the parts as amounts
+  do "split.money" with the cents as totalmoney
+  do "split.money" with the tipcents as tipmoney
+  do "split.money" with the grandcents as grandmoney
+  add it to splits
+  make a random code of 6 characters as code
+  set code of the new split to the code
+  set total of the new split to the totalmoney
+  set tip of the new split to the tip
+  set shares of the new split to the shares
+  set tipamount of the new split to the tipmoney
+  set grand of the new split to the grandmoney
+  set amounts of the new split to the amounts
+  reply 201 with the new split as JSON
+
+when someone GETs /api/splits
+  find all the splits in splits
+  sort the splits by id descending
+  show page 1 of splits with 20 per page
+  reply with the splits as JSON
+
+when someone GETs /api/splits/:code
+  find the split in splits whose code is the code in the path
+  if there is none, reply 404 with "no such split"
+  reply with the split as JSON

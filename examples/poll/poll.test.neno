@@ -1,0 +1,43 @@
+use the test plugin
+use the poll plugin
+
+when the program starts
+  do "poll.count" with "" as n
+  do "test.same" with "empty list", the n and 0 as z
+  do "poll.count" with "Tea|Coffee|Water" as n
+  do "test.same" with "three options", the n and 3 as z
+  do "poll.item" with "Tea | Coffee|Water" and 1 as w
+  do "test.same" with "item 1", the w and "Coffee" as z
+  do "poll.item" with "Tea | Coffee|Water " and 2 as w
+  do "test.same" with "item 2", the w and "Water" as z
+  do "poll.item" with "Tea|Coffee" and 2 as w
+  do "test.same" with "no item 2", the w and "" as z
+  do "poll.zeros" with 1 as t
+  do "test.same" with "one zero", the t and "0" as z
+  do "poll.zeros" with 4 as t
+  do "test.same" with "four zeros", the t and "0,0,0,0" as z
+  do "poll.bump" with "0,0,0" and 1 as t
+  do "test.same" with "bump the middle", the t and "0,1,0" as z
+  do "poll.bump" with "0,1,0" and 1 as t
+  do "test.same" with "bump again", the t and "0,2,0" as z
+  do "poll.bump" with "9,10,0" and 0 as t
+  do "test.same" with "bump the start", the t and "10,10,0" as z
+  do "poll.bump" with "9,10,99" and 2 as t
+  do "test.same" with "bump the end", the t and "9,10,100" as z
+  do "poll.bump" with "5,6" and 7 as t
+  do "test.same" with "bump outside", the t and "5,6" as z
+  do "poll.sum" with "9,10,100" as t
+  do "test.same" with "sum", the t and 119 as z
+  do "poll.check" with "Tea or coffee?", "Tea|Coffee" as c
+  do "test.same" with "good poll", the c and "" as z
+  do "poll.check" with "", "Tea|Coffee" as c
+  do "test.same" with "no question", the c and "ask a question" as z
+  do "poll.check" with "Tea or coffee?", "Tea" as c
+  do "test.same" with "one option", the c and "give at least 2 options" as z
+  do "poll.check" with "Tea or coffee?", "A|B|C|D|E|F|G" as c
+  do "test.same" with "seven options", the c and "give at most 6 options" as z
+  do "poll.check" with "Tea or coffee?", "A|B|C|D|E|F" as c
+  do "test.same" with "six options", the c and "" as z
+  do "poll.check" with "Tea or coffee?", "A||C" as c
+  do "test.same" with "empty option", the c and "every option needs a name" as z
+  do "test.done" as x

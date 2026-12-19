@@ -1,0 +1,1058 @@
+# linkcmd: `neno link TARGET OUT UNITS.txt` and the link step of `neno build`, written in Neno (plan item J14; replaces the link step of stage 0). It needs no program outside the release.
+# What it does, as the Rust shell's native.rs did: reads the units of the program (the text form of assets/native.txt: `R NAME COUNT`, then COUNT units), puts the runtime in (with_runtime: the run loop when
+# the program uses a handler or a phrase of the loop, the default route when it has none, the values and bytes sections, the Mac forms of a few phrases, the exit call of a program with no handler), writes
+# the request of the linker (plugins/linker.neno: the ops with their roles from linkops.txt, the group table of the target from native.txt, the units, the three main tails), runs the linker (a second time
+# with the dispatch phrases it asked for), then runs the program file writer (plugins/progfile.neno) on the blob. The linker and the writer are the programs of their plugins, run in a child process of this
+# one (fork: the child reads its request from a file as its input and writes to a file as its output), so the plugins are used as they are.
+# Data files: abi.txt, groups.txt and linkops.txt in the plugins folder (linkops.txt: one line per op of abi.txt, `NAME ROLES UNRESOLVED`, ROLES `-` for none), native.txt in the assets folder (NENO_ASSETS, else assets).
+#   do "ln.link" with the target, the out, the units file, the plugins folder and the assets folder as code (an empty folder: NENO_PLUGINS / NENO_ASSETS, else plugins/ and assets/)     0 when the file OUT was written (before signing), else the words on the log and a number
+use the cache plugin
+use the bytes plugin
+use the abi plugin
+use the lockfile plugin
+use the groupdata plugin
+use the linker plugin
+use the progfile plugin
+use the proc plugin
+use the system plugin
+use the args plugin
+use the lift plugin
+use the crypto plugin
+use the files plugin
+
+make a buffer of 16000000 bytes as ln_req
+make a buffer of 1048576 bytes as ln_blk
+make a buffer of 4194304 bytes as ln_flags
+make a buffer of 16384 bytes as ln_nm
+make a buffer of 4096 bytes as ln_hash
+make a buffer of 256 bytes as ln_st
+make a buffer of 65536 bytes as ln_mfs
+make a buffer of 4096 bytes as ln_jmp
+make a buffer of 4096 bytes as ln_mac
+
+define "ln.fail" taking text
+  log the text
+  ask the system for call 94 with 1 as ended
+  give back 1
+
+# the state words
+define "ln.sget" taking k
+  calculate the k times 4 as spot
+  do "cache.get32" with the ln_st and the spot as v
+  give back the v
+
+define "ln.sset" taking k and v
+  calculate the k times 4 as spot
+  do "cache.put32" with the ln_st, the spot and the v as z
+  give back 0
+
+# a 32 bit number at the end of the request
+define "ln.w32" taking v
+  do "ln.sget" with 0 as pos
+  do "cache.put32" with the ln_req, the pos and the v as z
+  calculate the pos plus 4 as pos
+  do "ln.sset" with 0 and the pos as z
+  give back 0
+
+# a text at the end of the request: its length, then its bytes
+define "ln.wtext" taking text
+  remember the length of the text as n
+  do "ln.w32" with the n as z
+  do "ln.sget" with 0 as pos
+  copy the n bytes from 0 of text to the pos of ln_req
+  calculate the pos plus the n as pos
+  do "ln.sset" with 0 and the pos as z
+  give back 0
+
+# the hex digits from..stop of a text as bytes at the end of the request: their length, then the bytes
+define "ln.whex" taking text, from and stop
+  calculate the stop minus the from as span
+  calculate the span divided by 2 as n
+  do "ln.w32" with the n as z
+  do "ln.sget" with 0 as pos
+  remember 0 as k
+  repeat while the k is less than the n
+    calculate the k times 2 as o
+    calculate the from plus the o as p
+    remember the byte at the p of text as hi
+    calculate the p plus 1 as p
+    remember the byte at the p of text as lo
+    do "gd.nib" with the hi as h
+    do "gd.nib" with the lo as l
+    calculate the h times 16 as h
+    calculate the h plus the l as b
+    calculate the pos plus the k as q
+    put the byte the b at the q of ln_req
+    calculate the k plus 1 as k
+  calculate the pos plus the n as pos
+  do "ln.sset" with 0 and the pos as z
+  give back 0
+
+# the hex digits from..stop of a text as a text of bytes
+define "ln.unhex" taking text, from and stop
+  calculate the stop minus the from as span
+  calculate the span divided by 2 as n
+  make a buffer of the n bytes as out
+  remember 0 as k
+  repeat while the k is less than the n
+    calculate the k times 2 as o
+    calculate the from plus the o as p
+    remember the byte at the p of text as hi
+    calculate the p plus 1 as p
+    remember the byte at the p of text as lo
+    do "gd.nib" with the hi as h
+    do "gd.nib" with the lo as l
+    calculate the h times 16 as h
+    calculate the h plus the l as b
+    put the byte the b at the k of out
+    calculate the k plus 1 as k
+  give back the out
+
+# "x" and the hex of a text and a line feed: a string line of a unit
+define "ln.xl" taking text
+  remember the length of the text as n
+  if the n is 0, give back "x\n"
+  do "hex of" with the text as hx
+  do "join of" with "x" and the hx as line
+  do "join of" with the line and "\n" as line
+  give back the line
+
+# ---------------------------------------------------------------- the ops
+# the hash slot of the bytes from..stop of a text
+define "ln.hash" taking text, from and stop
+  remember 5381 as h
+  remember the from as i
+  repeat while the i is less than the stop
+    calculate the h times 33 as h
+    remember the byte at the i of text as c
+    calculate the h plus the c as h
+    calculate the h and bits 1048575 as h
+    calculate the i plus 1 as i
+  calculate the h and bits 1023 as slot
+  give back the slot
+
+# the op number of the name at from..stop of a text, or 4294967295
+define "ln.op" taking text, from and stop
+  do "ln.hash" with the text, the from and the stop as slot
+  calculate the stop minus the from as n
+  remember 0 as done
+  repeat while the done is 0
+    calculate the slot times 4 as spot
+    do "cache.get32" with the ln_hash and the spot as e
+    if the e is 0
+      remember 1 as done
+    otherwise
+      calculate the e minus 1 as idx
+      calculate the idx times 64 as base
+      remember the byte at the base of ln_nm as len
+      if the len is the n
+        remember 1 as same
+        remember 0 as j
+        repeat while the j is less than the n
+          calculate the base plus 1 as b1
+          calculate the b1 plus the j as sp
+          calculate the from plus the j as tp
+          if the byte at the sp of ln_nm is not the byte at the tp of text
+            remember 0 as same
+          calculate the j plus 1 as j
+        if the same is 1, give back the idx
+      calculate the slot plus 1 as slot
+      calculate the slot and bits 1023 as slot
+  give back 4294967295
+
+# the op names of abi.txt into the name table and the hash table
+define "ln.names" taking abitext
+  do "abi.lines" with the abitext as total
+  remember 0 as row
+  repeat while the row is less than the total
+    do "abi.name" with the abitext and the row as name
+    remember the length of the name as n
+    if the n is more than 63
+      do "ln.fail" with "an op name is too long" as z
+    calculate the row times 64 as base
+    put the byte the n at the base of ln_nm
+    calculate the base plus 1 as b1
+    copy the n bytes from 0 of name to the b1 of ln_nm
+    do "ln.hash" with the name, 0 and the n as slot
+    remember 0 as done
+    repeat while the done is 0
+      calculate the slot times 4 as spot
+      do "cache.get32" with the ln_hash and the spot as e
+      if the e is 0
+        calculate the row plus 1 as r1
+        do "cache.put32" with the ln_hash, the spot and the r1 as z
+        remember 1 as done
+      otherwise
+        calculate the slot plus 1 as slot
+        calculate the slot and bits 1023 as slot
+    calculate the row plus 1 as row
+  give back 0
+
+# the ops of the request: name, strings, children, roles, unresolved
+define "ln.wops" taking abitext and optext
+  do "abi.lines" with the abitext as total
+  do "ln.w32" with the total as z
+  remember 0 as row
+  repeat while the row is less than the total
+    do "abi.name" with the abitext and the row as name
+    do "abi.nstr" with the abitext and the row as ns
+    do "abi.nchild" with the abitext and the row as nk
+    do "abi.row" with the optext and the row as orow
+    do "lock.word" with the orow and 1 as roles
+    do "lock.word" with the orow and 2 as unres
+    do "ln.wtext" with the name as z
+    do "ln.w32" with the ns as z
+    do "ln.w32" with the nk as z
+    if the roles is "-"
+      do "ln.w32" with 0 as z
+    otherwise
+      do "ln.wtext" with the roles as z
+    if the unres is "1"
+      do "ln.w32" with 1 as z
+    otherwise
+      do "ln.w32" with 0 as z
+    calculate the row plus 1 as row
+  give back 0
+
+# ---------------------------------------------------------------- units
+# one op name of the ops line of a unit. mode 1: its number goes to the request; mode 2: the checks of with_runtime
+# (state 1: a handler op or a port at the top of a unit; state 2: a unit that uses a phrase of the loop; the names of the loop are in loopnames)
+define "ln.token" taking text, from, stop, mode, depth and loopnames
+  if the mode is 1
+    do "ln.op" with the text, the from and the stop as idx
+    if the idx is 4294967295
+      do "part of" with the text, the from and the stop as bad
+      do "join of" with "an op that is not in abi.txt: " and the bad as msg
+      do "ln.fail" with the msg as z
+    do "ln.w32" with the idx as z
+  if the mode is 2
+    do "part of" with the text, the from and the stop as tok
+    if the depth is 0
+      if the tok is "d_route", do "ln.sset" with 1 and 1 as z
+      if the tok is "d_before_all", do "ln.sset" with 1 and 1 as z
+      if the tok is "d_before_path", do "ln.sset" with 1 and 1 as z
+      if the tok is "d_on_error", do "ln.sset" with 1 and 1 as z
+      if the tok is "d_port", do "ln.sset" with 1 and 1 as z
+    if the tok is "d_route", do "ln.sset" with 2 and 1 as z
+    if the tok is "d_before_all", do "ln.sset" with 2 and 1 as z
+    if the tok is "d_before_path", do "ln.sset" with 2 and 1 as z
+    if the tok is "d_on_error", do "ln.sset" with 2 and 1 as z
+    if the tok is "d_port", do "ln.sset" with 2 and 1 as z
+    do "join of" with "\n" and the tok as key
+    do "join of" with the key and "\n" as key
+    do "position of" with the key, the loopnames and 0 as hit
+    if the hit is missing
+      remember 0 as nothing
+    otherwise
+      do "ln.sset" with 2 and 1 as z
+  give back 0
+
+# the unit at a position of a text. mode 0: skip it; mode 1: write it to the request; mode 2: only the checks. Gives back the position after it
+define "ln.unit" taking text, at, mode, depth and loopnames
+  do "lock.line end" with the text and the at as e1
+  do "part of" with the text, the at and the e1 as head
+  do "gd.field" with the head and 1 as f1
+  do "gd.field" with the head and 2 as f2
+  do "gd.field" with the head and 3 as f3
+  do "gd.int" with the f1 as nops
+  do "gd.int" with the f2 as nstr
+  do "gd.int" with the f3 as nkids
+  calculate the e1 plus 1 as p2
+  do "lock.line end" with the text and the p2 as e2
+  if the mode is 1
+    do "ln.w32" with the nops as z
+  if the nops is more than 0
+    remember the p2 as tokstart
+    remember the p2 as i
+    calculate the e2 plus 1 as lim
+    repeat while the i is less than the lim
+      remember 32 as c
+      if the i is less than the e2
+        remember the byte at the i of text as c
+      if the c is 32
+        if the i is more than the tokstart
+          do "ln.token" with the text, the tokstart, the i, the mode, the depth and the loopnames as z
+        calculate the i plus 1 as tokstart
+      calculate the i plus 1 as i
+  calculate the e2 plus 1 as p
+  if the mode is 1
+    do "ln.w32" with the nstr as z
+  remember 0 as k
+  repeat while the k is less than the nstr
+    do "lock.line end" with the text and the p as e
+    if the mode is 1
+      calculate the p plus 1 as hx
+      do "ln.whex" with the text, the hx and the e as z
+    calculate the e plus 1 as p
+    calculate the k plus 1 as k
+  if the mode is 1
+    do "ln.w32" with the nkids as z
+  calculate the depth plus 1 as d1
+  remember 0 as k
+  repeat while the k is less than the nkids
+    do "ln.unit" with the text, the p, the mode, the d1 and the loopnames as p
+    calculate the k plus 1 as k
+  give back the p
+
+# 0 for a unit that defines a phrase, 2 for a start block, 1 for the others
+define "ln.kind" taking text and at
+  do "lock.line end" with the text and the at as e1
+  calculate the e1 plus 1 as p2
+  calculate the p2 plus 8 as q8
+  do "part of" with the text, the p2 and the q8 as w
+  if the w is missing
+    give back 1
+  if the w is "d_define", give back 0
+  calculate the p2 plus 7 as q7
+  do "part of" with the text, the p2 and the q7 as w7
+  if the w7 is "d_start", give back 2
+  give back 1
+
+# the hex line of the first string of the unit (its name when it defines a phrase), or the unset
+define "ln.name" taking text and at
+  do "lock.line end" with the text and the at as e1
+  calculate the e1 plus 1 as p2
+  do "lock.line end" with the text and the p2 as e2
+  calculate the e2 plus 1 as p3
+  do "lock.line end" with the text and the p3 as e3
+  do "part of" with the text, the p3 and the e3 as line
+  give back the line
+
+# ---------------------------------------------------------------- the blocks
+define "ln.addb" taking src and kind and rt
+  do "ln.sget" with 3 as n
+  calculate the n times 16 as base
+  do "cache.put32" with the ln_blk, the base and the src as z
+  calculate the base plus 4 as b4
+  do "cache.put32" with the ln_blk, the b4 and the kind as z
+  calculate the base plus 8 as b8
+  do "cache.put32" with the ln_blk, the b8 and the rt as z
+  calculate the n plus 1 as n
+  do "ln.sset" with 3 and the n as z
+  give back 0
+
+# the count units from a position: blocks (position, kind, from the runtime). Gives back the position after them
+define "ln.addunits" taking text, at, count and rt
+  remember the at as p
+  remember 0 as k
+  repeat while the k is less than the count
+    do "ln.kind" with the text and the p as kind
+    do "ln.addb" with the p, the kind and the rt as z
+    do "ln.unit" with the text, the p, 0, 0 and "" as p
+    calculate the k plus 1 as k
+  give back the p
+
+# the position after the line `R NAME COUNT` of a section of the text and its count (state 20 holds the count), or the unset
+define "ln.section" taking text, name and begin
+  do "join of" with "\nR " and the name as needle
+  do "join of" with the needle and " " as needle
+  do "position of" with the needle, the text and the begin as at
+  if the at is missing, give back the unset
+  calculate the at plus 1 as at
+  do "lock.line end" with the text and the at as e
+  do "part of" with the text, the at and the e as head
+  do "gd.field" with the head and 2 as f2
+  do "gd.int" with the f2 as count
+  do "ln.sset" with 20 and the count as z
+  calculate the e plus 1 as p
+  give back the p
+
+# the list of the names of the loop (a name of lower case letters, digits and the underscore), one per line between line feeds
+define "ln.loopnames" taking text, at and count
+  make a buffer of 0 bytes as names
+  do "join of" with "\n" and "" as names
+  remember the at as p
+  remember 0 as k
+  repeat while the k is less than the count
+    do "ln.kind" with the text and the p as kind
+    if the kind is 0
+      do "ln.name" with the text and the p as line
+      remember the length of the line as ll
+      if the ll is more than 1
+        do "ln.unhex" with the line, 1 and the ll as nm
+        remember the length of the nm as nl
+        remember 1 as fine
+        remember 0 as j
+        repeat while the j is less than the nl
+          remember the byte at the j of nm as c
+          remember 0 as ok
+          if the c is 95, remember 1 as ok
+          if the c is more than 96
+            if the c is less than 123, remember 1 as ok
+          if the c is more than 47
+            if the c is less than 58, remember 1 as ok
+          if the ok is 0, remember 0 as fine
+          calculate the j plus 1 as j
+        if the fine is 1
+          do "join of" with the names and the nm as names
+          do "join of" with the names and "\n" as names
+    do "ln.unit" with the text, the p, 0, 0 and "" as p
+    calculate the k plus 1 as k
+  give back the names
+
+# 1 when a define block of the list has the same name line
+define "ln.have" taking text and line
+  do "ln.sget" with 3 as n
+  remember 0 as i
+  repeat while the i is less than the n
+    calculate the i times 16 as base
+    calculate the base plus 4 as b4
+    do "cache.get32" with the ln_blk and the b4 as kind
+    if the kind is 0
+      do "cache.get32" with the ln_blk and the base as at
+      do "ln.name" with the text and the at as other
+      if the other is the line, give back 1
+    calculate the i plus 1 as i
+  give back 0
+
+# the exit call put at the end of the last start block (or a start block of its own): the text of the new unit, from the start block at a position (or the unset)
+define "ln.exit" taking text and at
+  remember "x3934\nx30\nx656e646564\n" as lines
+  if the at is 4294967295
+    give back "U 1 0 1\nd_start\nU 4 3 0\nsys_begin v_num sys_with sys_end_as\nx3934\nx30\nx656e646564\n"
+  do "lock.line end" with the text and the at as e1
+  calculate the e1 plus 1 as p2
+  do "lock.line end" with the text and the p2 as e2
+  calculate the e2 plus 1 as p3
+  do "lock.line end" with the text and the p3 as e3
+  do "part of" with the text, the p3 and the e3 as head
+  do "gd.field" with the head and 1 as f1
+  do "gd.field" with the head and 2 as f2
+  do "gd.field" with the head and 3 as f3
+  do "gd.int" with the f1 as nops
+  do "gd.int" with the f2 as nstr
+  calculate the e3 plus 1 as p4
+  do "lock.line end" with the text and the p4 as e4
+  do "part of" with the text, the p4 and the e4 as opsline
+  calculate the nops plus 4 as nops2
+  calculate the nstr plus 3 as nstr2
+  do "lift.decimal" with the nops2 as s1
+  do "lift.decimal" with the nstr2 as s2
+  do "join of" with "U " and the s1 as nh
+  do "join of" with the nh and " " as nh
+  do "join of" with the nh and the s2 as nh
+  do "join of" with the nh and " " as nh
+  do "join of" with the nh and the f3 as nh
+  do "join of" with the nh and "\n" as nh
+  if the nops is 0
+    remember "sys_begin v_num sys_with sys_end_as" as ops2
+  otherwise
+    do "join of" with the opsline and " sys_begin v_num sys_with sys_end_as" as ops2
+  do "join of" with the ops2 and "\n" as ops2
+  calculate the e4 plus 1 as q
+  remember 0 as k
+  repeat while the k is less than the nstr
+    do "lock.line end" with the text and the q as qe
+    calculate the qe plus 1 as q
+    calculate the k plus 1 as k
+  do "part of" with the text, the at and the p3 as top
+  do "ln.unit" with the text, the at, 0, 0 and "" as stop
+  do "part of" with the text, the q and the stop as rest
+  do "join of" with the top and the nh as t
+  do "join of" with the t and the ops2 as t
+  if the nstr is more than 0
+    calculate the e4 plus 1 as sfrom
+    do "part of" with the text, the sfrom and the q as strs
+    do "join of" with the t and the strs as t
+  do "join of" with the t and the lines as t
+  do "join of" with the t and the rest as t
+  give back the t
+
+# with_runtime: fills the block list from the units of the program (count units from the position ustart of all0) and the sections of native.txt (all0 holds the user units, then native.txt from natoff).
+# Gives back the text with the pieces made here joined behind it (the blocks refer to positions in it)
+define "ln.collect" taking all0, ustart, ucount, natoff, mac and loopnames
+  do "ln.sset" with 3 and 0 as z
+  do "ln.sset" with 1 and 0 as z
+  do "ln.sset" with 2 and 0 as z
+  remember the ustart as p
+  remember 0 as k
+  remember 0 as laststart
+  remember 0 as haslast
+  repeat while the k is less than the ucount
+    do "ln.kind" with the all0 and the p as kind
+    do "ln.unit" with the all0, the p, 2, 0 and the loopnames as z
+    if the kind is 2
+      remember the p as laststart
+      remember 1 as haslast
+    do "ln.unit" with the all0, the p, 0, 0 and "" as p
+    calculate the k plus 1 as k
+  do "ln.sget" with 1 as handler
+  do "ln.sget" with 2 as needs
+  remember "" as xtext
+  if the handler is 0
+    if the haslast is 0
+      do "ln.exit" with the all0 and 4294967295 as xtext
+    otherwise
+      do "ln.exit" with the all0 and the laststart as xtext
+  remember "U 1 1 0\nd_port\nx38303830\nU 1 2 1\nd_route\nx47455473\nx2f6e656e6f2d636865636b\nU 2 1 0\nv_str reply_text\nx78\n" as ext
+  remember the length of the all0 as xat
+  remember the length of the xtext as xl
+  calculate the xat plus the xl as eat
+  do "join of" with the all0 and the xtext as all1
+  do "join of" with the all1 and the ext as all
+  remember 0 as nloop
+  remember 0 as lat
+  if the needs is 1
+    do "ln.section" with the all, "loop" and the natoff as lat
+    do "ln.sget" with 20 as nloop
+  remember 0 as macat
+  remember 0 as nmac
+  if the mac is 1
+    do "ln.section" with the all, "mac" and the natoff as macat
+    do "ln.sget" with 20 as nmac
+  if the needs is 1
+    remember the lat as q
+    remember 0 as j
+    repeat while the j is less than the nloop
+      do "ln.kind" with the all and the q as kind
+      remember the q as use
+      if the mac is 1
+        if the kind is 0
+          do "ln.name" with the all and the q as nline
+          remember the macat as mq
+          remember 0 as m
+          repeat while the m is less than the nmac
+            do "ln.kind" with the all and the mq as mkind
+            if the mkind is 0
+              do "ln.name" with the all and the mq as mline
+              if the mline is the nline
+                remember the mq as use
+            do "ln.unit" with the all, the mq, 0, 0 and "" as mq
+            calculate the m plus 1 as m
+      do "ln.addb" with the use, the kind and 1 as z
+      do "ln.unit" with the all, the q, 0, 0 and "" as q
+      calculate the j plus 1 as j
+  do "ln.addunits" with the all, the ustart, the ucount and 0 as z
+  if the handler is 0
+    if the haslast is 1
+      do "ln.sget" with 3 as n
+      remember 0 as i
+      repeat while the i is less than the n
+        calculate the i times 16 as bb
+        do "cache.get32" with the ln_blk and the bb as bat
+        if the bat is the laststart
+          do "cache.put32" with the ln_blk, the bb and the xat as z
+        calculate the i plus 1 as i
+    otherwise
+      do "ln.addb" with the xat, 2 and 0 as z
+  if the needs is 1
+    if the handler is 0
+      do "ln.addb" with the eat, 1 and 1 as z
+      do "ln.unit" with the all, the eat, 0, 0 and "" as e2
+      do "ln.addb" with the e2, 1 and 1 as z
+  do "ln.section" with the all, "values" and the natoff as vat
+  do "ln.sget" with 20 as nvals
+  do "ln.addunits" with the all, the vat, the nvals and 1 as z
+  do "ln.section" with the all, "bytes" and the natoff as bat2
+  do "ln.sget" with 20 as nbytes
+  remember the bat2 as q
+  remember 0 as j
+  repeat while the j is less than the nbytes
+    do "ln.kind" with the all and the q as kind
+    do "ln.name" with the all and the q as nline
+    do "ln.have" with the all and the nline as had
+    if the had is 0
+      do "ln.addb" with the q, the kind and 1 as z
+    do "ln.unit" with the all, the q, 0, 0 and "" as q
+    calculate the j plus 1 as j
+  give back the all
+
+# the request, blocks part: the units in the order defines, others, starts, each with its flag in ln_flags
+define "ln.wblocks" taking all
+  do "ln.sget" with 3 as n
+  do "ln.w32" with the n as z
+  remember 0 as out
+  remember 0 as pass
+  repeat while the pass is less than 3
+    remember 0 as i
+    repeat while the i is less than the n
+      calculate the i times 16 as bb
+      calculate the bb plus 4 as b4
+      calculate the bb plus 8 as b8
+      do "cache.get32" with the ln_blk and the b4 as kind
+      if the kind is the pass
+        do "cache.get32" with the ln_blk and the bb as at
+        do "cache.get32" with the ln_blk and the b8 as rt
+        do "ln.unit" with the all, the at, 1, 0 and "" as z
+        put the byte the rt at the out of ln_flags
+        calculate the out plus 1 as out
+      calculate the i plus 1 as i
+    calculate the pass plus 1 as pass
+  give back 0
+
+# the three main tails: the loop only, the start step only, both
+define "ln.wtails" taking unused
+  remember "U 4 2 0\ndo_begin do_end do_begin do_end\nx73746f7265207374617274\nx72756e206c6f6f70\n" as t1
+  remember "U 2 1 0\ndo_begin do_end\nx007374617274\n" as t2
+  remember "U 6 3 0\ndo_begin do_end do_begin do_end do_begin do_end\nx73746f7265207374617274\nx007374617274\nx72756e206c6f6f70\n" as t3
+  do "ln.w32" with 1 as z
+  do "ln.unit" with the t1, 0, 1, 0 and "" as z
+  do "ln.w32" with 1 as z
+  do "ln.unit" with the t2, 0, 1, 0 and "" as z
+  do "ln.w32" with 1 as z
+  do "ln.unit" with the t3, 0, 1, 0 and "" as z
+  give back 0
+
+# the flags of the blocks at the end of the request
+define "ln.wflags" taking n
+  do "ln.w32" with the n as z
+  remember 0 as i
+  repeat while the i is less than the n
+    remember the byte at the i of ln_flags as f
+    do "ln.w32" with the f as z
+    calculate the i plus 1 as i
+  give back 0
+
+# the file of the request: from the start of ln_req to its end
+define "ln.save" taking fname
+  do "ln.sget" with 0 as pos
+  do "part of" with the ln_req, 0 and the pos as data
+  do "cache.write file" with the fname and the data as r
+  give back the r
+
+# a file opened to write
+define "ln.openw" taking fname
+  do "sys.cstring" with the fname as zname
+  do "cache.cwd" as here
+  do "sys.write flags" with 0 as wf
+  ask the system for call 56 with the here, the zname, the wf and 420 as fd
+  give back the fd
+
+# the linker (which 0) or the program file writer (which 1) in a child process: the file infile is its input, the file outfile its output. Gives the exit code of the child
+define "ln.stage" taking which, infile and outfile
+  do "proc.fork" with 0 as pid
+  if the pid is less than 0, give back 127
+  if the pid is 0
+    do "sys.cstring" with the infile as zin
+    do "cache.cwd" as here
+    ask the system for call 56 with the here, the zin, 0 and 0 as fdin
+    if the fdin is less than 0
+      ask the system for call 94 with 126 as ended
+    ask the system for call 24 with the fdin, 0 and 0 as r1
+    do "ln.openw" with the outfile as fdout
+    if the fdout is less than 0
+      ask the system for call 94 with 126 as ended
+    ask the system for call 24 with the fdout, 1 and 0 as r2
+    if the which is 0
+      do "lk.run" with 0 as z
+    otherwise
+      do "pf.run" with 0 as z
+    ask the system for call 94 with 0 as ended
+  do "proc.wait" with the pid as code
+  give back the code
+
+# a number of the answer at a position
+define "ln.a32" taking ans and at
+  do "cache.get32" with the ans and the at as v
+  give back the v
+
+# the text at a position of the answer (length, bytes); state 21 gets the position after it
+define "ln.atext" taking ans and at
+  do "cache.get32" with the ans and the at as n
+  calculate the at plus 4 as from
+  calculate the from plus the n as stop
+  do "part of" with the ans, the from and the stop as t
+  do "ln.sset" with 21 and the stop as z
+  give back the t
+
+# the offset of the main phrase in the answer of the linker (the phrase \0main, else \0start); the phrases and the answer after them are read by ln.dispatch
+define "ln.mainoff" taking ans
+  do "ln.a32" with the ans and 0 as blen
+  calculate the blen plus 4 as p
+  do "ln.a32" with the ans and the p as nph
+  calculate the p plus 4 as p
+  make a buffer of 5 bytes as main0
+  put the byte 0 at 0 of main0
+  put the byte 109 at 1 of main0
+  put the byte 97 at 2 of main0
+  put the byte 105 at 3 of main0
+  put the byte 110 at 4 of main0
+  make a buffer of 6 bytes as start0
+  put the byte 0 at 0 of start0
+  put the byte 115 at 1 of start0
+  put the byte 116 at 2 of start0
+  put the byte 97 at 3 of start0
+  put the byte 114 at 4 of start0
+  put the byte 116 at 5 of start0
+  remember 4294967295 as mainoff
+  remember 4294967295 as startoff
+  remember 0 as i
+  repeat while the i is less than the nph
+    do "ln.a32" with the ans and the p as off
+    calculate the p plus 4 as p
+    do "ln.atext" with the ans and the p as nm
+    do "ln.sget" with 21 as p
+    if the nm is the main0, remember the off as mainoff
+    if the nm is the start0, remember the off as startoff
+    calculate the i plus 1 as i
+  do "ln.sset" with 23 and the p as z
+  if the mainoff is 4294967295
+    remember the startoff as mainoff
+  give back the mainoff
+
+# the dispatch phrases (native.rs dispatch_units) as unit text, from the handlers and background names in the answer of the linker
+define "ln.dispatch" taking ans
+  do "ln.mainoff" with the ans as mainoff
+  do "ln.sget" with 23 as p
+  do "ln.a32" with the ans and the p as nh
+  calculate the p plus 4 as p
+  remember "" as routes
+  remember "" as befores
+  remember 0 as err
+  remember "" as hops
+  remember "" as hstr
+  remember "" as hkids
+  remember 0 as hcount
+  remember 0 as i
+  repeat while the i is less than the nh
+    do "ln.atext" with the ans and the p as op
+    do "ln.sget" with 21 as p
+    do "ln.a32" with the ans and the p as num
+    calculate the p plus 4 as p
+    do "ln.a32" with the ans and the p as ns
+    calculate the p plus 4 as p
+    remember "*" as s0
+    remember "" as s1
+    remember 0 as j
+    repeat while the j is less than the ns
+      do "ln.atext" with the ans and the p as st
+      do "ln.sget" with 21 as p
+      if the j is 0, remember the st as s0
+      if the j is 1, remember the st as s1
+      calculate the j plus 1 as j
+    do "lift.decimal" with the num as nums
+    if the op is "d_route"
+      remember the s0 as method
+      if the s0 is "GETs", remember "GET" as method
+      if the s0 is "POSTs", remember "POST" as method
+      if the s0 is "PUTs", remember "PUT" as method
+      if the s0 is "PATCHes", remember "PATCH" as method
+      if the s0 is "DELETEs", remember "DELETE" as method
+      do "join of" with the routes and the method as routes
+      do "join of" with the routes and " " as routes
+      do "join of" with the routes and the s1 as routes
+      do "join of" with the routes and " " as routes
+      do "join of" with the routes and the nums as routes
+      do "join of" with the routes and "\n" as routes
+    if the op is "d_before_all"
+      do "join of" with the befores and the s0 as befores
+      do "join of" with the befores and " " as befores
+      do "join of" with the befores and the nums as befores
+      do "join of" with the befores and "\n" as befores
+    if the op is "d_before_path"
+      do "join of" with the befores and the s0 as befores
+      do "join of" with the befores and " " as befores
+      do "join of" with the befores and the nums as befores
+      do "join of" with the befores and "\n" as befores
+    if the op is "d_on_error"
+      if the err is 0, remember the num as err
+    do "join of" with the hops and "v_held v_num c_equal if_then " as hops
+    do "ln.xl" with "n" as l1
+    do "ln.xl" with the nums as l2
+    do "join of" with the hstr and the l1 as hstr
+    do "join of" with the hstr and the l2 as hstr
+    do "join of" with "route handler " and the nums as rh
+    do "ln.xl" with the rh as l3
+    do "ln.xl" with "r" as l4
+    do "join of" with the hkids and "U 2 2 0\ndo_begin do_end_as\n" as hkids
+    do "join of" with the hkids and the l3 as hkids
+    do "join of" with the hkids and the l4 as hkids
+    calculate the hcount plus 1 as hcount
+    calculate the i plus 1 as i
+  do "ln.a32" with the ans and the p as nbg
+  calculate the p plus 4 as p
+  remember "" as bops
+  remember "" as bstr
+  remember "" as bkids
+  remember 0 as i
+  repeat while the i is less than the nbg
+    do "ln.atext" with the ans and the p as nm
+    do "ln.sget" with 21 as p
+    do "ln.a32" with the ans and the p as ar
+    calculate the p plus 4 as p
+    if the ar is 4294967295
+      do "join of" with "start " and the nm as msg
+      do "join of" with the msg and " in the background: no such phrase" as msg
+      do "ln.fail" with the msg as z
+    if the ar is more than 4
+      do "join of" with "start " and the nm as msg
+      do "join of" with the msg and " in the background: more than 4 arguments" as msg
+      do "ln.fail" with the msg as z
+    do "join of" with the bops and "v_held v_str c_equal if_then " as bops
+    do "ln.xl" with "name" as l1
+    do "ln.xl" with the nm as l2
+    do "join of" with the bstr and the l1 as bstr
+    do "join of" with the bstr and the l2 as bstr
+    calculate the ar times 2 as k2
+    calculate the k2 plus 2 as kops
+    calculate the ar plus 2 as kstr
+    do "lift.decimal" with the kops as s1
+    do "lift.decimal" with the kstr as s2
+    do "join of" with "U " and the s1 as kh
+    do "join of" with the kh and " " as kh
+    do "join of" with the kh and the s2 as kh
+    do "join of" with the kh and " 0\ndo_begin" as kh
+    remember 0 as a
+    repeat while the a is less than the ar
+      do "join of" with the kh and " v_held do_with" as kh
+      calculate the a plus 1 as a
+    do "join of" with the kh and " do_end_as\n" as kh
+    do "join of" with the kh and the l2 as kh
+    remember 1 as a
+    repeat while the a is at most the ar
+      do "lift.decimal" with the a as ad
+      do "join of" with "a" and the ad as an
+      do "ln.xl" with the an as l5
+      do "join of" with the kh and the l5 as kh
+      calculate the a plus 1 as a
+    do "ln.xl" with "r" as l6
+    do "join of" with the kh and the l6 as kh
+    do "join of" with the bkids and the kh as bkids
+    calculate the i plus 1 as i
+  do "ln.xl" with "route table" as n1
+  do "ln.xl" with the routes as r1
+  do "join of" with "U 1 1 1\nd_define\n" and the n1 as out
+  do "join of" with the out and "U 2 1 0\nv_str give_back\n" as out
+  do "join of" with the out and the r1 as out
+  do "ln.xl" with "before table" as n2
+  do "ln.xl" with the befores as r2
+  do "join of" with the out and "U 1 1 1\nd_define\n" as out
+  do "join of" with the out and the n2 as out
+  do "join of" with the out and "U 2 1 0\nv_str give_back\n" as out
+  do "join of" with the out and the r2 as out
+  do "ln.xl" with "error handler" as n3
+  do "lift.decimal" with the err as errs
+  do "ln.xl" with the errs as r3
+  do "join of" with the out and "U 1 1 1\nd_define\n" as out
+  do "join of" with the out and the n3 as out
+  do "join of" with the out and "U 2 1 0\nv_num give_back\n" as out
+  do "join of" with the out and the r3 as out
+  do "ln.xl" with "run handler" as n4
+  do "ln.xl" with "n" as pn
+  calculate the hcount times 4 as ho
+  calculate the ho plus 2 as ho
+  calculate the hcount times 2 as hs
+  calculate the hs plus 1 as hs
+  do "lift.decimal" with the ho as s1
+  do "lift.decimal" with the hs as s2
+  do "lift.decimal" with the hcount as s3
+  do "join of" with the out and "U 2 2 1\nd_define d_param\n" as out
+  do "join of" with the out and the n4 as out
+  do "join of" with the out and the pn as out
+  do "join of" with the out and "U " as out
+  do "join of" with the out and the s1 as out
+  do "join of" with the out and " " as out
+  do "join of" with the out and the s2 as out
+  do "join of" with the out and " " as out
+  do "join of" with the out and the s3 as out
+  do "join of" with the out and "\n" as out
+  do "join of" with the out and the hops as out
+  do "join of" with the out and "v_num give_back\n" as out
+  do "join of" with the out and the hstr as out
+  remember 0 as nz
+  do "lift.decimal" with the nz as zs
+  do "ln.xl" with the zs as zline
+  do "join of" with the out and the zline as out
+  do "join of" with the out and the hkids as out
+  do "ln.xl" with "run task" as n5
+  do "ln.xl" with "a1" as q1
+  do "ln.xl" with "a2" as q2
+  do "ln.xl" with "a3" as q3
+  do "ln.xl" with "a4" as q4
+  do "ln.xl" with "name" as qn
+  do "join of" with the out and "U 6 6 1\nd_define d_param d_param d_param d_param d_param\n" as out
+  do "join of" with the out and the n5 as out
+  do "join of" with the out and the qn as out
+  do "join of" with the out and the q1 as out
+  do "join of" with the out and the q2 as out
+  do "join of" with the out and the q3 as out
+  do "join of" with the out and the q4 as out
+  calculate the nbg times 4 as bo
+  calculate the bo plus 2 as bo
+  calculate the nbg times 2 as bs
+  calculate the bs plus 1 as bs
+  do "lift.decimal" with the bo as t1
+  do "lift.decimal" with the bs as t2
+  do "lift.decimal" with the nbg as t3
+  do "join of" with the out and "U " as out
+  do "join of" with the out and the t1 as out
+  do "join of" with the out and " " as out
+  do "join of" with the out and the t2 as out
+  do "join of" with the out and " " as out
+  do "join of" with the out and the t3 as out
+  do "join of" with the out and "\n" as out
+  do "join of" with the out and the bops as out
+  do "join of" with the out and "v_num give_back\n" as out
+  do "join of" with the out and the bstr as out
+  do "join of" with the out and the zline as out
+  do "join of" with the out and the bkids as out
+  give back the out
+
+# the group make_stack_for of the target and the places of its calls to the first phrase, from native.txt: into ln_mfs (length in state 5) and ln_jmp (count in state 6, pairs of position and kind)
+define "ln.mfs" taking nat and target
+  do "join of" with "T " and the target as needle
+  do "position of" with the needle, the nat and 0 as t0
+  if the t0 is missing
+    do "ln.fail" with "native.txt has no section for the target" as z
+  do "position of" with "\nG make_stack_for ", the nat and the t0 as g0
+  if the g0 is missing
+    do "ln.fail" with "native.txt has no make_stack_for" as z
+  calculate the g0 plus 1 as g1
+  do "lock.line end" with the nat and the g1 as ge
+  do "part of" with the nat, the g1 and the ge as gline
+  do "gd.field" with the gline and 2 as hx
+  remember the length of the hx as hl
+  do "ln.unhex" with the hx, 0 and the hl as data
+  remember the length of the data as n
+  copy the n bytes from 0 of data to 0 of ln_mfs
+  do "ln.sset" with 5 and the n as z
+  remember 0 as nj
+  calculate the ge plus 1 as at
+  remember 1 as going
+  repeat while the going is 1
+    do "lock.line end" with the nat and the at as e
+    if the byte at the at of nat is 79
+      do "part of" with the nat, the at and the e as oline
+      do "gd.field" with the oline and 2 as kd
+      if the kd is "phrb"
+        do "gd.field" with the oline and 1 as ps
+        do "gd.field" with the oline and 4 as en
+        do "gd.int" with the ps as pv
+        remember 0 as code
+        if the en is "rel32", remember 1 as code
+        if the en is "adr", remember 2 as code
+        if the en is "pg21", remember 3 as code
+        if the en is "lo12", remember 4 as code
+        if the en is "b26", remember 5 as code
+        calculate the nj times 8 as jb
+        do "cache.put32" with the ln_jmp, the jb and the pv as z
+        calculate the jb plus 4 as jb
+        do "cache.put32" with the ln_jmp, the jb and the code as z
+        calculate the nj plus 1 as nj
+      calculate the e plus 1 as at
+    otherwise
+      remember 0 as going
+  do "ln.sset" with 6 and the nj as z
+  give back 0
+
+# the whole link: the target name, the file to write (before signing) and the file of the units. 0 when it worked
+define "ln.link" taking target, out, upath, plugdir and assetdir
+  remember 0 as tcode
+  if the target is "linux-x86", remember 1 as tcode
+  if the target is "linux-arm64", remember 2 as tcode
+  if the target is "macos-arm64", remember 3 as tcode
+  if the tcode is 0
+    do "join of" with "unknown target " and the target as msg
+    do "ln.fail" with the msg as z
+  do "cache.read file" with the upath as user
+  if the user is missing
+    do "join of" with the upath and ": no such file" as msg
+    do "ln.fail" with the msg as z
+  remember the assetdir as assets
+  remember the length of the assets as al
+  if the al is 0
+    do "args.env value" with "NENO_ASSETS" as assets
+  if the assets is missing
+    remember "assets" as assets
+  do "join of" with the assets and "/native.txt" as npath
+  do "cache.read file" with the npath as nat
+  if the nat is missing
+    do "join of" with the npath and ": no such file" as msg
+    do "ln.fail" with the msg as z
+  remember the plugdir as plug
+  remember the length of the plug as pl
+  if the pl is 0
+    do "args.env value" with "NENO_PLUGINS" as plug
+  if the plug is missing
+    remember "plugins" as plug
+  do "join of" with the plug and "/abi.txt" as ap
+  do "cache.read file" with the ap as abitext
+  do "join of" with the plug and "/linkops.txt" as op
+  do "cache.read file" with the op as optext
+  if the abitext is missing
+    do "ln.fail" with "abi.txt was not found in the plugins folder" as z
+  if the optext is missing
+    do "ln.fail" with "linkops.txt was not found in the plugins folder" as z
+  do "ln.names" with the abitext as z
+  do "ln.sset" with 0 and 0 as z
+  do "ln.w32" with the tcode as z
+  do "ln.wops" with the abitext and the optext as z
+  do "gd.table" with the nat and the target as glen
+  do "ln.sget" with 0 as pos
+  copy the glen bytes from 0 of gd_out to the pos of ln_req
+  calculate the pos plus the glen as pos
+  do "ln.sset" with 0 and the pos as z
+  do "lock.line end" with the user and 0 as he
+  do "part of" with the user, 0 and the he as head
+  do "gd.field" with the head and 2 as f2
+  do "gd.int" with the f2 as ucount
+  calculate the he plus 1 as ustart
+  remember the length of the user as natoff
+  do "join of" with the user and the nat as all0
+  do "ln.section" with the all0, "loop" and the natoff as lat
+  do "ln.sget" with 20 as nloop
+  do "ln.loopnames" with the all0, the lat and the nloop as loopnames
+  remember 0 as mac
+  if the target is "macos-arm64", remember 1 as mac
+  do "ln.collect" with the all0, the ustart, the ucount, the natoff, the mac and the loopnames as all
+  do "ln.wblocks" with the all as z
+  do "ln.wtails" with 0 as z
+  do "ln.sget" with 0 as pe
+  do "ln.sget" with 3 as nblocks
+  do "ln.w32" with 0 as z
+  do "ln.wflags" with the nblocks as z
+  do "join of" with the out and ".lkin" as fin
+  do "join of" with the out and ".lkout" as fout
+  do "ln.save" with the fin as r
+  do "ln.stage" with 0, the fin and the fout as code
+  if the code is 3
+    do "cache.read file" with the fout as ans
+    do "ln.dispatch" with the ans as dtext
+    do "ln.sset" with 0 and the pe as z
+    do "ln.w32" with 5 as z
+    remember 0 as q
+    remember 0 as d
+    repeat while the d is less than 5
+      do "ln.unit" with the dtext, the q, 1, 0 and "" as q
+      calculate the d plus 1 as d
+    do "ln.wflags" with the nblocks as z
+    do "ln.save" with the fin as r
+    do "ln.stage" with 0, the fin and the fout as code
+  if the code is not 0
+    do "ln.fail" with "neno: the linker ended with a failure" as z
+  do "cache.read file" with the fout as ans
+  do "ln.a32" with the ans and 0 as blen
+  do "ln.mainoff" with the ans as mainoff
+  if the mainoff is 4294967295
+    do "ln.fail" with "the program has no start" as z
+  do "ln.mfs" with the nat and the target as z
+  do "ln.sget" with 5 as mlen
+  do "ln.sget" with 6 as nj
+  do "ln.sset" with 0 and 0 as z
+  do "ln.w32" with the tcode as z
+  do "ln.w32" with the blen as z
+  do "ln.w32" with the mlen as z
+  do "ln.w32" with the mainoff as z
+  do "ln.w32" with the nj as z
+  remember 0 as i
+  repeat while the i is less than the nj
+    calculate the i times 8 as jb
+    do "cache.get32" with the ln_jmp and the jb as jp
+    calculate the jb plus 4 as jb
+    do "cache.get32" with the ln_jmp and the jb as jk
+    do "ln.w32" with the jp as z
+    do "ln.w32" with the jk as z
+    calculate the i plus 1 as i
+  do "ln.sget" with 0 as pos
+  copy the blen bytes from 4 of ans to the pos of ln_req
+  calculate the pos plus the blen as pos
+  copy the mlen bytes from 0 of ln_mfs to the pos of ln_req
+  calculate the pos plus the mlen as pos
+  do "ln.sset" with 0 and the pos as z
+  do "ln.save" with the fin as r
+  do "ln.stage" with 1, the fin and the out as code
+  do "files.remove file" with the fin as g1
+  do "files.remove file" with the fout as g2
+  if the code is not 0
+    do "ln.fail" with "neno: the program file writer ended with a failure" as z
+  give back 0

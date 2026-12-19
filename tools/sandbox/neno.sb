@@ -5,6 +5,7 @@
 (allow process-exec*)
 (allow process-fork)
 (allow signal (target self))
+(allow signal (target children))
 (allow sysctl-read)
 (allow mach-lookup)
 (allow file-read*)

@@ -2,8 +2,7 @@
 
 A tour of Neno, one idea at a time. The server examples on this page are copied from files in
 `examples/`, and the name of the file is written with them. They were built with the model this
-guide was checked against, so you can type along (one of them asks you to confirm a line, see
-"Accounts and tokens"). The sentences for values, loops and phrases are in `examples/` too, or in
+guide was checked against, so you can type along. The sentences for values, loops and phrases are in `examples/` too, or in
 the tests that ship with the release. The tool is in
 `docs/reference.md`, and every setting and its default is in `docs/settings.md`.
 
@@ -11,7 +10,8 @@ Contents: [the shape of a file](#the-shape-of-a-file), [routes and replies](#rou
 [checking what arrives](#checking-what-arrives), [tables](#tables), [rows and JSON](#rows-and-json),
 [before every request](#before-every-request), [accounts and tokens](#accounts-and-tokens),
 [a few more sentences](#a-few-more-sentences), [serving a web page](#serving-a-web-page),
-[values, loops and your own phrases](#values-loops-and-your-own-phrases), [files, settings and arguments](#files-settings-and-arguments), [numbers](#numbers),
+[values, loops and your own phrases](#values-loops-and-your-own-phrases), [files, settings and arguments](#files-settings-and-arguments), [numbers](#numbers), [text, time and bytes](#text-time-and-bytes),
+[many things at once](#many-things-at-once), [memory](#memory),
 [plugins](#plugins), [programs that are not servers](#programs-that-are-not-servers),
 [how a line is read](#how-a-line-is-read), [habits that help](#habits-that-help).
 
@@ -326,11 +326,11 @@ token is missing, forged or expired, `if there is none` is true. Otherwise `the 
 token was made for.
 
 Read the line `find the note in notes whose id is the id in the path and owner is the person`
-twice. It is the line that stops one person deleting another person's note. With the model this
-guide was checked against the build asks you about it, because the model is not sure of the
-reading (see "How a line is read" below and `docs/errors.md`). Check the reading with
-`neno build --show`, test the behaviour, and then accept it with `--yes`. A line like this is
-exactly where you should test as well as read: see `docs/safety.md`.
+twice. It is the line that stops one person deleting another person's note. The build accepts it
+without a question, and a delete by the wrong person answers 404 `no such note`. A model that is not sure
+of a line like this shows it back to you (see "How a line is read" below and `docs/errors.md`), and a
+line can be read wrongly without any question. Check the reading with `neno build --show` and test the
+behaviour with two accounts, as above: see `docs/safety.md`.
 
 ## A few more sentences
 
@@ -393,7 +393,7 @@ serve the files in "public"
 The build writes every file of that folder next to the program, under the same folder name, so the
 program answers the page and the API. Start the program from the folder that holds `public`. `/` serves
 `index.html`. The folder must be inside the folder of the source file. Files whose names start with a
-dot, and links, are left out. Files answer `GET` only, as in 0.1.1: a `HEAD` request for a file (`curl -I`) answers 404,
+dot, and links, are left out. Files answer `GET` only: a `HEAD` request for a file (`curl -I`) answers 404,
 like any path with no route for that method. Each example folder
 (`examples/todo-ui/`, `examples/notes-ui/`, `examples/shortener-ui/`, `examples/petstore-ui/`,
 `examples/conduit-ui/`) has a ready made page you can run.
@@ -417,7 +417,7 @@ calculate the total plus 5 as total
 - `join A and B as NAME` joins two texts.
 
 `repeat while` runs its lines for as long as the condition holds. `for each` walks a list or a range
-(`examples/games02/life.neno`, `examples/tools/sum-bytes.neno`):
+(`examples/games/life.neno`, `examples/tools/sum-bytes.neno`):
 
 ```
 remember 1 as i
@@ -431,7 +431,7 @@ for each b in the data
   calculate the total plus the b as total
 ```
 
-- `from A to B` includes both ends.
+- `from A to B` includes both ends. (`the part of the text from 2 to 5` is different: it gives the bytes 2, 3 and 4, so `hello world` gives `llo`.)
 - `for each X in the LIST` walks a held list, or each byte of a buffer.
 - There is no `break`: change the value the `repeat while` condition looks at.
 - Tests are `is`, `is not`, `is more than`, `is less than`, `is at least` and `is at most`.
@@ -452,7 +452,7 @@ do "double" with 21 as answer
 
 A buffer is a row of bytes, counted from 0: `make a buffer of 100 bytes as board`,
 `put the byte 35 at 7 of board`, `the byte at 7 of board`, `the length of the text`,
-`the part of the text from 2 to 5`. `docs/terminal.md` has the full list for programs that are not servers.
+`the part of the text from 2 to 5` (bytes 2, 3 and 4: the end is not included). `docs/terminal.md` has the full list for programs that are not servers.
 
 A table can be kept in memory only. Its rows are not written to the data file and are gone when the
 program stops (`examples/kept-in-memory.neno`):
@@ -477,15 +477,167 @@ These sentences work in a start step and in a request (`examples/tools/sum-bytes
 
 ## Numbers
 
-A number written in a line is a whole number (`25`, `-3`, `0x1f`). A decimal is held as a text of digits and a point and
-is exact: there is no floating point rounding. Write a decimal in quotes (`remember "2.5" as d`) or get one from
-`divided by` (`calculate 25 divided by 10 as d`); `calculate`, `round` and the comparisons read both as numbers.
-A bare `2.5` in a line stops the build with a "did you mean" that suggests these two forms; `neno lint FILE --write` puts every bare decimal in quotes (without `--write` it only shows the change).
+A number written in a line is a whole number (`25`, `0x1f`). A negative number cannot be written in a line (`remember -3 as n`
+stops the build): make one with `calculate 0 minus 3 as n`, or as the answer of a `minus`. A decimal is held as a text of digits and a
+point and is exact: there is no floating point rounding. Write a decimal in quotes (`remember "2.5" as d`) or get one from
+`divided by` (`calculate 25 divided by 10 as d`); `calculate`, `round` and the ordering tests read both as numbers.
+A bare `2.5` in a line stops the build with a "did you mean" that suggests these two forms. `neno lint FILE` asks the same
+about every bare decimal and changes nothing, with or without `--write` (`--write` only corrects capitals and extra spaces).
 
+What a decimal in quotes does, where it is a number and where it is a text:
+
+- `is` and `is not` compare texts by their characters: `"1.50" is "1.5"` is false, `"007" is "7"` is false, and
+  `"7" is 7` is true (a number is its digits).
+- `is more than`, `is less than`, `is at least` and `is at most` compare by value when both sides are plain decimals:
+  `"1.50" is at least "1.5"` is true and `"10" is more than "9"` is true. A text that is not a plain decimal (`"1e3"`,
+  `"+7"`, `".5"`) matches none of them. For equal values use `is at least` and `is at most` together, or a number field.
+- `calculate` reads them as numbers and gives the shortest form: `"1.50" plus "1.5"` is `3`, `"1.5" plus 1` is `2.5`.
+  `join` keeps the characters as written.
+- In a table, a text field keeps what was sent (`"2.5"` stays `"2.5"`, and `find ... whose label is "1.50"` finds only the
+  rows that hold exactly `1.50`). A number field compares by value and stores the normal form: `1.50` is stored as `1.5`,
+  `"007"` as `7`, and `find ... whose n is 1.50` finds every row whose n is 1.5. A text that is not a number sent to a number
+  field is refused with `invalid field: n`.
+- `sort` by a text field puts plain decimals first, by value (9 before 10); a number field sorts by value.
+
+- A whole number is held in 64 bits with a sign, so it runs from -9,223,372,036,854,775,808 to 9,223,372,036,854,775,807. When
+  `plus`, `minus` or `times` would go past that, the answer is the exact decimal of the digits. It never wraps round.
 - `calculate A divided by B as NAME` gives no value when B is 0, and so does `remainder`.
-- `round V to N decimals as NAME` rounds half away from zero and holds the number with exactly N places
+- `round the NAME to N decimals as RESULT` rounds half away from zero and holds the number with exactly N places
   (`to 1 decimal` is the same sentence for one place).
 - `is less than`, `is more than`, `is at least` and `is at most` compare numbers.
+- On whole numbers, `calculate A and bits B as N`, `or bits`, `xor bits`, `shifted left by` and `shifted right by` work on the bits
+  (`calculate 12 and bits 10 as n` gives 8).
+
+## Text, time and bytes
+
+- Text is bytes. `the length of the text` and `the part of the text from 2 to 5` count bytes, so a letter that is written with
+  more than one byte (`é`) counts as that many.
+- A field written `as a time` holds the time the row was added as UTC text, in the form `2026-12-19T10:30:00Z`. The program
+  has no time zone: change the zone where the text is shown.
+
+## Many things at once
+
+Your lines run one at a time and switch only at a wait, so two requests never change a `remember`, a buffer or a table at
+the same moment, and `increase` and `decrease` never lose a count. A request or a task that waits steps aside, and the
+others go on.
+
+- `start "NAME" in the background` (or `start "NAME" in the background with A and B`) starts a phrase as a task beside the
+  request or the start step that asked for it. Nothing comes back from it. The program ends when the start step and every task
+  are done. A task that fails is reported on standard error and the program goes on.
+- `wait N seconds` makes this request or task step aside for N whole seconds while the others run. N is a number from 0 to
+  86400, or a name that holds one. `wait 0 seconds` steps aside once and goes on at once. A word, a number below 0 or a number
+  above 86400 fails the statement with a message (see `fail with the message` below).
+- `wait until C can be read, at most N seconds` and `wait until C can be written, at most N seconds` step aside until the
+  connection or file C has data (or has room) or the time is over. N has the same range.
+- `take over the connection as C` is for a request that wants to write its own reply. The core sends no reply and does not
+  close the connection: C holds its number, you write to it with `ask the system for call 64` and close it with call 57.
+  Only a request has a connection, so in a start step the statement fails, and taking over twice in one request fails too.
+  A taken over connection that sees no reading or writing for `NENO_IDLE_SECS` (300) seconds is shut down.
+
+```
+when someone GETs /take
+  take over the connection as c
+  ask the system for call 64 with the c, "HTTP/1.1 200 OK\nConnection: close\nContent-Type: text/plain\n\n", 58 as w
+  ask the system for call 64 with the c, "taken", 5 as w2
+  ask the system for call 57 with the c as w3
+```
+
+## Stopping and failing
+
+- `stop with the error V` ends a start step with V on standard error and exit status 1. `stop with the error V and N` ends it
+  with the status N (1 to 255; any other number gives 1). In a request it only prints V, and the reply goes out as planned.
+- `fail with the message V` fails the running statement the way the core's own failures do. In a start step the program ends
+  with V on standard error and exit status 1. In a request the request ends with no reply and the server goes on. In a task
+  or a stack the run ends, V goes to standard error and the program goes on. V is a text or a name that holds one.
+
+```
+if the argument 2 is missing, stop with the error "need two" and 3
+fail with the message "request broke"
+```
+
+## Calling the system
+
+`ask the system for call N as R` asks the system for its call number N (the Linux numbers) and holds the answer under R.
+`ask the system for call N with A, B and C as R` gives it up to six values: numbers, texts or buffers. The calls come from a
+fixed list, and a number outside it is refused. The answer is the system's own: a number below 0 means the call failed
+(`-9` is a number it does not know, `-11` is nothing to read yet). A buffer is checked against its length, and a count past its
+end answers `-14`. Plugins such as `terminal` and `args` are written with these two sentences (`plugins/terminal.neno`,
+`plugins/args.neno`).
+
+```
+ask the system for call 57 with the fd as closed
+ask the system for call 64 with 2, the line and the n as put
+ask the system for call 172 as pid
+```
+
+## Stacks
+
+A stack is a place to keep a running piece of code, so a program can switch between pieces of work itself. `make a stack of N
+bytes as S` makes an empty one and holds its number under S. Use N of 0 for the code you are in: the place where it is saved
+when you leave it. `make a stack of N bytes for "PHRASE" as S` makes a stack that runs the phrase PHRASE when it is first
+switched to. N must be at least 16384, and the phrase must exist. `switch from the stack in A to the stack in B` saves the
+running code in A and carries on in B. When a phrase on a stack ends, the stack that last switched to it carries on.
+Switching to a stack that has ended, to a name that holds no stack, or to the stack you are in fails the statement.
+
+```
+make a stack of 0 bytes as home
+make a stack of 65536 bytes for "worker" as w
+switch from the stack in home to the stack in w
+```
+
+## Memory
+
+A program takes the memory it needs as it runs. Neno puts no limit of its own on the total. What you write decides how
+much it needs.
+
+How it works:
+
+- At start the program asks the system for one very large range of addresses with no access (16 TiB on Linux, 1 TiB on a Mac).
+  This is a promise of addresses, not memory: nothing is used until a part is opened. If the system says no, the program asks for
+  a range one eighth smaller, and again, down to 1 MiB.
+- `NENO_MAX_MEMORY` (`docs/settings.md`) sets the size of that range. `NENO_MAX_MEMORY=64M ./app` gives a program that may use
+  64 MiB, and when it needs more it stops with exit 72.
+- The program opens the range in steps of 1 MiB as buffers, texts, lists and rows need room. Pages the program has not
+  touched take no memory.
+- Whatever a phrase makes (a buffer, a `join`, a row, a list) is kept until that phrase ends. Then it is cleared and the room is
+  used again. A value the phrase gives back is copied out before that happens.
+- A buffer or a `remember` written at the top of the file lasts as long as the program.
+- The program never hands pages back to the system. What it shows as used is the most it has needed, not what it holds now.
+
+What grows it:
+
+- Each `make a buffer`, each `join` and each `read the bytes of the file` takes room for its result.
+- A loop does not give room back at the end of each pass, only when the phrase that holds the loop ends. A `for each` that makes
+  a text on every pass over a million rows holds a million texts. Put the work of one pass in a phrase of its own and call it
+  from the loop: the room comes back each time it ends.
+- Each connection and each request is held by a phrase, so its memory is cleared when the reply is sent.
+- The rows of your tables (see the sizes below), and every table `, kept in memory`, live in the program's memory.
+
+What you can do to keep it small:
+
+- Ask for what you need. `find all the notes in notes whose owner is the owner` holds only those rows, and `NENO_MAX_ROWS`
+  cuts every list of rows.
+- Keep a table in memory only for small things that are rebuilt (counters, a cache). Every change to a table, in the file or in
+  memory, adds a whole new row to the program's memory, so a table that is changed all day is a poor fit for memory.
+- Remember a number, not a list, when a number is all you need.
+- Make a buffer once at the top of the file and reuse it, instead of making one on each request.
+
+Sizes that are fixed:
+
+- All tables share one data area of 8 MiB (8,388,608 bytes), the same as the data file. A file that is bigger stops the program
+  when it starts. When the area is full, an `add` or an `update` fails and the request gets the answer for a store that said no
+  (500, or your `when something goes wrong` block).
+- Nothing compacts the data file while the program runs: each change adds to it.
+- A table row is also given a place in an index. The index holds 65,536 places, one for each row ever added, and a deleted
+  row keeps its place.
+- A list of rows can be 4 MiB. A reply can be 4 MiB: a bigger one is answered with a short 500 (`the reply is too large`) and the
+  program goes on. A request body can be 1 MiB.
+- The whole queue of `start ... in the background` calls holds 4 MiB of names and values over the life of the program.
+
+When the system will not open more of the range, the program stops at once, writes `neno: stopped: out of memory` and a short reason on
+standard error, and ends with exit 72. When a buffer or a list is written past its end, it stops the same way with a line that says so and exit 73.
+When the machine itself has no memory left, the system ends the program
+with the signal KILL (a shell shows 137). `docs/production.md` shows how to watch the memory of a program and set a cap.
 
 ## Plugins
 
@@ -505,7 +657,7 @@ use the NAME plugin
 ## Programs that are not servers
 
 A program with no `serve on port` line is a program for a terminal: `when the program starts` and the sentences
-above. Games and tools like this are in `examples/games02/` and `examples/tools/`; `docs/terminal.md` explains them.
+above. Games and tools like this are in `examples/games/` and `examples/tools/`; `docs/terminal.md` explains them.
 
 A test is a program too: `neno test` runs every file that ends in `.test.neno` (`docs/testing.md`).
 
@@ -528,7 +680,11 @@ open for the next request unless the client sends `Connection: close`.
 - A line the model is not sure about is shown back to you with "did you mean". Nothing is guessed
   quietly. `neno build FILE --yes` accepts such readings and writes them to a file called `FILE.lock`
   (the source file name plus `.lock`, for example `notes.neno.lock`), so the same line does not ask
-  again with the same model.
+  again with the same model. The first line of the lock file says which Neno version and model the project was first
+  built with (`neno 0.2.0 model 40cee7c4...`). That pins the project: a build with another model stops and says
+  "this project is pinned to model ...: use the pinned model (--model), or `neno build --repin` to move the pin". With
+  several versions installed (`neno update`, `neno versions`, `neno use X.Y.Z`), `neno build` uses the pinned version
+  while it is installed. `docs/reference.md` lists these commands.
 - A line the checks refuse stops the build and says why.
 
 `docs/errors.md` shows what each of these looks like.

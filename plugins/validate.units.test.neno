@@ -1,0 +1,41 @@
+# Test of the validate plugin on real units: validate.units.txt holds the top level units (with all their children) that the Rust shell wrote for 11 example programs (hello, crud, auth, validation, static-routes, kept-in-memory, todo, petstore, conduit, hangman, tictactoe; NENO_DUMP_UNITS, 19 Dec 2026).
+# The Rust validator finds nothing in any of them (validate(unit, true, "unit N")), so this test must find nothing either; a finding is printed with its label.
+use the validate plugin
+use the system plugin
+
+define "lines in" taking text
+  remember the length of the text as len
+  remember 0 as count
+  remember 0 as at
+  repeat while the at is less than the len
+    if the byte at the at of text is 10, calculate the count plus 1 as count
+    calculate the at plus 1 as at
+  give back the count
+
+when the program starts
+  do "validate.load" with 0 as tables
+  do "validate.spot" with "validate.units.txt" as ut
+  do "sys.read file" with the ut as text
+  do "lines in" with the text as total
+  remember 1 as row
+  remember 0 as units
+  remember 0 as findings
+  repeat while the row is less than the total
+    do "validate.span" with the text and the row as size
+    calculate the row plus the size as fin
+    do "validate.offset" with the text and the row as from
+    do "validate.offset" with the text and the fin as until
+    do "part of" with the text, the from and the until as one
+    join "unit " and the units as label
+    do "validate.unit" with the one, 1, the label and the tables as found
+    if the length of the found is more than 0
+      log the found
+      calculate the findings plus 1 as findings
+    calculate the row plus the size as row
+    calculate the units plus 1 as units
+  join "units: " and the units as line1
+  log the line1
+  join "units with findings: " and the findings as line2
+  log the line2
+  join "lines: " and the row as line3
+  log the line3

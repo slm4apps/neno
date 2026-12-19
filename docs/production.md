@@ -74,8 +74,9 @@ Two things to check in your own proxy:
 
 - The program answers 501 to a request body sent in chunks. Make sure the proxy forwards a
   `Content-Length`. nginx buffers request bodies and does this by default.
-- The program serves one connection at a time. A proxy that reads the whole request from a slow client
-  before passing it on protects it from slow clients. Most proxies do.
+- The program serves many connections at once: a request that waits steps aside and the others run. A
+  proxy that reads the whole request from a slow client before passing it on still saves the program work.
+  Most proxies do.
 
 To record a visitor's address, log it at the proxy.
 
@@ -90,8 +91,31 @@ Every program has the same fixed limits (`docs/settings.md`):
 | Path and query | 2,046 bytes | 414 |
 | A request that does not arrive in time | 30 seconds from its first byte | 408 |
 
-Because the program serves one connection at a time, the 30 seconds is how long one slow client can hold
-everyone else up. Keep a proxy in front.
+The 30 seconds is how long one slow client can keep its own connection open. Keep a proxy in front.
+
+## Memory
+
+A Neno program takes memory as it needs it and has no limit of its own (`docs/language-guide.md`, "Memory"). Keep the
+machine safe from a program that grows by setting a limit outside it.
+
+- **Watch the resident size, not the virtual size.** At start the program reserves a very large range of addresses
+  (16 TiB on Linux) and opens it a megabyte at a time. A tool that shows the virtual size (`VSZ`, `VIRT`) shows that range and
+  tells you nothing. Watch the resident size: `ps -o rss= -p PID` (in kilobytes), or `VmRSS` in `/proc/PID/status`. The resident
+  size goes up as the program needs more and does not come down, because the program never hands pages back. A program that has
+  run for a while shows the most it has needed.
+- **Cap it with a setting.** `NENO_MAX_MEMORY=512M ./app` limits the program to 512 MiB (`docs/settings.md`). The program reserves
+  only that much, so it cannot grow past it, and when it needs more it stops with exit 72 and the service can start it again.
+- **Cap it with the service.** Under systemd, `MemoryMax=512M` in the `[Service]` part. In Docker, `docker run --memory 512m`.
+  When the program passes the cap, the system ends it with the signal KILL: systemd shows `status=9/KILL`, and Docker shows exit
+  code 137 and `OOMKilled` true in `docker inspect`. The program prints nothing before. Set the cap above what the program
+  needs on its busiest day, and keep `Restart=always` so that it starts again.
+- **`ulimit -v` also works.** The program asks for the largest range that the limit allows (it tries one eighth less each time
+  the system says no, down to 1 MiB), so the limit becomes its ceiling. When the program needs more than that, it writes one line to standard error and stops with exit 72.
+- **Plan the data.** All tables share an area of 8 MiB, and the data file must fit in it (`docs/settings.md`). Each change adds to
+  the file, and nothing compacts it while the program runs. Watch the file with `ls -l` and start from a fresh copy or move old
+  rows out before it nears 8 MiB.
+- **Test it.** Send the busiest requests you expect, for a few minutes, and read the resident size at the end. That is the number to
+  size the cap from.
 
 ## The data file
 
@@ -105,7 +129,7 @@ NENO_DB=data/app.log
 - Give a name relative to the folder the program starts in, and start the program from a folder it may write
   to. An absolute path is refused.
 - If the file cannot be opened the program says so on standard error and stops.
-- The program keeps the rows in memory, and each add, change and delete is written at the end of the file and
+- The program keeps the rows in memory (8 MiB for all tables together, see "Memory" above), and each add, change and delete is written at the end of the file and
   forced to disk before the reply is sent. A power cut can leave a half written last record. The program
   drops it when it starts again.
 - A table written `, kept in memory` is not in the file and is gone when the program stops.

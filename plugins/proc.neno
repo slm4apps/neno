@@ -1,0 +1,240 @@
+# proc: start a program, wait for it, stop it, pipes and sleeping, written in Neno on system calls only.
+# The numbers are Linux arm64 call numbers; the linker puts the target's own number in (getpid 172, clone 220 = fork on a Mac, execve 221, wait4 260, kill 129, pipe2 59, dup2 24 = dup3,
+# mmap 222, munmap 215, pselect6 72 = select on a Mac). A start needs the address of text in memory, which Neno does not give, so the texts are put into a fresh memory area of the
+# system (mmap) by writing them into a pipe and reading them back at the area's address; the argument and environment tables hold the addresses.
+# Phrases: "proc.spawn" program, arglist, fd_in and fd_out gives the process number (below 0: failed); arglist holds the arguments, one per line (a newline separates them, "" is none),
+# the program's own name is added as argument 0; fd_in 0 and fd_out 1 keep the caller's standard input and output. The child gets the caller's environment (args plugin).
+# "proc.wait" pid gives the exit code, or 128 plus the signal number when a signal ended it (143 is stopped by 15); "proc.kill" pid and signal; "proc.pipe" gives the read end and
+# "proc.pipe out" the write end of the last pipe; "proc.read all" fd reads to the end; "proc.close" fd; "proc.sleep" milliseconds; "proc.exit" code.
+# A Mac makes the second end of a pipe the next number after the first (the system call gives the two in two registers; Neno sees one).
+use the args plugin
+use the bytes plugin
+
+make a buffer of 8 bytes as proc_st
+
+# 8 bytes of a whole number, least significant first, into the buffer at the offset pos
+define "proc.put word" taking buf, pos and value
+  remember the value as rest
+  for each j from 0 to 7
+    calculate the pos plus the j as q
+    calculate the rest and bits 255 as b
+    put the byte the b at the q of buf
+    calculate the rest shifted right by 8 as rest
+  give back the pos
+
+# the text at the offset pos of the buffer, with its zero byte; gives back the offset after it
+define "proc.add text" taking buf, pos and text
+  remember the length of the text as tlen
+  if the tlen is more than 0
+    copy the tlen bytes from 0 of text to the pos of buf
+  calculate the pos plus the tlen as after
+  calculate the after plus 1 as after
+  give back the after
+
+define "proc.exit" taking code
+  ask the system for call 94 with the code as z
+  give back 0
+
+# a new process that goes on at the same place (a Mac gives the child its own number, so the child is the one whose answer equals its getpid): gives back 0 in the child and the child's number in the parent (below 0: failed)
+define "proc.fork" taking unused
+  do "args.mac" with 0 as mac
+  ask the system for call 220 with 17, 0, 0, 0 and 0 as r
+  if the mac is 1
+    ask the system for call 172 with 0 as me
+    calculate the r minus the me as diff
+    if the diff is 0, give back 0
+  give back the r
+
+# a pipe: gives the read end; "proc.pipe out" gives the write end
+define "proc.pipe" taking unused
+  do "args.mac" with 0 as mac
+  make a buffer of 8 bytes as fds
+  ask the system for call 59 with the fds and 0 as r
+  if the r is less than 0, give back the r
+  if the mac is 1
+    calculate the r plus 1 as wfd
+    put the byte the wfd at 0 of proc_st
+    give back the r
+  remember the byte at 0 of fds as rfd
+  remember the byte at 4 of fds as wfd
+  put the byte the wfd at 0 of proc_st
+  give back the rfd
+
+define "proc.pipe out" taking unused
+  remember the byte at 0 of proc_st as wfd
+  give back the wfd
+
+define "proc.close" taking fd
+  ask the system for call 57 with the fd as z
+  give back the z
+
+# everything the other end writes, until it is closed. The text is gathered in one buffer that grows by 4 times when it is full (the old one stays until the phrase ends, so about a third more than the output is held at the most besides the result), never one new buffer per read
+define "proc.read all" taking fd
+  make a buffer of 65536 bytes as data
+  make a buffer of 65536 bytes as chunk
+  remember 65536 as cap
+  remember 0 as done
+  remember 1 as going
+  repeat while the going is 1
+    ask the system for call 63 with the fd, the chunk and 65536 as n
+    if the n is less than 1
+      calculate 0 plus 0 as going
+    otherwise
+      calculate the done plus the n as total
+      if the total is more than the cap
+        calculate the cap times 4 as newcap
+        make a buffer of the newcap bytes as grown
+        copy the done bytes from 0 of data to 0 of grown
+        remember the grown as data
+        remember the newcap as cap
+      copy the n bytes from 0 of chunk to the done of data
+      calculate the total plus 0 as done
+  if the done is 0
+    make a buffer of 0 bytes as nothing
+    give back the nothing
+  remember the part of the data from 0 to the done as exact
+  give back the exact
+
+# waits for the process; the exit code, or 128 plus the signal that ended it; below 0 when there is no such child
+define "proc.wait" taking pid
+  make a buffer of 8 bytes as st
+  ask the system for call 260 with the pid, the st, 0 and 0 as r
+  if the r is less than 0, give back the r
+  remember the byte at 0 of st as low
+  remember the byte at 1 of st as high
+  calculate the low and bits 127 as sig
+  if the sig is 0, give back the high
+  calculate the sig plus 128 as code
+  give back the code
+
+define "proc.kill" taking pid and sig
+  ask the system for call 129 with the pid and the sig as r
+  give back the r
+
+# pauses for ms thousandths of a second
+define "proc.sleep" taking ms
+  do "args.mac" with 0 as mac
+  remember the ms as rest
+  remember 0 as secs
+  repeat while the rest is more than 999
+    calculate the rest minus 1000 as rest
+    calculate the secs plus 1 as secs
+  make a buffer of 16 bytes as span
+  do "proc.put word" with the span, 0 and the secs as z
+  if the mac is 1
+    calculate the rest times 1000 as frac
+  otherwise
+    calculate the rest times 1000000 as frac
+  do "proc.put word" with the span, 8 and the frac as z
+  ask the system for call 72 with 0, 0, 0, 0, the span and 0 as r
+  give back the r
+
+# "proc.group" 1: the next starts put the child in a process group of its own (a kill of minus its number then reaches all that it started); 0 back to the same group
+define "proc.group" taking flag
+  put the byte the flag at 1 of proc_st
+  give back the flag
+
+# "proc.errto" fd: the next start has its standard error go to the descriptor fd (0 back to the caller's own)
+define "proc.errto" taking fd
+  put the byte the fd at 2 of proc_st
+  give back the fd
+
+# starts the program with the arguments; see the top of this file
+define "proc.spawn" taking prog, arglist, fd_in and fd_out
+  do "args.mac" with 0 as mac
+  remember the length of the arglist as alen
+  remember 0 as extra
+  if the alen is more than 0
+    remember 1 as extra
+    calculate the alen minus 1 as lastbyte
+    for each i from 0 to the lastbyte
+      if the byte at the i of arglist is 10
+        calculate the extra plus 1 as extra
+  calculate the extra plus 1 as argc
+  do "args.env count" with 0 as envc
+  calculate the argc plus 1 as argc1
+  calculate the argc1 times 8 as envpos
+  calculate the envc plus 1 as envc1
+  calculate the envc1 times 8 as envsize
+  calculate the envpos plus the envsize as spos
+  make a buffer of 65536 bytes as lay
+  calculate 0 minus 1 as nofd
+  if the mac is 1
+    remember 4098 as flags
+  otherwise
+    remember 34 as flags
+  ask the system for call 222 with 0, 65536, 3, the flags, the nofd and 0 as arena
+  if the arena is less than 4096, give back the arena
+  remember the spos as progpos
+  do "proc.add text" with the lay, the spos and the prog as nextpos
+  remember the nextpos as spos
+  calculate the arena plus the progpos as ptr0
+  do "proc.put word" with the lay, 0 and the ptr0 as z
+  remember 1 as slot
+  remember 0 as startpos
+  if the alen is more than 0
+    for each i from 0 to the alen
+      remember 0 as cut
+      calculate the i minus the alen as enddiff
+      if the enddiff is 0
+        remember 1 as cut
+      otherwise
+        if the byte at the i of arglist is 10
+          remember 1 as cut
+      if the cut is 1
+        do "part of" with the arglist, the startpos and the i as piece
+        calculate the arena plus the spos as ptr
+        calculate the slot times 8 as at8
+        do "proc.put word" with the lay, the at8 and the ptr as z
+        do "proc.add text" with the lay, the spos and the piece as nextpos
+        remember the nextpos as spos
+        calculate the slot plus 1 as slot
+        calculate the i plus 1 as startpos
+  if the envc is more than 0
+    calculate the envc minus 1 as lastenv
+    for each e from 0 to the lastenv
+      do "args.env at" with the e as line
+      calculate the arena plus the spos as ptr
+      calculate the e times 8 as at8
+      calculate the envpos plus the at8 as at8
+      do "proc.put word" with the lay, the at8 and the ptr as z
+      do "proc.add text" with the lay, the spos and the line as nextpos
+      remember the nextpos as spos
+  if the spos is more than 65000
+    ask the system for call 215 with the arena and 65536 as z
+    calculate 0 minus 2 as toobig
+    give back the toobig
+  do "proc.pipe" with 0 as prfd
+  do "proc.pipe out" with 0 as pwfd
+  make a buffer of 4096 bytes as xfer
+  remember 0 as off
+  repeat while the off is less than the spos
+    calculate the spos minus the off as left
+    remember 4096 as chunk
+    if the left is less than 4096
+      remember the left as chunk
+    copy the chunk bytes from the off of lay to 0 of xfer
+    ask the system for call 64 with the pwfd, the xfer and the chunk as put
+    calculate the arena plus the off as dest
+    ask the system for call 63 with the prfd, the dest and the chunk as got
+    calculate the off plus the chunk as off
+  ask the system for call 57 with the prfd as z
+  ask the system for call 57 with the pwfd as z
+  calculate the arena plus the envpos as envp
+  do "proc.fork" with 0 as pid
+  if the pid is 0
+    remember the byte at 1 of proc_st as grp
+    if the grp is 1
+      ask the system for call 154 with 0 and 0 as z
+    if the fd_in is more than 0
+      ask the system for call 24 with the fd_in, 0 and 0 as z
+    remember the byte at 2 of proc_st as errfd
+    if the errfd is more than 0
+      ask the system for call 24 with the errfd, 2 and 0 as z
+    calculate the fd_out minus 1 as outdiff
+    if the outdiff is more than 0
+      ask the system for call 24 with the fd_out, 1 and 0 as z
+    ask the system for call 221 with the ptr0, the arena and the envp as z
+    ask the system for call 94 with 127 as z
+  ask the system for call 215 with the arena and 65536 as z
+  give back the pid

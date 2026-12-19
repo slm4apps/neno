@@ -1,0 +1,235 @@
+# Test of the validate plugin (V1 and V2): each case is a unit in the text form of the Rust shell and the findings are what the earlier Rust shell's validate.rs gives for the same unit (validate(unit, top, "u"), 19 Dec 2026, the cases of its unit tests that use only the chunks of the first half).
+# The wanted output is validate.expect, made from the Rust findings: `NAME: ` and the findings, one per line.
+use the validate plugin
+
+# the word written n times, each copy after a separator
+define "times" taking word and n
+  remember "" as out
+  remember 0 as i
+  repeat while the i is less than the n
+    join the out and the word as out
+    calculate the i plus 1 as i
+  give back the out
+
+# 1 when the findings of the unit have the wanted words, else 0
+define "finds" taking name, top, text, tables and want
+  do "validate.unit" with the text, the top, "u" and the tables as f
+  do "position of" with the want, the f and 0 as spot
+  remember 1 as found
+  if the spot is missing, remember 0 as found
+  join the name and ": " as head
+  join the head and the found as line
+  log the line
+  give back the found
+
+# a unit with one chunk NAME and nstr strings, string number k of length n (letters q), the others one letter a
+define "sized" taking name, k, n and nstr
+  remember "" as strings
+  remember 0 as j
+  repeat while the j is less than the nstr
+    if the j is the k
+      do "times" with "q" and the n as qs
+      join "s" and the qs as one
+    otherwise
+      remember "sa" as one
+    join the strings and the one as strings
+    join the strings and "\n" as strings
+    calculate the j plus 1 as j
+  join "U 1 " and the nstr as h1
+  join the h1 and " 0\n" as h2
+  join the h2 and the name as h3
+  join the h3 and "\n" as h4
+  join the h4 and the strings as unit
+  give back the unit
+
+# a limit case: the chunk NAME, string k, the limit lim (a name of lim bytes is fine, one more is a finding)
+define "limit case" taking tables, name, k and lim
+  remember 1 as many
+  if the name is "v_field", remember 2 as many
+  if the name is "find_one_begin", remember 3 as many
+  remember 0 as top
+  if the byte at 0 of name is 100, remember 1 as top
+  do "sized" with the name, the k, the lim and the many as at
+  join "limit " and the name as t1
+  join the t1 and " " as t2
+  join the t2 and the k as t3
+  join the t3 and " at" as t4
+  do "finds" with the t4, the top, the at, the tables and "bytes long" as r1
+  calculate the lim plus 1 as over
+  do "sized" with the name, the k, the over and the many as above
+  join the t3 and " over" as t5
+  do "finds" with the t5, the top, the above, the tables and "bytes long" as r2
+  give back 1
+
+# counts: parameters, values of a call, fields of a table and unfinished tests, each at its limit and one over; the line is `NAME N: 1` when the finding is there
+define "many case" taking tables and n
+  calculate the n plus 0 as count
+  do "times" with " d_param" and the count as ops
+  join "d_define" and the ops as ops1
+  do "times" with "sx\n" and the count as strs
+  join "sp\n" and the strs as strs1
+  calculate the count plus 1 as total
+  join "U " and the total as h1
+  join the h1 and " " as h2
+  join the h2 and the total as h3
+  join the h3 and " 0\n" as h4
+  join the h4 and the ops1 as h5
+  join the h5 and "\n" as h6
+  join the h6 and the strs1 as unit
+  join "params " and the n as name
+  do "finds" with the name, 1, the unit, the tables and "at most 64 parameters" as r
+  do "times" with "c_push " and the count as pushes
+  join "U " and the count as p1
+  join the p1 and " 0 0\n" as p2
+  join the p2 and the pushes as p3
+  join the p3 and "\n" as pushunit
+  join "pushes " and the n as pname
+  do "finds" with the pname, 0, the pushunit, the tables and "unfinished tests" as r2
+  give back 1
+
+define "case" taking name, top, text and tables
+  do "validate.unit" with the text, the top, "u" and the tables as f
+  join the name and ": " as head
+  join the head and the f as line
+  log the line
+  give back 1
+
+define "line case" taking name, text and tables
+  do "validate.line check" with the text, "u" and the tables as f
+  join the name and ": " as head
+  join the head and the f as line
+  log the line
+  give back 1
+
+when the program starts
+  do "validate.load" with 0 as tables
+  do "case" with "good handler", 0, "U 3 2 0\nstatus v_str reply_text\nx343034\nx78\n" and the tables as c
+  do "case" with "one string short", 0, "U 3 1 0\nstatus v_str reply_text\nx343034\n" and the tables as c
+  do "case" with "pops from empty", 0, "U 1 0 0\nreply_text\n" and the tables as c
+  do "case" with "left on stack", 0, "U 1 1 0\nv_str\nx78\n" and the tables as c
+  do "case" with "decl in handler", 0, "U 1 1 0\nd_port\nx3830\n" and the tables as c
+  do "case" with "handler at top", 1, "U 3 2 0\nstatus v_str reply_text\nx343034\nx78\n" and the tables as c
+  do "case" with "zero byte", 0, "U 3 2 0\nstatus v_str reply_text\nx343034\nx610062\n" and the tables as c
+  do "case" with "table ok", 1, "U 2 2 0\nd_table_memory d_field\nx74\nx66\n" and the tables as c
+  do "case" with "copy bytes ok", 0, "U 4 5 0\nv_num v_num v_num copy_bytes\nx31\nx32\nx33\nx737263\nx647374\n" and the tables as c
+  do "case" with "copy bytes spaced", 0, "U 4 5 0\nv_num v_num v_num copy_bytes\nx31\nx32\nx33\nx612062\nx647374\n" and the tables as c
+  do "case" with "copy bytes literal", 0, "U 4 5 0\nv_num v_num v_num copy_bytes\nx31\nx32\nx33\nx737263\nx0131\n" and the tables as c
+  do "case" with "part ok", 0, "U 5 3 0\nv_str v_num v_num v_part reply_text\nx616263\nx30\nx32\n" and the tables as c
+  do "case" with "part short", 0, "U 4 2 0\nv_str v_num v_part reply_text\nx616263\nx30\n" and the tables as c
+  do "case" with "find not one of", 0, "U 5 3 0\nv_str v_num v_str v_find_not_one_of reply_text\nx616263\nx30\nx20\n" and the tables as c
+  do "case" with "field named ok", 0, "U 3 2 0\nv_str v_field_named reply_text\nx6e616d65\nx706574\n" and the tables as c
+  do "case" with "field named spaced", 0, "U 3 2 0\nv_str v_field_named reply_text\nx6e616d65\nx6d7920706574\n" and the tables as c
+  do "case" with "set field named", 0, "U 3 3 0\nv_str v_str set_field_named\nx66\nx76\nx706574\n" and the tables as c
+  do "case" with "sys call ok", 0, "U 6 4 0\nsys_begin v_num sys_with v_num sys_with sys_end_as\nx3634\nx31\nx32\nx72\n" and the tables as c
+  do "case" with "sys call named", 0, "U 2 2 0\nsys_begin sys_end_as\nx0131\nx72\n" and the tables as c
+  do "case" with "sys call word", 0, "U 2 2 0\nsys_begin sys_end_as\nx616263\nx72\n" and the tables as c
+  do "case" with "sys with alone", 0, "U 2 1 0\nv_num sys_with\nx31\n" and the tables as c
+  do "case" with "bg end after sys begin", 0, "U 2 1 0\nsys_begin bg_end\nx313732\n" and the tables as c
+  do "case" with "bg begin not ended", 0, "U 1 1 0\nbg_begin\nx70\n" and the tables as c
+  do "case" with "statement in call", 0, "U 3 1 0\nbg_begin reply_empty bg_end\nx70\n" and the tables as c
+  do "case" with "sys end name", 0, "U 2 2 0\nsys_begin sys_end_as\nx313732\nx0131\n" and the tables as c
+  do "case" with "take over spaced", 0, "U 1 1 0\ntake_over\nx612062\n" and the tables as c
+  do "case" with "switch stack spaced", 0, "U 1 2 0\nswitch_stack\nx61\nx622063\n" and the tables as c
+  do "case" with "make stack for spaced", 0, "U 2 3 0\nv_num make_stack_for\nx3635353336\nx70\nx612062\n" and the tables as c
+  do "case" with "make stack ok", 0, "U 2 2 0\nv_num make_stack\nx30\nx686f6d65\n" and the tables as c
+  do "case" with "fail with", 0, "U 2 1 0\nv_str fail_with\nx626f6f6d\n" and the tables as c
+  do "case" with "wait seconds empty", 0, "U 1 0 0\nwait_seconds\n" and the tables as c
+  do "case" with "wait read one", 0, "U 2 1 0\nv_num wait_read\nx31\n" and the tables as c
+  do "case" with "wait and bg", 0, "U 10 6 0\nv_held v_num wait_write v_num wait_seconds bg_begin v_num bg_with bg_end take_over\nx63\nx35\nx31\nx70\nx32\nx63\n" and the tables as c
+  do "case" with "round ok", 0, "U 2 3 0\nv_num round_as\nx35\nx32\nx72\n" and the tables as c
+  do "case" with "round named", 0, "U 2 3 0\nv_num round_as\nx0131\nx0132\nx72\n" and the tables as c
+  do "case" with "round words", 0, "U 2 3 0\nv_num round_as\nx35\nx74776f\nx72\n" and the tables as c
+  do "case" with "route one string", 1, "U 1 1 0\nd_route\nx474554\n" and the tables as c
+  do "case" with "empty top", 1, "U 0 0 0\n.\n" and the tables as c
+  do "case" with "field without table", 1, "U 1 1 0\nd_field\nx66\n" and the tables as c
+  do "case" with "param without define", 1, "U 1 1 0\nd_param\nx78\n" and the tables as c
+  do "case" with "said without define", 1, "U 1 1 0\nd_said\nx78\n" and the tables as c
+  do "case" with "nested call", 0, "U 4 3 0\nsys_begin bg_begin bg_end sys_end_as\nx3634\nx70\nx72\n" and the tables as c
+  do "case" with "nine values", 0, "U 10 9 0\nv_num v_num v_num v_num v_num v_num v_num v_num v_num log_pop\nx31\nx31\nx31\nx31\nx31\nx31\nx31\nx31\nx31\n" and the tables as c
+  do "case" with "two pops", 0, "U 3 1 0\nv_str log_pop log_pop\nx78\n" and the tables as c
+  do "limit case" with the tables, "v_held", 0 and 31 as l1
+  do "limit case" with the tables, "d_table", 0 and 47 as l2
+  do "limit case" with the tables, "v_field", 0 and 47 as l3
+  do "limit case" with the tables, "v_field", 1 and 31 as l4
+  do "limit case" with the tables, "find_one_begin", 0 and 31 as l5
+  do "limit case" with the tables, "find_one_begin", 1 and 47 as l6
+  do "limit case" with the tables, "find_one_begin", 2 and 47 as l7
+  do "limit case" with the tables, "d_default", 0 and 63 as l8
+  do "limit case" with the tables, "d_said", 0 and 95 as l9
+  do "many case" with the tables, 64 as m1
+  do "many case" with the tables, 65 as m2
+  do "many case" with the tables, 8 as m3
+  do "many case" with the tables, 9 as m4
+  do "case" with "find ok", 0, "U 4 4 0\nfind_one_begin where_less v_num find_one_end\nx7430\nx7431\nx7432\nx31\n" and the tables as c
+  do "case" with "find all ok", 0, "U 4 4 0\nfind_all_begin where_more v_num find_all_end\nx7430\nx7431\nx7432\nx31\n" and the tables as c
+  do "case" with "where no find", 0, "U 1 0 0\nwhere_less\n" and the tables as c
+  do "case" with "where more has no find", 0, "U 2 0 0\nwhere_more where_has\n" and the tables as c
+  do "case" with "two comparisons", 0, "U 5 4 0\nfind_one_begin where_less where_more v_num find_one_end\nx7430\nx7431\nx7432\nx31\n" and the tables as c
+  do "case" with "comparison after also", 0, "U 6 6 0\nfind_one_begin where_also v_num where_less v_num find_one_end\nx7430\nx7431\nx7432\nx7433\nx31\nx31\n" and the tables as c
+  do "case" with "also ok", 0, "U 6 6 0\nfind_all_begin where_less v_num where_also v_num find_all_end\nx7430\nx7431\nx7432\nx31\nx7434\nx31\n" and the tables as c
+  do "case" with "also family ok", 0, "U 10 10 0\nfind_all_begin where_has v_num where_also_less v_num where_also_more v_num where_also_has v_num find_all_end\nx7430\nx7431\nx7432\nx31\nx7434\nx31\nx7436\nx31\nx7438\nx31\n" and the tables as c
+  do "case" with "also no find", 0, "U 2 2 0\nv_num where_also\nx31\nx7431\n" and the tables as c
+  do "case" with "also less no find", 0, "U 6 6 0\nv_num where_also_less v_num where_also_more v_num where_also_has\nx31\nx7431\nx31\nx7433\nx31\nx7435\n" and the tables as c
+  do "case" with "or twice", 0, "U 7 5 0\nfind_one_begin where_less v_num where_or where_or v_num find_one_end\nx7430\nx7431\nx7432\nx31\nx31\n" and the tables as c
+  do "case" with "or pending", 0, "U 6 5 0\nfind_all_begin where_less v_num where_or v_num find_all_end\nx7430\nx7431\nx7432\nx31\nx31\n" and the tables as c
+  do "case" with "or ok", 0, "U 7 6 0\nfind_all_begin where_less v_num where_or where_also v_num find_all_end\nx7430\nx7431\nx7432\nx31\nx7434\nx31\n" and the tables as c
+  do "case" with "or three ok", 0, "U 10 8 0\nfind_all_begin where_less v_num where_or where_also v_num where_or where_also_has v_num find_all_end\nx7430\nx7431\nx7432\nx31\nx7434\nx31\nx7436\nx31\n" and the tables as c
+  do "case" with "or no find", 0, "U 1 0 0\nwhere_or\n" and the tables as c
+  do "case" with "and or mixed", 0, "U 9 8 0\nfind_all_begin where_less v_num where_also v_num where_or where_also v_num find_all_end\nx7430\nx7431\nx7432\nx31\nx7434\nx31\nx7436\nx31\n" and the tables as c
+  do "case" with "or then and", 0, "U 9 8 0\nfind_one_begin where_less v_num where_or where_also v_num where_also v_num find_one_end\nx7430\nx7431\nx7432\nx31\nx7434\nx31\nx7436\nx31\n" and the tables as c
+  do "case" with "two finds", 0, "U 8 8 0\nfind_one_begin where_less v_num find_one_end find_one_begin where_more v_num find_one_end\nx7430\nx7431\nx7432\nx31\nx7434\nx7435\nx7436\nx31\n" and the tables as c
+  do "case" with "find end only", 0, "U 2 1 0\nv_num find_all_end\nx31\n" and the tables as c
+  do "case" with "find among", 0, "U 1 5 0\nfind_among\nx7430\nx7431\nx7432\nx7433\nx7434\n" and the tables as c
+  do "case" with "chain ok", 0, "U 8 4 1\nv_num v_num c_equal c_and_next v_num v_num c_less if_then\nx31\nx31\nx31\nx31\nU 2 1 0\nv_str log_pop\nx78\n" and the tables as c
+  do "case" with "chain or ok", 0, "U 7 2 2\nv_num c_empty c_or_next v_num c_missing if_then otherwise_then\nx31\nx31\nU 2 1 0\nv_str log_pop\nx78\nU 2 1 0\nv_str log_pop\nx78\n" and the tables as c
+  do "case" with "chain two joiners", 0, "U 5 1 1\nc_and_next c_or_next v_num c_empty if_then\nx31\nU 2 1 0\nv_str log_pop\nx78\n" and the tables as c
+  do "case" with "chain not ended", 0, "U 7 4 0\nv_num v_num c_less c_and_next v_num v_num c_more\nx31\nx31\nx31\nx31\n" and the tables as c
+  do "case" with "chain stray statement", 0, "U 8 3 1\nv_num c_empty c_and_next v_str log_pop v_num c_empty if_then\nx31\nx7431\nx31\nU 2 1 0\nv_str log_pop\nx78\n" and the tables as c
+  do "case" with "chain if right after joiner", 0, "U 4 1 1\nv_num c_empty c_and_next if_then\nx31\nU 2 1 0\nv_str log_pop\nx78\n" and the tables as c
+  do "case" with "chain with values", 0, "U 7 3 1\nv_num c_empty c_or_next v_num v_num c_more if_then\nx31\nx31\nx31\nU 2 1 0\nv_str log_pop\nx78\n" and the tables as c
+  do "case" with "chain with push", 0, "U 8 2 1\nv_num c_none c_and_next c_push v_num c_empty c_and if_then\nx31\nx31\nU 2 1 0\nv_str log_pop\nx78\n" and the tables as c
+  do "case" with "chain joiner test joiner", 0, "U 9 3 1\nv_num c_none c_and_next v_num c_missing c_and_next v_num c_missing if_then\nx31\nx31\nx31\nU 2 1 0\nv_str log_pop\nx78\n" and the tables as c
+  do "case" with "chain two ifs", 0, "U 9 3 2\nv_num c_empty if_then v_num c_empty c_and_next v_num c_none if_then\nx31\nx31\nx31\nU 2 1 0\nv_str log_pop\nx78\nU 2 1 0\nv_str log_pop\nx78\n" and the tables as c
+  do "case" with "chain open in kid", 0, "U 3 1 0\nv_num c_empty c_and_next\nx31\n" and the tables as c
+  do "case" with "otherwise alone", 0, "U 1 0 1\notherwise_then\nU 2 1 0\nv_str log_pop\nx78\n" and the tables as c
+  do "case" with "if then otherwise", 0, "U 4 1 2\nv_num c_empty if_then otherwise_then\nx31\nU 2 1 0\nv_str log_pop\nx78\nU 2 1 0\nv_str log_pop\nx78\n" and the tables as c
+  do "case" with "otherwise before if", 0, "U 4 1 2\notherwise_then v_num c_empty if_then\nx31\nU 2 1 0\nv_str log_pop\nx78\nU 2 1 0\nv_str log_pop\nx78\n" and the tables as c
+  do "case" with "repeat ok", 0, "U 1 0 2\nrepeat_while\nU 3 2 0\nv_held v_num c_less\nx69\nx35\nU 2 1 0\nv_str log_pop\nx78\n" and the tables as c
+  do "case" with "repeat stmt cond", 0, "U 1 0 2\nrepeat_while\nU 2 1 0\nv_str reply_text\nx78\nU 2 1 0\nv_str log_pop\nx78\n" and the tables as c
+  do "case" with "repeat cond no test", 0, "U 1 0 2\nrepeat_while\nU 2 1 0\nv_num c_push\nx31\nU 2 1 0\nv_str log_pop\nx78\n" and the tables as c
+  do "case" with "repeat cond empty", 0, "U 1 0 2\nrepeat_while\nU 0 0 0\n.\nU 2 1 0\nv_str log_pop\nx78\n" and the tables as c
+  do "case" with "repeat no cond", 0, "U 1 0 0\nrepeat_while\n" and the tables as c
+  do "case" with "repeat one kid", 0, "U 1 0 1\nrepeat_while\nU 3 2 0\nv_held v_num c_less\nx69\nx35\n" and the tables as c
+  do "case" with "repeat cond chain open", 0, "U 1 0 2\nrepeat_while\nU 6 4 0\nv_held v_num c_and_next v_held v_num c_less\nx69\nx35\nx6a\nx33\nU 2 1 0\nv_str log_pop\nx78\n" and the tables as c
+  do "case" with "repeat cond chain closed", 0, "U 1 0 2\nrepeat_while\nU 7 4 0\nv_held v_num c_less c_or_next v_held v_num c_more\nx69\nx35\nx6a\nx33\nU 2 1 0\nv_str log_pop\nx78\n" and the tables as c
+  do "case" with "repeat body chain open", 0, "U 1 0 2\nrepeat_while\nU 3 2 0\nv_held v_num c_less\nx69\nx35\nU 3 1 0\nv_num c_empty c_and_next\nx31\n" and the tables as c
+  do "case" with "repeat cond only v", 0, "U 1 0 2\nrepeat_while\nU 1 1 0\nv_num\nx31\nU 2 1 0\nv_str log_pop\nx78\n" and the tables as c
+  do "case" with "repeat cond joiner last", 0, "U 1 0 2\nrepeat_while\nU 3 1 0\nv_num c_empty c_and_next\nx31\nU 2 1 0\nv_str log_pop\nx78\n" and the tables as c
+  do "case" with "repeat two loops", 0, "U 2 0 4\nrepeat_while repeat_while\nU 3 2 0\nv_held v_num c_less\nx69\nx35\nU 2 1 0\nv_str log_pop\nx78\nU 2 1 0\nv_num c_empty\nx31\nU 2 1 0\nv_str log_pop\nx78\n" and the tables as c
+  do "case" with "repeat then if", 0, "U 4 1 3\nrepeat_while v_num c_empty if_then\nx31\nU 3 2 0\nv_held v_num c_less\nx69\nx35\nU 2 1 0\nv_str log_pop\nx78\nU 2 1 0\nv_str log_pop\nx78\n" and the tables as c
+  do "case" with "repeat after if", 0, "U 4 1 3\nv_num c_empty if_then repeat_while\nx31\nU 2 1 0\nv_str log_pop\nx78\nU 3 2 0\nv_held v_num c_less\nx69\nx35\nU 2 1 0\nv_str log_pop\nx78\n" and the tables as c
+  do "case" with "route good", 1, "U 1 2 1\nd_route\nx474554\nx2f\nU 2 1 0\nv_str reply_text\nx48656c6c6f\n" and the tables as c
+  do "case" with "route bad child", 1, "U 1 2 1\nd_route\nx474554\nx2f\nU 1 1 0\nv_str\nx78\n" and the tables as c
+  do "case" with "route child decl", 1, "U 1 2 1\nd_route\nx474554\nx2f\nU 1 1 0\nd_port\nx3830\n" and the tables as c
+  do "case" with "route no kid", 1, "U 1 2 0\nd_route\nx474554\nx2f\n" and the tables as c
+  do "case" with "route kid count", 0, "U 2 1 1\nv_num log_pop\nx31\nU 2 1 0\nv_str reply_text\nx48656c6c6f\n" and the tables as c
+  do "case" with "nested kids", 1, "U 1 2 1\nd_route\nx474554\nx2f\nU 1 0 2\nrepeat_while\nU 3 2 0\nv_held v_num c_less\nx69\nx35\nU 1 1 0\nv_str\nx71\n" and the tables as c
+  do "case" with "nested deep", 1, "U 1 2 1\nd_route\nx474554\nx2f\nU 3 1 2\nv_str log_pop repeat_while\nx78\nU 1 1 0\nv_num\nx31\nU 3 2 0\nv_str v_str log_pop\nx61\nx62\n" and the tables as c
+  do "case" with "nested loops ok", 1, "U 1 2 1\nd_route\nx474554\nx2f\nU 1 0 2\nrepeat_while\nU 3 2 0\nv_held v_num c_less\nx69\nx35\nU 1 0 2\nrepeat_while\nU 3 2 0\nv_held v_num c_less\nx69\nx35\nU 2 1 0\nv_str log_pop\nx78\n" and the tables as c
+  do "case" with "kid zero byte", 1, "U 1 2 1\nd_route\nx474554\nx2f\nU 2 1 0\nv_str log_pop\nx610062\n" and the tables as c
+  do "case" with "define ok", 1, "U 4 4 0\nd_define d_param d_param d_said\nx66\nx61\nx62\nx78\n" and the tables as c
+  do "case" with "many kids", 1, "U 3 6 3\nd_route d_route d_route\nx474554\nx2f\nx504f5354\nx2f61\nx505554\nx2f62\nU 2 1 0\nv_str reply_text\nx48656c6c6f\nU 2 1 0\nv_str reply_text\nx42\nU 1 1 0\nv_str\nx43\n" and the tables as c
+  do "case" with "kid bad names", 1, "U 1 2 2\nd_route\nx474554\nx2f\nU 2 3 0\nv_str copy_bytes\nx78\nx612062\nx63\nU 2 1 0\nv_str reply_text\nx48656c6c6f\n" and the tables as c
+  do "case" with "empty top", 1, "U 0 0 0\n.\n" and the tables as c
+  do "case" with "top with where", 1, "U 1 3 0\nfind_one_begin\nx74\nx66\nx78\n" and the tables as c
+  do "case" with "kid depth", 1, "U 1 2 1\nd_route\nx474554\nx2f\nU 11 9 0\nv_num v_num v_num v_num v_num v_num v_num v_num v_num log_pop log_pop\nx31\nx31\nx31\nx31\nx31\nx31\nx31\nx31\nx31\n" and the tables as c
+  do "line case" with "line ok", "U 3 2 0\nstatus v_str reply_text\nx343034\nx78\n" and the tables as c
+  do "line case" with "line extra", "U 3 3 0\nstatus v_str reply_text\nx343034\nx78\nx79\n" and the tables as c
+  do "line case" with "line short", "U 3 1 0\nstatus v_str reply_text\nx343034\n" and the tables as c
+  do "line case" with "line pops", "U 1 0 0\nreply_text\n" and the tables as c
+  do "line case" with "line left", "U 1 1 0\nv_str\nx78\n" and the tables as c
+  do "line case" with "line zero", "U 3 2 0\nstatus v_str reply_text\nx343034\nx610062\n" and the tables as c
+  do "line case" with "line empty", "U 0 0 0\n.\n" and the tables as c
+  do "line case" with "line two problems", "U 2 0 0\nreply_text v_str\n" and the tables as c
+  do "line case" with "line values", "U 5 3 0\nv_num v_num v_num c_less log_pop\nx31\nx32\nx33\n" and the tables as c
+  do "line case" with "line chain piece", "U 3 1 0\nc_and_next v_num c_less\nx31\n" and the tables as c

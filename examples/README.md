@@ -10,9 +10,12 @@
 | `shortener-ui/` | URL shortener: random code, redirect, hit counter |
 | `petstore-ui/` | pets with a status filter, orders that check the pet |
 | `notes-ui/` | accounts, signed tokens, each person sees only their notes |
-| `games02/` | games: Boxy (run through a data centre and jump over what is in the way, in the terminal), the Game of Life (a glider walks across a wrapping board in the terminal; `q` quits, `r` starts again), tic-tac-toe (port 8141) and hangman (port 8142) over HTTP, a maze. Life and Boxy use the terminal plugin: build with `--plugins plugins02` from the folder of this repository |
+| `games/` | games: Boxy (run through a data centre and jump over what is in the way, in the terminal), the Game of Life (a glider walks across a wrapping board in the terminal; `q` quits, `r` starts again), tic-tac-toe (port 8141) and hangman (port 8142) over HTTP, a maze. Life and Boxy use the terminal plugin: build with `--plugins plugins` from the folder of this repository |
 | `tools/` | `sum-bytes.neno` (reads a file, writes its sum) and `translate-x86.neno` |
 | `conduit-ui/` | blog: articles, slugs, comments, favourites, follows, feed, pages. It uses `allow requests from "*"` so any web page may call it; in a real program name your own origin |
+| `chess/` | chess against an engine written entirely in Neno (`plugins/chess.neno`): legal moves with castling, en passant and promotion, alpha beta search, material and piece-square evaluation. `POST /api/move` plays your move and answers with the engine's reply; the page only draws the board. Port 8150. Tests: `neno test examples/chess/chess.test.neno --plugins plugins` (perft counts checked against python-chess) |
+| `split/` | bill splitter: a total, a tip percent and the people (optional shares); the sums are done in whole cents by `plugins/split.neno`, so the parts always add up to the total (the cents left over go one each to the people in order). Saved splits are listed and shared by a code. Port 8160. Tests: `neno test examples/split/split.test.neno --plugins plugins` |
+| `poll/` | live voting: 2 to 6 options, a link to share, one vote for each browser (a token), results that the page reads every 2 seconds, and a close button for the person who made the poll. Port 8170. Tests: `neno test examples/poll/poll.test.neno --plugins plugins` |
 
 Folders with `-ui` hold one `.neno` file and a `public/` folder (plain HTML, CSS, JavaScript) that the app serves itself
 with `serve the files in "public"`. Run one (it stops after the time you give; `neno run` alone stops after 60 seconds):

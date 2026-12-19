@@ -1,0 +1,110 @@
+# Test of the versions plugin (the Rust tests of the earlier Rust shell's versions.rs, in Neno): version numbers, SHA256SUMS lines, the releases feed, the release notes, the pin of a lock file and the folders of installed versions.
+use the test plugin
+use the versions plugin
+use the files plugin
+
+when the program starts
+  remember the unset as none
+  do "versions.parse" with "0.2.1" as a
+  do "versions.parse" with "0.10.0" as b
+  do "versions.parse" with "0.9.9" as c
+  do "test.same" with "0.2.1 is a version", the a and 2000001 as x
+  do "test.true" with "0.10.0 is later than 0.9.9", 1 as x
+  remember 0 as later
+  if the b is more than the c
+    remember 1 as later
+  do "test.same" with "numbers are compared, not texts", the later and 1 as x
+  do "versions.parse" with "1.2" as d
+  do "test.missing" with "two parts are not a version", the d as x
+  do "versions.parse" with "1.2.3.4" as d
+  do "test.missing" with "four parts are not a version", the d as x
+  do "versions.parse" with "1..2" as d
+  do "test.missing" with "an empty part is not a version", the d as x
+  do "versions.parse" with "v1.2.3" as d
+  do "test.missing" with "a letter is not a version", the d as x
+  do "versions.parse" with "" as d
+  do "test.missing" with "empty is not a version", the d as x
+  do "versions.valid note" with "0.2.1" as note
+  do "test.missing" with "a version has no note", the note as x
+  do "versions.valid note" with "latest" as note
+  do "test.same" with "the note of a wrong version", the note and "\"latest\" is not a version: write it as X.Y.Z, for example 0.2.1" as x
+
+  remember "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  neno-0.2.1-macos-arm64.tar.gz\nBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB *neno.nmw\nshort  other\n" as sums
+  do "versions.sum of" with the sums and "neno-0.2.1-macos-arm64.tar.gz" as h
+  do "test.same" with "a sum is found", the h and "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" as x
+  do "versions.sum of" with the sums and "neno.nmw" as h
+  do "test.same" with "a star before the name, capitals made small", the h and "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" as x
+  do "versions.sum of" with the sums and "other" as h
+  do "test.missing" with "a short sum is not taken", the h as x
+  do "versions.sum of" with the sums and "absent" as h
+  do "test.missing" with "a name that is not there", the h as x
+
+  remember "<entry><link href=\"https://github.com/slm4apps/neno/releases/tag/v0.2.1\"/></entry>\n<entry><link href=\"https://github.com/slm4apps/neno/releases/tag/v0.2.0\"/></entry>\n<entry><link href=\"https://github.com/slm4apps/neno/releases/tag/v0.10.0\"/></entry>\n<link href=\"https://github.com/slm4apps/neno/releases/tag/v0.2.1\"/><link href=\"https://github.com/slm4apps/neno/releases/tag/nightly\"/>\n" as feed
+  do "versions.in" with the feed as found
+  do "test.same" with "the feed lists each version once, oldest first", the found and "0.2.0\n0.2.1\n0.10.0\n" as x
+
+  remember "# Changelog\n\n## 0.2.2, next\n\nText.\n\nChanged from 0.2.1:\n\n- one thing.\n- two.\n\n## 0.2.1, old\n\nChanged from 0.2.0:\n\n- old.\n" as notes
+  do "versions.changed from" with the notes and "0.2.2" as part_text
+  do "test.same" with "the notes of a version", the part_text and "Changed from 0.2.1:\n\n- one thing.\n- two." as x
+  do "versions.changed from" with the notes and "0.2.1" as part_text
+  do "test.same" with "the notes of an older version", the part_text and "Changed from 0.2.0:\n\n- old." as x
+  do "versions.changed from" with the notes and "0.9.9" as part_text
+  do "test.missing" with "no notes for a version that is not there", the part_text as x
+
+  do "versions.pin of" with "neno 0.2.1 model abc123\n1f 2a\n" as pin
+  do "test.same" with "a pin is read", the pin and "0.2.1 abc123" as x
+  do "versions.pin of" with "1f 2a\nplugin twice abc\n" as pin
+  do "test.missing" with "a lock file without a pin", the pin as x
+  do "versions.pin of" with "neno 0.2.1 model\n" as pin
+  do "test.missing" with "a pin needs its model", the pin as x
+
+  do "files.private" with "neno-versions" as home
+  do "join of" with the home and "/versions/0.10.0/bin" as v1
+  do "files.make folders" with the v1 as z
+  do "join of" with the v1 and "/neno" as f1
+  do "files.write atomic" with the f1, "x" and 1 as z
+  do "join of" with the home and "/versions/0.2.0/bin" as v2
+  do "files.make folders" with the v2 as z
+  do "join of" with the v2 and "/neno" as f2
+  do "files.write atomic" with the f2, "x" and 1 as z
+  do "join of" with the home and "/versions/0.2.1/examples" as v3
+  do "files.make folders" with the v3 as z
+  do "join of" with the home and "/versions/notes" as v4
+  do "files.make folders" with the v4 as z
+  do "versions.installed" with the home as have
+  do "test.same" with "installed: with bin/neno and a version name, oldest first", the have and "0.2.0\n0.10.0\n" as x
+  do "versions.has" with the have and "0.10.0" as isin
+  do "test.same" with "an installed version is found", the isin and 1 as x
+  do "versions.has" with the have and "0.2.1" as isin
+  do "test.same" with "a folder without bin/neno is not installed", the isin and 0 as x
+  do "versions.active" with the home as act
+  do "test.missing" with "nothing is active before a switch", the act as x
+  do "versions.switch" with the home and "0.2.0" as note
+  do "test.missing" with "a switch works", the note as x
+  do "versions.active" with the home as act
+  do "test.same" with "the switched version is active", the act and "0.2.0" as x
+  do "join of" with the home and "/bin/neno" as link
+  do "files.read link" with the link as target
+  do "test.same" with "the link is relative", the target and "../versions/0.2.0/bin/neno" as x
+  do "versions.switch" with the home and "0.10.0" as note
+  do "versions.active" with the home as act
+  do "test.same" with "a second switch replaces the link", the act and "0.10.0" as x
+  do "files.remove tree" with the home as z
+
+  do "versions.gate" with "1f 2a\n", 0, "/nonexistent" and "m.nmw" as g
+  do "test.same" with "no pin: build here", the g and "go" as x
+  do "versions.gate" with "neno 0.1.9 model abc\n", 1, "/nonexistent" and "m.nmw" as g
+  do "test.same" with "--repin: build here", the g and "go" as x
+  do "versions.gate" with "neno 0.1.9 model abc\n", 0, "/nonexistent" and "m.nmw" as g
+  do "test.same" with "pinned to a version that is not installed", the g and "!this project is pinned to Neno 0.1.9: run `neno update --to 0.1.9`, or `neno build --repin` to move it to 0.2.1" as x
+  do "versions.gate" with "neno 0.1.9 model abc\n", 0, the unset and "m.nmw" as g
+  do "test.same" with "no home folder", the g and "!cannot find the home folder: set NENO_HOME" as x
+  do "versions.gate" with "neno 0.2.1 model abc\n", 0, "/nonexistent" and the unset as g
+  do "test.same" with "this version and no model to check", the g and "go" as x
+  do "versions.gate" with "neno 0.2.1 model abc\n", 0, "/nonexistent" and "/nonexistent/m.nmw" as g
+  do "test.same" with "this version and a model that cannot be read", the g and "go" as x
+  do "versions.short" with "0123456789abcdef" as sh
+  do "test.same" with "a hash is shortened to eight characters and the dots", the sh and "01234567…" as x
+  do "versions.short" with "abc" as sh
+  do "test.same" with "a short hash keeps all its characters", the sh and "abc…" as x
+  do "test.done" as x

@@ -1,0 +1,111 @@
+# Test of the units plugin (work item V3): each case is a unit (or the items of a block) in the text form of the Rust shell and the result is what the earlier Rust shell's lines.rs gives for the same data (19 Dec 2026): the numbers of the names in a unit, check_names_used,
+# check_names_at_least_once, resolve and assemble. The wanted output is units.expect, made from the Rust results (`NAME: ` and the result on the line, or `NAME:` and the units that follow, or `! ` and the words of the shell).
+use the units plugin
+
+define "names case" taking name and text
+  do "units.names" with the text as list
+  join the name and ": " as head
+  join the head and the list as line
+  log the line
+  give back 1
+
+define "used case" taking name, text and k
+  do "units.check used" with the text and the k as verdict
+  join the name and ": " as head
+  join the head and the verdict as line
+  log the line
+  give back 1
+
+define "once case" taking name, text and k
+  do "units.check once" with the text and the k as verdict
+  join the name and ": " as head
+  join the head and the verdict as line
+  log the line
+  give back 1
+
+define "resolve case" taking name, text and lits
+  do "units.resolve" with the text and the lits as result
+  join the name and ":\n" as head
+  join the head and the result as line
+  log the line
+  give back 1
+
+define "assemble case" taking name, items and tables
+  do "units.assemble" with the items and the tables as result
+  join the name and ":\n" as head
+  join the head and the result as line
+  log the line
+  give back 1
+
+when the program starts
+  do "validate.load" with 0 as tables
+  do "names case" with "names none" and "U 2 1 0\nv_num log_pop\nx35\n" as c
+  do "names case" with "names one" and "U 2 1 0\nv_str log_pop\nx0131\n" as c
+  do "names case" with "names own then child" and "U 1 2 2\nd_route\nx0131\nx0132\nU 2 1 0\nv_str reply_text\nx0133\nU 1 1 0\nv_str\nx0134\n" as c
+  do "names case" with "names nested" and "U 1 2 1\nd_route\nx61\nx0131\nU 1 0 2\nrepeat_while\nU 3 2 0\nv_held v_num c_less\nx0132\nx0133\nU 2 1 0\nv_str log_pop\nx0134\n" as c
+  do "names case" with "names not names" and "U 4 4 0\nv_str v_str v_str v_str\nx01\nx0161\nx31\nx013178\n" as c
+  do "names case" with "names big" and "U 3 3 0\nv_str v_str v_str\nx013132\nx01333435\nx0137\n" as c
+  do "names case" with "names zero" and "U 1 1 0\nv_str\nx0130\n" as c
+  do "names case" with "names leading zero" and "U 1 1 0\nv_str\nx01303037\n" as c
+  do "names case" with "names none at all" and "U 0 0 0\n.\n" as c
+  do "used case" with "used ok", "U 3 3 0\nv_str v_str v_str\nx0131\nx0132\nx0133\n" and 3 as c
+  do "used case" with "used repeated", "U 4 4 0\nv_str v_str v_str v_str\nx0131\nx0132\nx0132\nx0133\n" and 3 as c
+  do "used case" with "used reordered", "U 3 3 0\nv_str v_str v_str\nx0132\nx0131\nx0133\n" and 3 as c
+  do "used case" with "used missing", "U 2 2 0\nv_str v_str\nx0131\nx0133\n" and 3 as c
+  do "used case" with "used extra", "U 3 3 0\nv_str v_str v_str\nx0131\nx0132\nx0133\n" and 2 as c
+  do "used case" with "used none", "U 1 1 0\nv_num\nx35\n" and 0 as c
+  do "used case" with "used one", "U 1 1 0\nv_str\nx0131\n" and 1 as c
+  do "used case" with "used none wanted one", "U 1 1 0\nv_num\nx35\n" and 1 as c
+  do "used case" with "used kids", "U 1 1 2\nd_route\nx0131\nU 2 1 0\nv_str reply_text\nx0132\nU 1 1 0\nv_str\nx0133\n" and 3 as c
+  do "used case" with "used kids bad", "U 1 1 2\nd_route\nx0131\nU 2 1 0\nv_str reply_text\nx0133\nU 1 1 0\nv_str\nx0132\n" and 3 as c
+  do "used case" with "used twelve", "U 12 12 0\nv_str v_str v_str v_str v_str v_str v_str v_str v_str v_str v_str v_str\nx0131\nx0132\nx0133\nx0134\nx0135\nx0136\nx0137\nx0138\nx0139\nx013130\nx013131\nx013132\n" and 12 as c
+  do "used case" with "used twelve short", "U 11 11 0\nv_str v_str v_str v_str v_str v_str v_str v_str v_str v_str v_str\nx0131\nx0132\nx0133\nx0134\nx0135\nx0136\nx0137\nx0138\nx0139\nx013130\nx013131\n" and 12 as c
+  do "once case" with "once ok", "U 3 3 0\nv_str v_str v_str\nx0132\nx0131\nx0133\n" and 3 as c
+  do "once case" with "once repeats", "U 5 5 0\nv_str v_str v_str v_str v_str\nx0131\nx0133\nx0131\nx0132\nx0133\n" and 3 as c
+  do "once case" with "once missing two", "U 3 3 0\nv_str v_str v_str\nx0131\nx0133\nx0134\n" and 5 as c
+  do "once case" with "once missing one", "U 1 1 0\nv_str\nx0131\n" and 2 as c
+  do "once case" with "once none", "U 1 1 0\nv_num\nx35\n" and 2 as c
+  do "once case" with "once zero", "U 1 1 0\nv_num\nx35\n" and 0 as c
+  do "once case" with "once kids", "U 1 1 2\nd_route\nx0131\nU 2 1 0\nv_str reply_text\nx0134\nU 1 1 0\nv_str\nx0132\n" and 4 as c
+  do "once case" with "once twelve", "U 2 2 0\nv_str v_str\nx0131\nx013132\n" and 12 as c
+  do "resolve case" with "resolve one", "U 2 1 0\nv_str log_pop\nx0131\n" and "x68656c6c6f\n" as c
+  do "resolve case" with "resolve plain", "U 2 1 0\nv_str log_pop\nx6b656570\n" and "x68656c6c6f\n" as c
+  do "resolve case" with "resolve two", "U 3 2 0\nv_str v_str reply_text\nx0132\nx0131\n" and "x6f6e65\nx74776f\n" as c
+  do "resolve case" with "resolve kids", "U 1 2 1\nd_route\nx0131\nx0132\nU 2 1 0\nv_str reply_text\nx0133\n" and "x474554\nx2f61\nx6869207468657265\n" as c
+  do "resolve case" with "resolve repeated", "U 2 2 0\nv_str v_str\nx0131\nx0131\n" and "x616761696e\n" as c
+  do "resolve case" with "resolve empty text", "U 1 1 0\nv_str\nx0131\n" and "x\n" as c
+  do "resolve case" with "resolve newline", "U 1 1 0\nv_str\nx0131\n" and "x610a62\n" as c
+  do "resolve case" with "resolve missing", "U 2 2 0\nv_str v_str\nx0131\nx0133\n" and "x61\nx62\n" as c
+  do "resolve case" with "resolve zero", "U 1 1 0\nv_str\nx0130\n" and "x61\n" as c
+  do "resolve case" with "resolve none", "U 1 1 0\nv_str\nx0131\n" and "" as c
+  do "resolve case" with "resolve missing in kid", "U 1 1 1\nd_route\nx0131\nU 1 1 0\nv_str\nx0139\n" and "x61\n" as c
+  do "resolve case" with "resolve first error wins", "U 2 2 0\nv_str v_str\nx0135\nx0137\n" and "x61\n" as c
+  do "resolve case" with "resolve not name", "U 2 2 0\nv_str v_str\nx0178\nx37\n" and "x61\n" as c
+  do "resolve case" with "resolve long", "U 1 1 0\nv_str\nx0131\n" and "x54686520717569636b2062726f776e20666f78206a756d7073206f76657220746865206c617a7920646f67203031323334353637383954686520717569636b2062726f776e20666f78206a756d7073206f76657220746865206c617a7920646f67203031323334353637383954686520717569636b2062726f776e20666f78206a756d7073206f76657220746865206c617a7920646f672030313233343536373839\n" as c
+  do "resolve case" with "resolve two digits", "U 1 1 0\nv_str\nx013130\n" and "x7431\nx7432\nx7433\nx7434\nx7435\nx7436\nx7437\nx7438\nx7439\nx743130\n" as c
+  do "resolve case" with "resolve no strings", "U 2 1 0\nv_num log_pop\nx35\n" and "x61\n" as c
+  do "assemble case" with "asm one", "D 0\nU 2 1 0\nv_str log_pop\nx78\n" and the tables as c
+  do "assemble case" with "asm two flat", "D 0\nU 2 1 0\nv_str log_pop\nx78\nD 0\nU 2 1 0\nv_str log_pop\nx79\n" and the tables as c
+  do "assemble case" with "asm route body", "D 0\nU 1 2 0\nd_route\nx474554\nx2f\nD 1\nU 2 1 0\nv_str reply_text\nx6869\n" and the tables as c
+  do "assemble case" with "asm route empty body", "D 0\nU 1 2 0\nd_route\nx474554\nx2f\n" and the tables as c
+  do "assemble case" with "asm body joins", "D 0\nU 1 2 0\nd_route\nx474554\nx2f\nD 1\nU 1 1 0\nv_str\nx61\nD 1\nU 1 0 0\nreply_text\nD 1\nU 2 1 0\nv_str log_pop\nx62\n" and the tables as c
+  do "assemble case" with "asm body kid strings", "D 0\nU 1 2 0\nd_route\nx474554\nx2f\nD 1\nU 3 2 0\nstatus v_str reply_text\nx343034\nx6e6f\nD 1\nU 2 1 0\nv_str log_pop\nx7a\n" and the tables as c
+  do "assemble case" with "asm no body allowed", "D 0\nU 2 1 0\nv_str log_pop\nx78\nD 1\nU 2 1 0\nv_str log_pop\nx79\n" and the tables as c
+  do "assemble case" with "asm jump", "D 0\nU 1 2 0\nd_route\nx474554\nx2f\nD 2\nU 2 1 0\nv_str reply_text\nx6869\n" and the tables as c
+  do "assemble case" with "asm starts deep", "D 1\nU 2 1 0\nv_str log_pop\nx78\n" and the tables as c
+  do "assemble case" with "asm jump later", "D 0\nU 2 1 0\nv_str log_pop\nx78\nD 0\nU 2 1 0\nv_str log_pop\nx79\nD 3\nU 2 1 0\nv_str log_pop\nx7a\n" and the tables as c
+  do "assemble case" with "asm if otherwise", "D 0\nU 3 1 0\nv_num c_empty if_then\nx31\nD 1\nU 2 1 0\nv_str log_pop\nx61\nD 0\nU 1 0 0\notherwise_then\nD 1\nU 2 1 0\nv_str log_pop\nx62\n" and the tables as c
+  do "assemble case" with "asm if empty", "D 0\nU 3 1 0\nv_num c_empty if_then\nx31\nD 0\nU 2 1 0\nv_str log_pop\nx61\n" and the tables as c
+  do "assemble case" with "asm nested", "D 0\nU 1 2 0\nd_route\nx474554\nx2f\nD 1\nU 3 1 0\nv_num c_empty if_then\nx31\nD 2\nU 2 1 0\nv_str reply_text\nx61\nD 1\nU 1 0 0\notherwise_then\nD 2\nU 2 1 0\nv_str reply_text\nx62\n" and the tables as c
+  do "assemble case" with "asm repeat", "D 0\nU 1 0 1\nrepeat_while\nU 3 2 0\nv_held v_num c_less\nx69\nx35\nD 1\nU 2 1 0\nv_str log_pop\nx78\nD 1\nU 2 1 0\nv_str log_pop\nx79\n" and the tables as c
+  do "assemble case" with "asm repeat empty", "D 0\nU 1 0 1\nrepeat_while\nU 3 2 0\nv_held v_num c_less\nx69\nx35\n" and the tables as c
+  do "assemble case" with "asm repeat no cond", "D 0\nU 1 0 0\nrepeat_while\nD 1\nU 2 1 0\nv_str log_pop\nx78\n" and the tables as c
+  do "assemble case" with "asm two routes", "D 0\nU 1 2 0\nd_route\nx474554\nx2f\nD 1\nU 2 1 0\nv_str reply_text\nx61\nD 0\nU 1 2 0\nd_route\nx474554\nx2f62\nD 1\nU 2 1 0\nv_str reply_text\nx62\n" and the tables as c
+  do "assemble case" with "asm kid with kid", "D 0\nU 1 2 0\nd_route\nx474554\nx2f\nD 1\nU 3 1 0\nv_num c_empty if_then\nx31\nD 2\nU 2 1 0\nv_str log_pop\nx61\nD 1\nU 2 1 0\nv_str reply_text\nx62\n" and the tables as c
+  do "assemble case" with "asm unit with children", "D 0\nU 1 2 1\nd_route\nx474554\nx2f\nU 2 1 0\nv_str reply_text\nx6b\n" and the tables as c
+  do "assemble case" with "asm has child and body", "D 0\nU 1 2 1\nd_route\nx474554\nx2f\nU 2 1 0\nv_str reply_text\nx6b\nD 1\nU 2 1 0\nv_str log_pop\nx78\n" and the tables as c
+  do "assemble case" with "asm bare", "D 0\nU 0 0 0\n.\n" and the tables as c
+  do "assemble case" with "asm bare kids", "D 0\nU 1 2 0\nd_route\nx474554\nx2f\nD 1\nU 0 0 0\n.\nD 1\nU 2 1 0\nv_str log_pop\nx78\n" and the tables as c
+  do "assemble case" with "asm three deep", "D 0\nU 1 2 0\nd_route\nx474554\nx2f\nD 1\nU 1 0 1\nrepeat_while\nU 3 2 0\nv_held v_num c_less\nx69\nx35\nD 2\nU 4 2 0\nv_num v_num c_less if_then\nx31\nx32\nD 3\nU 2 1 0\nv_str log_pop\nx78\n" and the tables as c
+  do "assemble case" with "asm dedent twice", "D 0\nU 1 2 0\nd_route\nx474554\nx2f\nD 1\nU 3 1 0\nv_num c_empty if_then\nx31\nD 2\nU 2 1 0\nv_str log_pop\nx61\nD 0\nU 1 2 0\nd_route\nx474554\nx2f62\n" and the tables as c
+  do "assemble case" with "asm unit with names", "D 0\nU 1 2 0\nd_route\nx474554\nx2f\nD 1\nU 2 1 0\nv_str reply_text\nx0131\n" and the tables as c

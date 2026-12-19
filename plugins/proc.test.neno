@@ -1,0 +1,68 @@
+# Test of the proc plugin (start, wait, kill, pipe, sleep): the same lines on macOS, Linux arm64 and Linux x86.
+# The program also starts itself with arguments (child mode: more than one argument) and reads the arguments back, which proves the args plugin on a real start.
+use the proc plugin
+use the bytes plugin
+
+when the program starts
+  do "args.count" with 0 as argc
+  if the argc is more than 1
+    log the argc
+    do "args.get" with 1 as a1
+    log the a1
+    do "args.get" with 2 as a2
+    log the a2
+    do "proc.exit" with 0 as z
+  do "proc.sleep" with 50 as z
+  log "slept"
+
+  do "proc.pipe" with 0 as rfd
+  do "proc.pipe out" with 0 as wfd
+  do "proc.spawn" with "/bin/echo", "hello\nworld", 0 and the wfd as pid
+  do "proc.close" with the wfd as z
+  do "proc.wait" with the pid as code
+  log the code
+  do "proc.read all" with the rfd as said
+  do "proc.close" with the rfd as z
+  log the length of the said
+  do "part of" with the said, 0 and 11 as line
+  log the line
+
+  do "proc.spawn" with "/bin/sh", "-c\nexit 3", 0 and 1 as pid2
+  do "proc.wait" with the pid2 as code2
+  log the code2
+
+  do "proc.spawn" with "/bin/sleep", "30", 0 and 1 as pid3
+  do "proc.sleep" with 100 as z
+  do "proc.kill" with the pid3 and 15 as k
+  do "proc.wait" with the pid3 as code3
+  log the code3
+
+  do "proc.spawn" with "/no/such/program", "", 0 and 1 as pid4
+  do "proc.wait" with the pid4 as code4
+  log the code4
+
+  do "proc.pipe" with 0 as rfd5
+  do "proc.pipe out" with 0 as wfd5
+  do "proc.spawn" with "/bin/sh", "-c\necho $TMPDIR", 0 and the wfd5 as pid5
+  do "proc.close" with the wfd5 as z
+  do "proc.wait" with the pid5 as code5
+  do "proc.read all" with the rfd5 as env5
+  do "proc.close" with the rfd5 as z
+  if the env5 is missing
+    log "no output"
+  otherwise
+    remember the length of the env5 as len5
+    if the len5 is more than 1
+      log "environment passed"
+
+  do "args.get" with 0 as me
+  do "proc.pipe" with 0 as rfd6
+  do "proc.pipe out" with 0 as wfd6
+  do "proc.spawn" with the me, "child\nx y", 0 and the wfd6 as pid6
+  do "proc.close" with the wfd6 as z
+  do "proc.wait" with the pid6 as code6
+  log the code6
+  do "proc.read all" with the rfd6 as told
+  do "proc.close" with the rfd6 as z
+  do "part of" with the told, 0 and 11 as told_text
+  log the told_text

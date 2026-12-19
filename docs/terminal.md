@@ -1,4 +1,4 @@
-# Programs for the terminal (Neno 0.2)
+# Programs for the terminal
 
 A Neno program does not have to be a server. This page covers what a game or a tool in a terminal needs: a start, variables,
 loops, buffers, your own phrases, and the `terminal` plugin for the screen and the keyboard.
@@ -27,7 +27,8 @@ There is no `serve on port` line in a terminal program. The program ends when th
 - `remember 5 as count` makes or changes a variable. Always write `the count` when you use it.
 - `calculate the count plus 1 as count`. One operation per line: `plus`, `minus`, `times`, `divided by`, `remainder`.
   There are no brackets and no longer sums: use a second line. `divided by` can give a decimal; take the `remainder` away first.
-- No negative number may be written. Make one with `calculate 0 minus 1 as below`.
+- No negative number may be written (`remember -3 as n` stops the build). Make one with `calculate 0 minus 1 as below`; a `minus` that goes below zero gives `-3` and later lines read it as a number.
+- The name after `as` on a `round` line is sometimes misread: `as r1` came back as `ri` and `as onedp` as `oneda`, and the build stops with "the model wrote the text ...". The short name `r` worked.
 - Names are lowercase letters, digits and `_`. These words cannot be names: a, at, first, have, less, more, none, field, the, as, is, to, of, from, with, and, or.
 
 ## Choices
@@ -59,7 +60,7 @@ There is no `break`: change the variable in the `repeat while` line. The end num
 
 ## Buffers
 
-A buffer is a row of bytes (numbers 0 to 255), counted from 0.
+A buffer is a row of bytes (numbers 0 to 255), counted from 0. `the part of the text from 2 to 5` gives bytes 2, 3 and 4 (the end is not included), `the length of the text` counts bytes, and `for each b in the board` walks the bytes.
 
 - `make a buffer of 100 bytes as board`
 - `put the byte 35 at the spot of board`, also `put the byte the c at 7 of board`. Work out the place on a line before.
@@ -98,8 +99,8 @@ The place of row `y`, column `x` is `y times 61 plus x`.
 
 `tools/native/machwrite.py PROGRAM.neno OUT` makes a program for a Mac with Apple silicon. It starts on its own, with no emulator:
 
-    python3 tools/native/machwrite.py examples/games02/boxy.neno boxy
+    python3 tools/native/machwrite.py examples/games/boxy.neno boxy
     ./boxy
 
-The terminal plugin has a second file, `plugins02/terminal.macos.neno`, with the phrases that ask a Mac for other things than Linux.
+The terminal plugin has a second file, `plugins/terminal.macos.neno`, with the phrases that ask a Mac for other things than Linux.
 Your program stays the same on both. The build calls `codesign`, because a Mac with Apple silicon starts signed programs only.

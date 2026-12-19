@@ -1,0 +1,871 @@
+# validate: the validator of the Rust shell (the earlier Rust shell's validate.rs, plan item J24, work items V1 and V2) in Neno. Same findings, same wording, same order.
+# One unit is checked for its form (strings and child counts, a zero byte, top level or not, the value stack), the names of buffers, the length limits of names, the numbers of parameters, fields, values and unfinished tests,
+# the rules of `sys_begin ... sys_end_as` and `bg_begin ... bg_end` calls, the rules of finds and wheres, of condition chains, of `if_then` and `otherwise_then`, and of the condition child of `repeat_while`; then every child unit
+# is checked the same way (its label is the label of the parent, `/child` and its number). The line findings of the shell (one unit before it is merged with others) are `validate.line check`.
+# A unit is the text the Rust shell writes (runtime_cmd.rs write_unit, set NENO_DUMP_UNITS to get it): the line `U NOPS NSTRINGS NCHILDREN`, the line of chunk names (or `.` for none), then one line per string:
+# `x` and the bytes as hex, or `s` and the text itself (a short way to write a text without a line feed). The children follow the strings, each in the same form.
+# The chunk table is the file abi.txt (`NAME nstrings nchildren pops` on each line) and the name rules are the file validate.txt (`L NAME limits` and `N NAME string numbers`), both read from the current folder.
+#   do "validate.load" with 0 as tables                         the two files as one text (read again only when the text is not held)
+#   do "validate.unit" with the unit text, 1 for a top level unit or 0, a label and the tables as findings    one finding per line, each ended by a line feed; empty when there is none
+#   do "validate.line check" with the unit text, a label and the tables as findings                           the findings of one line's own unit (no children)
+use the bytes plugin
+use the system plugin
+use the args plugin
+
+# where a table file of the plugins folder is: NENO_PLUGINS/NAME when that setting is given (`neno test` runs tests in the sandbox folder), else NAME in this folder
+define "validate.spot" taking fname
+  do "args.env value" with "NENO_PLUGINS" as folder
+  if the folder is missing, give back the fname
+  do "join of" with the folder and "/" as spot
+  do "join of" with the spot and the fname as spot
+  give back the spot
+
+define "validate.load" taking unused
+  do "validate.spot" with "abi.txt" as at
+  do "validate.spot" with "validate.txt" as vt
+  do "sys.read file" with the at as abi
+  do "sys.read file" with the vt as rules
+  if the abi is missing, give back the unset
+  if the rules is missing, give back the unset
+  join the abi and "\n" as both
+  join the both and the rules as tables
+  give back the tables
+
+define "validate.eol" taking text and at
+  remember the length of the text as len
+  remember the at as i
+  repeat while the i is less than the len
+    if the byte at the i of text is 10, give back the i
+    calculate the i plus 1 as i
+  give back the len
+
+# line number k of the text (counting from 0) or the unset
+define "validate.line" taking text and k
+  remember the length of the text as len
+  remember 0 as at
+  remember 0 as n
+  repeat while the at is less than the len
+    do "validate.eol" with the text and the at as eol
+    if the n is the k
+      do "part of" with the text, the at and the eol as piece
+      give back the piece
+    calculate the eol plus 1 as at
+    calculate the n plus 1 as n
+  give back the unset
+
+# word number k of a line (counting from 0, words are separated by one space), or the unset
+define "validate.word" taking line and k
+  remember the length of the line as len
+  remember 0 as at
+  remember 0 as n
+  repeat while the at is less than the len
+    do "validate.word end" with the line and the at as end
+    if the n is the k
+      do "part of" with the line, the at and the end as piece
+      give back the piece
+    calculate the end plus 1 as at
+    calculate the n plus 1 as n
+  give back the unset
+
+# the place of the next space at or after `at`, or the length of the line
+define "validate.word end" taking line and at
+  remember the length of the line as len
+  remember the at as i
+  repeat while the i is less than the len
+    if the byte at the i of line is 32, give back the i
+    calculate the i plus 1 as i
+  give back the len
+
+# the whole number written in the digits of a text, or the unset when it is empty or has another byte
+define "validate.number" taking text
+  if the text is missing, give back the unset
+  remember the length of the text as len
+  if the len is 0, give back the unset
+  remember 0 as i
+  remember 0 as value
+  repeat while the i is less than the len
+    remember the byte at the i of text as c
+    if the c is less than 48, give back the unset
+    if the c is more than 57, give back the unset
+    calculate the value times 10 as value
+    calculate the c minus 48 as digit
+    calculate the value plus the digit as value
+    calculate the i plus 1 as i
+  give back the value
+
+# the value of one hex digit
+define "validate.nibble" taking c
+  if the c is less than 48, give back 0
+  if the c is less than 58
+    calculate the c minus 48 as v
+    give back the v
+  if the c is less than 97, give back 0
+  if the c is more than 102, give back 0
+  calculate the c minus 87 as v
+  give back the v
+
+# the bytes of a text of hex digits
+define "validate.unhex" taking text
+  remember the length of the text as len
+  remember 0 as pairs
+  remember 0 as j
+  repeat while the j is less than the len
+    calculate the pairs plus 1 as pairs
+    calculate the j plus 2 as j
+  make a buffer of the pairs bytes as out
+  remember 0 as k
+  remember 0 as at
+  repeat while the k is less than the pairs
+    remember the byte at the at of text as hi
+    calculate the at plus 1 as next
+    remember the byte at the next of text as lo
+    do "validate.nibble" with the hi as a
+    do "validate.nibble" with the lo as b
+    calculate the a times 16 as a16
+    calculate the a16 plus the b as value
+    put the byte the value at the k of out
+    calculate the at plus 2 as at
+    calculate the k plus 1 as k
+  give back the out
+
+# string number k of the unit text: the line k + 2 (`x` hex or `s` text), or the unset
+define "validate.string" taking text and k
+  calculate the k plus 2 as rownum
+  do "validate.line" with the text and the rownum as line
+  if the line is missing, give back the unset
+  remember the length of the line as len
+  if the len is 0, give back the unset
+  do "part of" with the line, 1 and the len as tail
+  if the byte at 0 of line is 120
+    do "validate.unhex" with the tail as decoded
+    give back the decoded
+  give back the tail
+
+# the place where the line that starts with `key` begins in the tables, or the unset
+define "validate.find row" taking tables and key
+  remember 0 as from
+  remember the length of the tables as len
+  repeat while the from is less than the len
+    do "position of" with the key, the tables and the from as spot
+    if the spot is missing, give back the unset
+    if the spot is 0, give back 0
+    calculate the spot minus 1 as before
+    if the byte at the before of tables is 10, give back the spot
+    calculate the spot plus 1 as from
+  give back the unset
+
+# word k of the table line that starts at `spot`, as a number (the unset when the line has fewer words)
+define "validate.row number" taking tables, spot and k
+  do "validate.eol" with the tables and the spot as eol
+  do "part of" with the tables, the spot and the eol as row
+  do "validate.word" with the row and the k as w
+  do "validate.number" with the w as n
+  give back the n
+
+# strings (1), children (2) or pops (3) of a chunk; the unset when the name is not in the table
+define "validate.chunk" taking tables, name and which
+  join the name and " " as key
+  do "validate.find row" with the tables and the key as spot
+  if the spot is missing, give back the unset
+  do "validate.row number" with the tables, the spot and the which as n
+  give back the n
+
+# limit number k (from 0) of the name rule `tag NAME`, or 0 when there is none
+define "validate.rule" taking tables, tag, name and k
+  join the tag and " " as t1
+  join the t1 and the name as t2
+  join the t2 and " " as key
+  do "validate.find row" with the tables and the key as spot
+  if the spot is missing, give back 0
+  calculate the k plus 2 as w
+  do "validate.row number" with the tables, the spot and the w as n
+  if the n is missing, give back 0
+  give back the n
+
+# 1 when a text is a bad name for a buffer: empty, starting with the byte 1, or holding a space, tab, return, line feed, quote or backslash
+define "validate.bad name" taking s
+  remember the length of the s as len
+  if the len is 0, give back 1
+  if the byte at 0 of s is 1, give back 1
+  remember 0 as i
+  repeat while the i is less than the len
+    remember the byte at the i of s as c
+    if the c is 32, give back 1
+    if the c is 9, give back 1
+    if the c is 13, give back 1
+    if the c is 10, give back 1
+    if the c is 34, give back 1
+    if the c is 92, give back 1
+    calculate the i plus 1 as i
+  give back 0
+
+# 1 when the text from `begin` on is one or more digits
+define "validate.digits" taking s and begin
+  remember the length of the s as len
+  if the begin is more than the len, give back 0
+  if the begin is the len, give back 0
+  remember the begin as i
+  repeat while the i is less than the len
+    remember the byte at the i of s as c
+    if the c is less than 48, give back 0
+    if the c is more than 57, give back 0
+    calculate the i plus 1 as i
+  give back 1
+
+# 1 when a text is a call number as the validator wants it: one to three digits, or the byte 1 and one or more digits
+define "validate.call number" taking s
+  remember the length of the s as len
+  if the len is 0, give back 0
+  if the len is less than 4
+    do "validate.digits" with the s and 0 as ok
+    if the ok is 1, give back 1
+  if the len is more than 1
+    if the byte at 0 of s is 1
+      do "validate.digits" with the s and 1 as ok
+      give back the ok
+  give back 0
+
+# the text as Rust shows it with {:?}: in double quotes, the byte 1 as \u{1}, a quote, a backslash, a line feed, a return and a tab with a backslash
+define "validate.debug" taking s
+  remember the length of the s as len
+  remember "\"" as out
+  remember 0 as i
+  repeat while the i is less than the len
+    remember the byte at the i of s as c
+    calculate the i plus 1 as after
+    do "part of" with the s, the i and the after as one
+    remember the one as shown
+    if the c is 1, remember "\\u{1}" as shown
+    if the c is 34, remember "\\\"" as shown
+    if the c is 92, remember "\\\\" as shown
+    if the c is 10, remember "\\n" as shown
+    if the c is 13, remember "\\r" as shown
+    if the c is 9, remember "\\t" as shown
+    join the out and the shown as out
+    calculate the i plus 1 as i
+  join the out and "\"" as out
+  give back the out
+
+# the head of a finding for a chunk: `PATH: chunk I`
+define "validate.cn" taking label and i
+  join the label and ": chunk " as a
+  join the a and the i as b
+  give back the b
+
+# the head of a finding for a chunk with its name: `PATH: chunk I `NAME``
+define "validate.cp" taking label, i and name
+  do "validate.cn" with the label and the i as a
+  join the a and " `" as b
+  join the b and the name as c
+  join the c and "`" as d
+  give back the d
+
+# the findings so far, then the head, the rest and a line feed
+define "validate.say" taking out, head and rest
+  join the out and the head as a
+  join the a and the rest as b
+  join the b and "\n" as c
+  give back the c
+
+# 1 when the number k is one of the string numbers listed in the rule `N NAME ...`
+define "validate.listed" taking tables, name and k
+  join "N " and the name as t1
+  join the t1 and " " as key
+  do "validate.find row" with the tables and the key as spot
+  if the spot is missing, give back 0
+  remember 2 as w
+  repeat while the w is less than 6
+    do "validate.row number" with the tables, the spot and the w as n
+    if the n is missing, give back 0
+    if the n is the k, give back 1
+    calculate the w plus 1 as w
+  give back 0
+
+# the place where line number `row` begins in the text
+define "validate.offset" taking text and row
+  remember 0 as at
+  remember 0 as n
+  repeat while the n is less than the row
+    do "validate.eol" with the text and the at as eol
+    calculate the eol plus 1 as at
+    calculate the n plus 1 as n
+  give back the at
+
+# the number of lines of the unit that begins at line `row`, with all its children
+define "validate.span" taking text and row
+  do "validate.line" with the text and the row as head
+  do "validate.word" with the head and 2 as w2
+  do "validate.word" with the head and 3 as w3
+  do "validate.number" with the w2 as nstrings
+  do "validate.number" with the w3 as nkids
+  calculate the nstrings plus 2 as total
+  calculate the row plus the total as next
+  remember 0 as j
+  repeat while the j is less than the nkids
+    do "validate.span" with the text and the next as inner
+    calculate the total plus the inner as total
+    calculate the next plus the inner as next
+    calculate the j plus 1 as j
+  give back the total
+
+# the line where child number k of the unit at line 0 begins, or the unset when it has no such child
+define "validate.kid" taking text and k
+  do "validate.line" with the text and 0 as head
+  do "validate.word" with the head and 2 as w2
+  do "validate.word" with the head and 3 as w3
+  do "validate.number" with the w2 as nstrings
+  do "validate.number" with the w3 as nkids
+  if the k is more than the nkids, give back the unset
+  if the k is the nkids, give back the unset
+  calculate the nstrings plus 2 as next
+  remember 0 as j
+  repeat while the j is less than the k
+    do "validate.span" with the text and the next as inner
+    calculate the next plus the inner as next
+    calculate the j plus 1 as j
+  give back the next
+
+# a buffer with one byte for each child unit of the unit: 1 for the condition child of a `repeat_while`, else 0
+define "validate.condkids" taking text and tables
+  do "validate.line" with the text and 0 as head
+  do "validate.word" with the head and 3 as w3
+  do "validate.number" with the w3 as nkids
+  make a buffer of the nkids bytes as flags
+  remember 0 as j
+  repeat while the j is less than the nkids
+    put the byte 0 at the j of flags
+    calculate the j plus 1 as j
+  do "validate.line" with the text and 1 as ops
+  remember the length of the ops as oplen
+  if the ops is ".", remember 0 as oplen
+  remember 0 as at
+  remember 0 as kid
+  repeat while the at is less than the oplen
+    do "validate.word end" with the ops and the at as end
+    do "part of" with the ops, the at and the end as name
+    do "validate.chunk" with the tables, the name and 2 as ck
+    if the name is "repeat_while"
+      if the kid is less than the nkids, put the byte 1 at the kid of flags
+    if the ck is more than 0, calculate the kid plus the ck as kid
+    calculate the end plus 1 as at
+  give back the flags
+
+# what is wrong with the condition of a `repeat_while`, from the line of chunk names of the condition unit: 0 nothing, 1 a chunk that is neither a value nor a test, 2 it does not end in a test
+define "validate.cond check" taking ops
+  if the ops is ".", give back 2
+  remember the length of the ops as oplen
+  remember 0 as at
+  remember 0 as verdict
+  remember 0 as lasttest
+  repeat while the at is less than the oplen
+    do "validate.word end" with the ops and the at as end
+    do "part of" with the ops, the at and the end as name
+    remember 0 as ok
+    remember 0 as lasttest
+    if the byte at 1 of name is 95
+      if the byte at 0 of name is 118, remember 1 as ok
+      if the byte at 0 of name is 99
+        remember 1 as ok
+        remember 1 as lasttest
+        if the name is "c_push", remember 0 as lasttest
+    if the ok is 0, remember 1 as verdict
+    calculate the end plus 1 as at
+  if the verdict is 1, give back 1
+  if the lasttest is 0, give back 2
+  give back 0
+
+# the findings of one unit (see the top of the file); `top` is 1 for a top level unit
+define "validate.node" taking text, top, label, tables and cond
+  remember "" as out
+  do "validate.line" with the text and 0 as head
+  do "validate.word" with the head and 2 as w2
+  do "validate.word" with the head and 3 as w3
+  do "validate.number" with the w2 as nstrings
+  do "validate.number" with the w3 as nkids
+  do "validate.line" with the text and 1 as ops
+  remember the length of the ops as oplen
+  remember 0 as nops
+  remember 0 as sumstr
+  remember 0 as sumkid
+  remember 0 as at
+  remember 0 as bad
+  if the ops is ".", remember 0 as oplen
+  repeat while the at is less than the oplen
+    do "validate.word end" with the ops and the at as end
+    do "part of" with the ops, the at and the end as name
+    do "validate.chunk" with the tables, the name and 1 as cs
+    do "validate.chunk" with the tables, the name and 2 as ck
+    if the cs is missing
+      remember 1 as bad
+      calculate the oplen plus 0 as at
+    otherwise
+      calculate the sumstr plus the cs as sumstr
+      calculate the sumkid plus the ck as sumkid
+      calculate the nops plus 1 as nops
+      calculate the end plus 1 as at
+  if the bad is 1
+    do "validate.say" with the out, the label and ": the code is not made of chunks the validator knows" as out
+    give back the out
+  join the label and ": the chunks take " as m1
+  join the m1 and the sumstr as m2
+  join the m2 and " strings but the list has " as m3
+  join the m3 and the nstrings as m4
+  if the sumstr is not the nstrings
+    join the m4 and "\n" as line
+    join the out and the line as out
+  join the label and ": the chunks take " as k1
+  join the k1 and the sumkid as k2
+  join the k2 and " child units but there are " as k3
+  join the k3 and the nkids as k4
+  if the sumkid is not the nkids
+    join the k4 and "\n" as line
+    join the out and the line as out
+  remember 0 as s
+  remember 0 as zero
+  repeat while the s is less than the nstrings
+    do "validate.string" with the text and the s as str
+    remember the length of the str as slen
+    remember 0 as b
+    repeat while the b is less than the slen
+      if the byte at the b of str is 0, remember 1 as zero
+      calculate the b plus 1 as b
+    calculate the s plus 1 as s
+  if the zero is 1
+    do "validate.say" with the out, the label and ": a string contains a zero byte" as out
+  remember 0 as depth
+  remember 0 as callon
+  remember 0 as callcount
+  remember 0 as tableopen
+  remember 0 as defopen
+  remember 0 as nfields
+  remember 0 as npush
+  remember 0 as nparams
+  remember 0 as nwith
+  remember 0 as findopen
+  remember 0 as wheremode
+  remember 0 as nalso
+  remember 0 as nor
+  remember 0 as orpending
+  remember 0 as chainopen
+  remember 0 as needtest
+  remember 0 as seenif
+  remember 0 as si
+  remember 0 as i
+  remember 0 as at
+  repeat while the i is less than the nops
+    do "validate.word end" with the ops and the at as end
+    do "part of" with the ops, the at and the end as name
+    calculate the end plus 1 as at
+    do "validate.chunk" with the tables, the name and 1 as cs
+    do "validate.chunk" with the tables, the name and 2 as ck
+    do "validate.chunk" with the tables, the name and 3 as pops
+    do "validate.cn" with the label and the i as cn
+    do "validate.cp" with the label, the i and the name as cp
+    if the name is "round_as"
+      if the si is less than the nstrings
+        do "validate.string" with the text and the si as rs
+        remember the length of the rs as rl
+        remember 0 as fine
+        if the rl is less than 3
+          do "validate.digits" with the rs and 0 as fine
+        if the rl is more than 1
+          if the byte at 0 of rs is 1
+            do "validate.digits" with the rs and 1 as fine
+        if the fine is 0
+          do "validate.say" with the out, the cp and " takes its number of decimals as one or two digits (or the shell's name for them)" as out
+    remember 0 as k2
+    repeat while the k2 is less than the cs
+      calculate the si plus the k2 as at2
+      if the at2 is less than the nstrings
+        do "validate.listed" with the tables, the name and the k2 as listed
+        if the listed is 1
+          do "validate.string" with the text and the at2 as ns
+          do "validate.bad name" with the ns as isbad
+          if the isbad is 1
+            do "validate.debug" with the ns as shown
+            calculate the k2 plus 1 as nth
+            join " needs the name of a buffer as its string " and the nth as r1
+            join the r1 and ", not " as r2
+            join the r2 and the shown as r3
+            do "validate.say" with the out, the cp and the r3 as out
+        do "validate.rule" with the tables, "L", the name and the k2 as limit
+        if the limit is more than 0
+          do "validate.string" with the text and the at2 as ls
+          remember the length of the ls as ll
+          if the ll is more than the limit
+            calculate the k2 plus 1 as nth
+            join " string " and the nth as r1
+            join the r1 and " is " as r2
+            join the r2 and the ll as r3
+            join the r3 and " bytes long; a name there can be at most " as r4
+            join the r4 and the limit as r5
+            join the r5 and " bytes (the runtime would cut it)" as r6
+            do "validate.say" with the out, the cp and the r6 as out
+      calculate the k2 plus 1 as k2
+    calculate the si plus the cs as si
+    remember 0 as decl
+    if the byte at 0 of name is 100
+      if the byte at 1 of name is 95, remember 1 as decl
+    if the top is 1
+      if the decl is 0
+        do "validate.say" with the out, the cp and " is not allowed in a top-level unit" as out
+    if the top is 0
+      if the decl is 1
+        do "validate.say" with the out, the cp and " is only allowed in a top-level unit" as out
+    if the pops is more than the depth
+      join " pops " and the pops as r1
+      join the r1 and " value(s) but only " as r2
+      join the r2 and the depth as r3
+      join the r3 and " are on the stack" as r4
+      do "validate.say" with the out, the cp and the r4 as out
+    if the pops is more than the depth
+      remember 0 as depth
+    otherwise
+      calculate the depth minus the pops as depth
+    if the byte at 0 of name is 118
+      if the byte at 1 of name is 95
+        calculate the depth plus 1 as depth
+        if the depth is more than 8
+          do "validate.say" with the out, the cp and " makes the value stack deeper than 8" as out
+    remember 0 as hit
+    if the name is "sys_begin", remember 1 as hit
+    if the name is "bg_begin", remember 1 as hit
+    if the hit is 1
+      if the callon is more than 0
+        remember "sys_begin" as inside
+        if the callon is 2, remember "bg_begin" as inside
+        join " starts a call inside the call `" and the inside as r1
+        join the r1 and "`" as r2
+        do "validate.say" with the out, the cp and the r2 as out
+      remember 1 as callon
+      if the name is "bg_begin", remember 2 as callon
+      remember 0 as callcount
+      if the name is "sys_begin"
+        calculate the si minus the cs as sn
+        if the sn is less than the nstrings
+          do "validate.string" with the text and the sn as cstr
+          do "validate.call number" with the cstr as fine
+          if the fine is 0
+            do "validate.say" with the out, the cp and " takes the call number as one to three digits (or the shell's name for them)" as out
+    remember 0 as callkind
+    if the name is "sys_with", remember 1 as callkind
+    if the name is "bg_with", remember 1 as callkind
+    if the name is "sys_end_as", remember 2 as callkind
+    if the name is "bg_end", remember 2 as callkind
+    remember 0 as loose
+    if the callkind is 0
+      if the hit is 0
+        if the callon is more than 0, remember 1 as loose
+    if the byte at 0 of name is 118
+      if the byte at 1 of name is 95, remember 0 as loose
+    if the loose is 1
+      remember "sys_begin" as inside
+      if the callon is 2, remember "bg_begin" as inside
+      join " is inside the call `" and the inside as r1
+      join the r1 and "`; only values come between its begin and its end" as r2
+      do "validate.say" with the out, the cp and the r2 as out
+    if the callkind is more than 0
+      remember 1 as want
+      if the byte at 0 of name is 98, remember 2 as want
+      if the callon is the want
+        if the callkind is 1
+          calculate the callcount plus 1 as callcount
+          remember 6 as ceiling
+          if the want is 2, remember 16 as ceiling
+          if the callcount is more than the ceiling
+            join " is value " and the callcount as r1
+            join the r1 and " but a call takes at most " as r2
+            join the r2 and the ceiling as r3
+            do "validate.say" with the out, the cp and the r3 as out
+        otherwise
+          remember 0 as callon
+      otherwise
+        remember "sys_begin" as needs
+        if the want is 2, remember "bg_begin" as needs
+        join " has no `" and the needs as r1
+        join the r1 and "` before it" as r2
+        do "validate.say" with the out, the cp and the r2 as out
+    remember 0 as isfind
+    if the name is "find_one_begin", remember 1 as isfind
+    if the name is "find_all_begin", remember 1 as isfind
+    if the isfind is 1
+      remember 1 as findopen
+      remember 0 as wheremode
+      remember 0 as nalso
+      remember 0 as nor
+      remember 0 as orpending
+    remember 0 as iswhere
+    if the name is "where_less", remember 1 as iswhere
+    if the name is "where_more", remember 1 as iswhere
+    if the name is "where_has", remember 1 as iswhere
+    if the iswhere is 1
+      if the findopen is 0
+        do "validate.say" with the out, the cp and " has no `find_one_begin` or `find_all_begin` before it" as out
+      otherwise
+        if the wheremode is 1
+          do "validate.say" with the out, the cp and " is a second comparison for one find" as out
+        otherwise
+          if the nalso is more than 0
+            do "validate.say" with the out, the cp and " comes after a further test; the first test's comparison comes right after the find begin" as out
+      remember 1 as wheremode
+    remember 0 as isalso
+    if the name is "where_also", remember 1 as isalso
+    if the name is "where_also_less", remember 1 as isalso
+    if the name is "where_also_more", remember 1 as isalso
+    if the name is "where_also_has", remember 1 as isalso
+    remember 0 as isor
+    if the name is "where_or", remember 1 as isor
+    remember the isalso as inwhere
+    if the isor is 1, remember 1 as inwhere
+    if the inwhere is 1
+      if the findopen is 0
+        do "validate.say" with the out, the cp and " has no `find_one_begin` or `find_all_begin` before it" as out
+      otherwise
+        if the isor is 1
+          if the orpending is 1
+            do "validate.say" with the out, the cp and " follows a `where_or` with no test between" as out
+          remember 1 as orpending
+        otherwise
+          calculate the nalso plus 1 as nalso
+          if the orpending is 1, calculate the nor plus 1 as nor
+          remember 0 as orpending
+    remember 0 as isend
+    if the name is "find_one_end", remember 1 as isend
+    if the name is "find_all_end", remember 1 as isend
+    if the isend is 1
+      if the orpending is 1
+        do "validate.say" with the out, the cn and " `where_or` has no test after it" as out
+      if the nor is more than 0
+        if the nor is not the nalso
+          do "validate.say" with the out, the cn and " a find joins its tests with `and` or with `or`, not both" as out
+      remember 0 as findopen
+    remember 0 as isjoin
+    if the name is "c_and_next", remember 1 as isjoin
+    if the name is "c_or_next", remember 1 as isjoin
+    remember 0 as istest
+    if the byte at 0 of name is 99
+      if the byte at 1 of name is 95, remember 1 as istest
+    if the isjoin is 1, remember 0 as istest
+    if the name is "c_push", remember 0 as istest
+    if the name is "c_and", remember 0 as istest
+    if the name is "c_or", remember 0 as istest
+    if the isjoin is 1
+      if the needtest is 1
+        do "validate.say" with the out, the cp and " follows a joiner with no test between" as out
+      remember 1 as chainopen
+      remember 1 as needtest
+    otherwise
+      if the chainopen is 1
+        if the istest is 1
+          remember 0 as needtest
+        otherwise
+          remember 1 as stray
+          if the name is "if_then", remember 0 as stray
+          if the name is "c_push", remember 0 as stray
+          if the name is "c_and", remember 0 as stray
+          if the name is "c_or", remember 0 as stray
+          if the byte at 0 of name is 118
+            if the byte at 1 of name is 95, remember 0 as stray
+          if the stray is 1
+            do "validate.say" with the out, the cp and " is inside a condition chain; the chain ends with `if_then`" as out
+    if the name is "if_then"
+      if the chainopen is 1
+        if the needtest is 1
+          do "validate.say" with the out, the cp and " comes right after a joiner with no test" as out
+        remember 0 as chainopen
+        remember 0 as needtest
+      remember 1 as seenif
+    if the name is "otherwise_then"
+      if the seenif is 0
+        do "validate.say" with the out, the cp and " has no `if_then` before it" as out
+    if the name is "d_table", remember 1 as tableopen
+    if the name is "d_table_memory", remember 1 as tableopen
+    remember 0 as infield
+    if the name is "d_field", remember 1 as infield
+    if the name is "d_field_num", remember 1 as infield
+    if the name is "d_field_flag", remember 1 as infield
+    if the name is "d_field_time", remember 1 as infield
+    remember the infield as needtable
+    if the name is "d_unique", remember 1 as needtable
+    if the name is "d_default", remember 1 as needtable
+    if the needtable is 1
+      if the tableopen is 0
+        do "validate.say" with the out, the cp and " has no `d_table` before it" as out
+    if the name is "d_define"
+      remember 1 as defopen
+      remember 0 as nparams
+    if the infield is 1
+      calculate the nfields plus 1 as nfields
+      if the nfields is 2001
+        do "validate.say" with the out, the cn and " a table has at most 2000 fields (SQLite's own limit); this one has more" as out
+    if the name is "d_table", remember 0 as nfields
+    if the name is "d_table_memory", remember 0 as nfields
+    if the name is "c_push"
+      calculate the npush plus 1 as npush
+      if the npush is 9
+        do "validate.say" with the out, the cp and " waits for more than 8 unfinished tests (the runtime keeps 8)" as out
+    remember 0 as pull
+    if the name is "c_and", remember 1 as pull
+    if the name is "c_or", remember 1 as pull
+    if the pull is 1
+      if the npush is more than 0, calculate the npush minus 1 as npush
+    if the name is "d_param"
+      calculate the nparams plus 1 as nparams
+      if the nparams is 65
+        do "validate.say" with the out, the cn and " a phrase takes at most 64 parameters (the runtime keeps 64); this one has more" as out
+    if the name is "do_begin", remember 0 as nwith
+    if the name is "do_with"
+      calculate the nwith plus 1 as nwith
+      if the nwith is 65
+        do "validate.say" with the out, the cn and " a call passes at most 64 values (the runtime keeps 64); this one passes more" as out
+    remember 0 as needdef
+    if the name is "d_said", remember 1 as needdef
+    if the name is "d_param", remember 1 as needdef
+    if the needdef is 1
+      if the defopen is 0
+        do "validate.say" with the out, the cp and " has no `d_define` before it" as out
+    if the name is "d_route"
+      if the nstrings is less than 2
+        do "validate.say" with the out, the cp and " needs a method and a path" as out
+    calculate the i plus 1 as i
+  if the callon is more than 0
+    remember "sys_begin" as inside
+    if the callon is 2, remember "bg_begin" as inside
+    join ": the call `" and the inside as r1
+    join the r1 and "` is not ended" as r2
+    do "validate.say" with the out, the label and the r2 as out
+  if the chainopen is 1
+    if the cond is 0
+      do "validate.say" with the out, the label and ": a condition chain with joiner chunks does not end with `if_then`" as out
+  remember 0 as kid
+  remember 0 as i
+  remember 0 as at
+  repeat while the i is less than the nops
+    do "validate.word end" with the ops and the at as end
+    do "part of" with the ops, the at and the end as name
+    calculate the end plus 1 as at
+    do "validate.chunk" with the tables, the name and 2 as ck
+    if the name is "repeat_while"
+      do "validate.cp" with the label, the i and the name as cp
+      do "validate.kid" with the text and the kid as krow
+      if the krow is missing
+        do "validate.say" with the out, the cp and " has no condition unit" as out
+      otherwise
+        calculate the krow plus 1 as orow
+        do "validate.line" with the text and the orow as cops
+        do "validate.cond check" with the cops as verdict
+        if the verdict is 1
+          do "validate.say" with the out, the cp and ": its condition holds a chunk that is not a value or a test" as out
+        if the verdict is 2
+          do "validate.say" with the out, the cp and ": its condition does not end in a test" as out
+    calculate the kid plus the ck as kid
+    calculate the i plus 1 as i
+  if the depth is more than 0
+    join ": " and the depth as r1
+    join the r1 and " value(s) are left on the stack at the end" as r2
+    do "validate.say" with the out, the label and the r2 as out
+  if the top is 1
+    if the nops is 0
+      do "validate.say" with the out, the label and ": a top-level unit has no declaration" as out
+  give back the out
+
+# the findings of a unit and of all its children (see the top of the file)
+define "validate.tree" taking text, top, label, tables and cond
+  do "validate.node" with the text, the top, the label, the tables and the cond as out
+  do "validate.line" with the text and 0 as head
+  do "validate.word" with the head and 2 as w2
+  do "validate.word" with the head and 3 as w3
+  do "validate.number" with the w2 as nstrings
+  do "validate.number" with the w3 as nkids
+  do "validate.condkids" with the text and the tables as flags
+  calculate the nstrings plus 2 as row
+  remember the length of the text as tlen
+  remember 0 as j
+  repeat while the j is less than the nkids
+    do "validate.offset" with the text and the row as off
+    do "part of" with the text, the off and the tlen as sub
+    do "validate.span" with the sub and 0 as size
+    join the label and "/child" as c1
+    join the c1 and the j as c2
+    remember the byte at the j of flags as flag
+    do "validate.tree" with the sub, 0, the c2, the tables and the flag as found
+    join the out and the found as out
+    calculate the row plus the size as row
+    calculate the j plus 1 as j
+  give back the out
+
+define "validate.unit" taking text, top, label and tables
+  do "validate.tree" with the text, the top, the label, the tables and 0 as out
+  give back the out
+
+# the findings of the shell for the unit of one line before it is merged with others: the strings, a zero byte, pops from an empty stack and values left over (children are not looked at)
+define "validate.line check" taking text, label and tables
+  remember "" as out
+  do "validate.line" with the text and 0 as head
+  do "validate.word" with the head and 2 as w2
+  do "validate.number" with the w2 as nstrings
+  do "validate.line" with the text and 1 as ops
+  remember the length of the ops as oplen
+  if the ops is ".", remember 0 as oplen
+  remember 0 as sumstr
+  remember 0 as at
+  remember 0 as bad
+  repeat while the at is less than the oplen
+    do "validate.word end" with the ops and the at as end
+    do "part of" with the ops, the at and the end as name
+    do "validate.chunk" with the tables, the name and 1 as cs
+    if the cs is missing
+      remember 1 as bad
+      calculate the oplen plus 0 as at
+    otherwise
+      calculate the sumstr plus the cs as sumstr
+      calculate the end plus 1 as at
+  if the bad is 1
+    do "validate.say" with the out, the label and ": I could not understand this line (the model wrote bytes that are no known chunk); did you mean a different wording?" as out
+    give back the out
+  join the label and ": the chunks take " as m1
+  join the m1 and the sumstr as m2
+  join the m2 and " strings but the line has " as m3
+  join the m3 and the nstrings as m4
+  if the sumstr is not the nstrings
+    join the m4 and "\n" as line
+    join the out and the line as out
+  remember 0 as s
+  remember 0 as zero
+  repeat while the s is less than the nstrings
+    do "validate.string" with the text and the s as str
+    remember the length of the str as slen
+    remember 0 as b
+    repeat while the b is less than the slen
+      if the byte at the b of str is 0, remember 1 as zero
+      calculate the b plus 1 as b
+    calculate the s plus 1 as s
+  if the zero is 1
+    do "validate.say" with the out, the label and ": a string contains a zero byte" as out
+  remember 0 as depth
+  remember 0 as i
+  remember 0 as at
+  repeat while the at is less than the oplen
+    do "validate.word end" with the ops and the at as end
+    do "part of" with the ops, the at and the end as name
+    calculate the end plus 1 as at
+    do "validate.chunk" with the tables, the name and 3 as pops
+    do "validate.cp" with the label, the i and the name as cp
+    if the pops is more than the depth
+      join " pops " and the pops as r1
+      join the r1 and " value(s) but only " as r2
+      join the r2 and the depth as r3
+      join the r3 and " are on the stack" as r4
+      do "validate.say" with the out, the cp and the r4 as out
+    if the pops is more than the depth
+      remember 0 as depth
+    otherwise
+      calculate the depth minus the pops as depth
+    if the byte at 0 of name is 118
+      if the byte at 1 of name is 95, calculate the depth plus 1 as depth
+    calculate the i plus 1 as i
+  if the depth is more than 0
+    join ": " and the depth as r1
+    join the r1 and " value(s) are left on the stack at the end of the line" as r2
+    do "validate.say" with the out, the label and the r2 as out
+  give back the out

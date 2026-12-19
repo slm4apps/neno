@@ -1,0 +1,14 @@
+# The stand alone form of the engine model maker: ./enginemodel -- MODEL.nmw OUT writes the whole number model file of the engine (see plugins/enginemodel.neno). Used by the test tools/tests/engine/model.sh.
+use the enginemodel plugin
+use the cache plugin
+use the args plugin
+
+when the program starts
+  do "args.get" with 1 as model
+  do "args.get" with 2 as target
+  do "cache.read file" with the model as nmw
+  do "em.convert" with the nmw as out
+  if the out is missing
+    log "neno: this is not a model file the engine can take"
+  otherwise
+    do "cache.write file" with the target and the out as r

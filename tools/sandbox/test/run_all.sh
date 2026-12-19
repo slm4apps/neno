@@ -5,7 +5,9 @@ fail=0
 check() { [ "$2" = "$3" ] || { echo "FAIL $1: got '$2', want '$3'"; fail=1; }; }
 here="$(cd "$(dirname "$0")/.." && pwd)"; root="$(cd "$here/../.." && pwd)"
 w=/private/tmp/neno-w3; rm -rf $w; mkdir -p $w
-"$root/runtime/build-host.sh" hello $w/hello >/dev/null || exit 1
+# the Mac host build of the test program needs build-host.sh of the 0.1 C runtime, which is private now: NENO_BUILD_HOST=path/to/build-host.sh
+[ -n "${NENO_BUILD_HOST:-}" ] && [ -x "$NENO_BUILD_HOST" ] || { echo "run_all.sh: set NENO_BUILD_HOST to the 0.1 build-host.sh (not part of this repository)" >&2; exit 2; }
+"$NENO_BUILD_HOST" hello $w/hello >/dev/null || exit 1
 clang -arch arm64 -o $w/never_exits "$here/test/never_exits.c" && clang -arch arm64 -o $w/connect_out "$here/test/connect_out.c" || exit 1
 
 echo "== 1. server answers inside the sandbox, client on the host"

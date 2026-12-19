@@ -1,0 +1,36 @@
+ok fnv x
+ok fnv empty text
+ok fnv no parts
+ok fnv ab and c
+ok fnv a and bc
+ok fnv a line
+ok fnv 1000 bytes
+ok hex16 of 31
+ok hex of 31
+ok hex of 0
+ok file name
+ok parse 1f
+ok parse +1F
+ok parse the largest
+ok parse leading zeros
+ok parse too large
+ok parse empty
+ok parse bad digit
+ok unhex
+ok puts equal the Rust file
+ok count after puts
+ok load of a sorted file
+ok tokens of line one
+ok token 2 of line one
+ok confidence bits of token 1
+ok confidence bits of token 2
+ok find of a key that is not there
+ok find of a start of a key
+ok a file cut anywhere keeps whole entries
+ok the whole file is all three
+ok unsorted file with a repeated key and a torn tail: count
+ok that file saved again equals the Rust file
+ok write file gives 0 (or is refused where the folder is read only)
+ok read file gives the same bytes
+ok a second write replaces the file
+ok read of a missing file

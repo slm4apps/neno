@@ -1,0 +1,44 @@
+# The Neno website (https://slm4apps.github.io/neno/): site/public/ plus the docs rendered from this repository's own docs/,
+# built from the same commit that is pushed. Plain Node, no packages. Runs on every push to main and on version tags.
+# One-time setting: Settings > Pages > Source = "GitHub Actions"; Settings > Environments > github-pages must allow the
+# branch main and the tag pattern v* (the default allows the default branch only).
+name: pages
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the site (served at /neno/)
+        run: node site/scripts/build.mjs
+      - name: Check every link, image and fragment
+        run: node site/scripts/check.mjs
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -55,9 +55,9 @@ group for that operation. It chooses nothing and changes nothing. A program that
 with no x86-64 group is refused with a message that names the operation. Nothing is built by
 guessing.
 
-## Limits
+## Notes
 
 - The image has no shell, so `docker exec` has nothing to run. Read the output with `docker logs`.
 - A program that serves a folder of files reads it from its working folder, so add
   `COPY public /data/public` to the Dockerfile. A volume mounted on `/data` hides that folder until
-  you put the files in the volume. This case has not been tested in Docker yet.
+  you put the files in the volume.

@@ -1,0 +1,247 @@
+good handler: 
+one string short: u: the chunks take 2 strings but the list has 1
+
+pops from empty: u: chunk 0 `reply_text` pops 1 value(s) but only 0 are on the stack
+
+left on stack: u: 1 value(s) are left on the stack at the end
+
+decl in handler: u: chunk 0 `d_port` is only allowed in a top-level unit
+
+handler at top: u: chunk 0 `status` is not allowed in a top-level unit
+u: chunk 1 `v_str` is not allowed in a top-level unit
+u: chunk 2 `reply_text` is not allowed in a top-level unit
+
+zero byte: u: a string contains a zero byte
+
+table ok: 
+copy bytes ok: 
+copy bytes spaced: u: chunk 3 `copy_bytes` needs the name of a buffer as its string 1, not "a b"
+
+copy bytes literal: u: chunk 3 `copy_bytes` needs the name of a buffer as its string 2, not "\u{1}1"
+
+part ok: 
+part short: u: chunk 2 `v_part` pops 3 value(s) but only 2 are on the stack
+
+find not one of: 
+field named ok: 
+field named spaced: u: chunk 1 `v_field_named` needs the name of a buffer as its string 1, not "my pet"
+
+set field named: 
+sys call ok: 
+sys call named: 
+sys call word: u: chunk 0 `sys_begin` takes the call number as one to three digits (or the shell's name for them)
+
+sys with alone: u: chunk 1 `sys_with` has no `sys_begin` before it
+
+bg end after sys begin: u: chunk 1 `bg_end` has no `bg_begin` before it
+u: the call `sys_begin` is not ended
+
+bg begin not ended: u: the call `bg_begin` is not ended
+
+statement in call: u: chunk 1 `reply_empty` is inside the call `bg_begin`; only values come between its begin and its end
+
+sys end name: u: chunk 1 `sys_end_as` needs the name of a buffer as its string 1, not "\u{1}1"
+
+take over spaced: u: chunk 0 `take_over` needs the name of a buffer as its string 1, not "a b"
+
+switch stack spaced: u: chunk 0 `switch_stack` needs the name of a buffer as its string 2, not "b c"
+
+make stack for spaced: u: chunk 1 `make_stack_for` needs the name of a buffer as its string 2, not "a b"
+
+make stack ok: 
+fail with: 
+wait seconds empty: u: chunk 0 `wait_seconds` pops 1 value(s) but only 0 are on the stack
+
+wait read one: u: chunk 1 `wait_read` pops 2 value(s) but only 1 are on the stack
+
+wait and bg: 
+round ok: 
+round named: 
+round words: u: chunk 1 `round_as` takes its number of decimals as one or two digits (or the shell's name for them)
+
+route one string: u: the chunks take 2 strings but the list has 1
+u: the chunks take 1 child units but there are 0
+u: chunk 0 `d_route` needs a method and a path
+
+empty top: u: a top-level unit has no declaration
+
+field without table: u: chunk 0 `d_field` has no `d_table` before it
+
+param without define: u: chunk 0 `d_param` has no `d_define` before it
+
+said without define: u: chunk 0 `d_said` has no `d_define` before it
+
+nested call: u: chunk 1 `bg_begin` starts a call inside the call `sys_begin`
+u: chunk 3 `sys_end_as` has no `sys_begin` before it
+
+nine values: u: chunk 8 `v_num` makes the value stack deeper than 8
+u: 8 value(s) are left on the stack at the end
+
+two pops: u: chunk 2 `log_pop` pops 1 value(s) but only 0 are on the stack
+
+limit v_held 0 at: 0
+limit v_held 0 over: 1
+limit d_table 0 at: 0
+limit d_table 0 over: 1
+limit v_field 0 at: 0
+limit v_field 0 over: 1
+limit v_field 1 at: 0
+limit v_field 1 over: 1
+limit find_one_begin 0 at: 0
+limit find_one_begin 0 over: 1
+limit find_one_begin 1 at: 0
+limit find_one_begin 1 over: 1
+limit find_one_begin 2 at: 0
+limit find_one_begin 2 over: 1
+limit d_default 0 at: 0
+limit d_default 0 over: 1
+limit d_said 0 at: 0
+limit d_said 0 over: 1
+params 64: 0
+pushes 64: 1
+params 65: 1
+pushes 65: 1
+params 8: 0
+pushes 8: 0
+params 9: 0
+pushes 9: 1
+find ok: 
+find all ok: 
+where no find: u: chunk 0 `where_less` has no `find_one_begin` or `find_all_begin` before it
+
+where more has no find: u: chunk 0 `where_more` has no `find_one_begin` or `find_all_begin` before it
+u: chunk 1 `where_has` has no `find_one_begin` or `find_all_begin` before it
+
+two comparisons: u: chunk 2 `where_more` is a second comparison for one find
+
+comparison after also: u: chunk 1 `where_also` pops 1 value(s) but only 0 are on the stack
+u: chunk 3 `where_less` comes after a further test; the first test's comparison comes right after the find begin
+u: 1 value(s) are left on the stack at the end
+
+also ok: 
+also family ok: 
+also no find: u: chunk 1 `where_also` has no `find_one_begin` or `find_all_begin` before it
+
+also less no find: u: chunk 1 `where_also_less` has no `find_one_begin` or `find_all_begin` before it
+u: chunk 3 `where_also_more` has no `find_one_begin` or `find_all_begin` before it
+u: chunk 5 `where_also_has` has no `find_one_begin` or `find_all_begin` before it
+
+or twice: u: chunk 4 `where_or` follows a `where_or` with no test between
+u: chunk 6 `where_or` has no test after it
+u: 1 value(s) are left on the stack at the end
+
+or pending: u: chunk 5 `where_or` has no test after it
+u: 1 value(s) are left on the stack at the end
+
+or ok: 
+or three ok: 
+or no find: u: chunk 0 `where_or` has no `find_one_begin` or `find_all_begin` before it
+
+and or mixed: u: chunk 8 a find joins its tests with `and` or with `or`, not both
+
+or then and: u: chunk 8 a find joins its tests with `and` or with `or`, not both
+
+two finds: 
+find end only: 
+find among: 
+chain ok: 
+chain or ok: 
+chain two joiners: u: chunk 1 `c_or_next` follows a joiner with no test between
+
+chain not ended: u: a condition chain with joiner chunks does not end with `if_then`
+
+chain stray statement: u: chunk 4 `log_pop` is inside a condition chain; the chain ends with `if_then`
+
+chain if right after joiner: u: chunk 3 `if_then` comes right after a joiner with no test
+
+chain with values: 
+chain with push: u: 1 value(s) are left on the stack at the end
+
+chain joiner test joiner: u: 1 value(s) are left on the stack at the end
+
+chain two ifs: u: 1 value(s) are left on the stack at the end
+
+chain open in kid: u: a condition chain with joiner chunks does not end with `if_then`
+
+otherwise alone: u: chunk 0 `otherwise_then` has no `if_then` before it
+
+if then otherwise: 
+otherwise before if: u: chunk 0 `otherwise_then` has no `if_then` before it
+
+repeat ok: 
+repeat stmt cond: u: chunk 0 `repeat_while`: its condition holds a chunk that is not a value or a test
+
+repeat cond no test: u: chunk 0 `repeat_while`: its condition does not end in a test
+u/child0: 1 value(s) are left on the stack at the end
+
+repeat cond empty: u: chunk 0 `repeat_while`: its condition does not end in a test
+
+repeat no cond: u: the chunks take 2 child units but there are 0
+u: chunk 0 `repeat_while` has no condition unit
+
+repeat one kid: u: the chunks take 2 child units but there are 1
+
+repeat cond chain open: u/child0: 2 value(s) are left on the stack at the end
+
+repeat cond chain closed: 
+repeat body chain open: u/child1: a condition chain with joiner chunks does not end with `if_then`
+
+repeat cond only v: u: chunk 0 `repeat_while`: its condition does not end in a test
+u/child0: 1 value(s) are left on the stack at the end
+
+repeat cond joiner last: 
+repeat two loops: 
+repeat then if: 
+repeat after if: 
+route good: 
+route bad child: u/child0: 1 value(s) are left on the stack at the end
+
+route child decl: u/child0: chunk 0 `d_port` is only allowed in a top-level unit
+
+route no kid: u: the chunks take 1 child units but there are 0
+
+route kid count: u: the chunks take 0 child units but there are 1
+
+nested kids: u/child0/child1: 1 value(s) are left on the stack at the end
+
+nested deep: u/child0: chunk 2 `repeat_while`: its condition does not end in a test
+u/child0/child0: 1 value(s) are left on the stack at the end
+u/child0/child1: 1 value(s) are left on the stack at the end
+
+nested loops ok: 
+kid zero byte: u/child0: a string contains a zero byte
+
+define ok: u: the chunks take 1 child units but there are 0
+
+many kids: u/child2: 1 value(s) are left on the stack at the end
+
+kid bad names: u: the chunks take 1 child units but there are 2
+u/child0: chunk 1 `copy_bytes` needs the name of a buffer as its string 1, not "a b"
+u/child0: chunk 1 `copy_bytes` pops 3 value(s) but only 1 are on the stack
+
+empty top: u: a top-level unit has no declaration
+
+top with where: u: chunk 0 `find_one_begin` is not allowed in a top-level unit
+
+kid depth: u/child0: chunk 8 `v_num` makes the value stack deeper than 8
+u/child0: 7 value(s) are left on the stack at the end
+
+line ok: 
+line extra: u: the chunks take 2 strings but the line has 3
+
+line short: u: the chunks take 2 strings but the line has 1
+
+line pops: u: chunk 0 `reply_text` pops 1 value(s) but only 0 are on the stack
+
+line left: u: 1 value(s) are left on the stack at the end of the line
+
+line zero: u: a string contains a zero byte
+
+line empty: 
+line two problems: u: the chunks take 1 strings but the line has 0
+u: chunk 0 `reply_text` pops 1 value(s) but only 0 are on the stack
+u: 1 value(s) are left on the stack at the end of the line
+
+line values: 
+line chain piece: u: chunk 2 `c_less` pops 2 value(s) but only 1 are on the stack
+

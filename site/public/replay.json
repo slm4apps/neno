@@ -1,0 +1,339 @@
+{
+ "recorded": "Recorded 15 December 2026 on a Mac (Apple silicon) with the Neno shell and the default model (504,704 parameters). The source is a ten line todo server (examples/todo-ui trimmed to the table, the list and the add, without the change and delete routes). Bytes, times and replies are copied from the real run: neno build --show, then the built program served on 127.0.0.1 and queried with curl, on a fresh database in memory.",
+ "date": "2026-12-15",
+ "source": "serve on port 8080\n\nserve the files in \"public\"\n\nthere is a table todos with title, done as true or false defaulting to false, created as a time\n\nwhen someone GETs /api/todos\n  find all the todos in todos\n  reply with the todos as JSON\n\nwhen someone POSTs /api/todos\n  the body must have a title\n  add it to todos\n  reply 201 with the new todo as JSON\n",
+ "model_parameters": 504704,
+ "units": [
+  {
+   "line": 1,
+   "bytes": 44,
+   "ms": 11,
+   "ops": [
+    {
+     "hex": "fd 7b be a9 f3 53 01 a9 fd 03 00 91 f4 03 00 aa f3 03 01 aa",
+     "op": "setup"
+    },
+    {
+     "hex": "70 02 40 f9 e0 03 14 aa 00 02 3f d6",
+     "op": "d_port"
+    },
+    {
+     "hex": "f3 53 41 a9 fd 7b c2 a8 c0 03 5f d6",
+     "op": "end"
+    }
+   ],
+   "english": "serve on port 8080",
+   "strings": "\"8080\""
+  },
+  {
+   "line": 3,
+   "bytes": 44,
+   "ms": 12,
+   "ops": [
+    {
+     "hex": "fd 7b be a9 f3 53 01 a9 fd 03 00 91 f4 03 00 aa f3 03 01 aa",
+     "op": "setup"
+    },
+    {
+     "hex": "70 de 40 f9 e0 03 14 aa 00 02 3f d6",
+     "op": "d_files"
+    },
+    {
+     "hex": "f3 53 41 a9 fd 7b c2 a8 c0 03 5f d6",
+     "op": "end"
+    }
+   ],
+   "english": "serve the files in \"public\"",
+   "strings": "\"public\""
+  },
+  {
+   "line": 5,
+   "bytes": 56,
+   "ms": 16,
+   "ops": [
+    {
+     "hex": "fd 7b be a9 f3 53 01 a9 fd 03 00 91 f4 03 00 aa f3 03 01 aa",
+     "op": "setup"
+    },
+    {
+     "hex": "70 0a 40 f9 e0 03 14 aa 00 02 3f d6",
+     "op": "d_table"
+    },
+    {
+     "hex": "70 0e 40 f9 e0 03 14 aa 00 02 3f d6",
+     "op": "d_field"
+    },
+    {
+     "hex": "f3 53 41 a9 fd 7b c2 a8 c0 03 5f d6",
+     "op": "end"
+    }
+   ],
+   "english": "there is a table todos with title",
+   "strings": "\"todos\", \"title\""
+  },
+  {
+   "line": 5,
+   "bytes": 68,
+   "ms": 27,
+   "ops": [
+    {
+     "hex": "fd 7b be a9 f3 53 01 a9 fd 03 00 91 f4 03 00 aa f3 03 01 aa",
+     "op": "setup"
+    },
+    {
+     "hex": "70 0a 40 f9 e0 03 14 aa 00 02 3f d6",
+     "op": "d_table"
+    },
+    {
+     "hex": "70 ce 40 f9 e0 03 14 aa 00 02 3f d6",
+     "op": "d_field_flag"
+    },
+    {
+     "hex": "70 da 40 f9 e0 03 14 aa 00 02 3f d6",
+     "op": "d_default"
+    },
+    {
+     "hex": "f3 53 41 a9 fd 7b c2 a8 c0 03 5f d6",
+     "op": "end"
+    }
+   ],
+   "english": "there is a table todos with done as true or false defaulting to false",
+   "strings": "\"todos\", \"done\", \"false\""
+  },
+  {
+   "line": 5,
+   "bytes": 56,
+   "ms": 18,
+   "ops": [
+    {
+     "hex": "fd 7b be a9 f3 53 01 a9 fd 03 00 91 f4 03 00 aa f3 03 01 aa",
+     "op": "setup"
+    },
+    {
+     "hex": "70 0a 40 f9 e0 03 14 aa 00 02 3f d6",
+     "op": "d_table"
+    },
+    {
+     "hex": "70 d2 40 f9 e0 03 14 aa 00 02 3f d6",
+     "op": "d_field_time"
+    },
+    {
+     "hex": "f3 53 41 a9 fd 7b c2 a8 c0 03 5f d6",
+     "op": "end"
+    }
+   ],
+   "english": "there is a table todos with created as a time",
+   "strings": "\"todos\", \"created\""
+  },
+  {
+   "line": 7,
+   "bytes": 44,
+   "ms": 12,
+   "ops": [
+    {
+     "hex": "fd 7b be a9 f3 53 01 a9 fd 03 00 91 f4 03 00 aa f3 03 01 aa",
+     "op": "setup"
+    },
+    {
+     "hex": "70 06 40 f9 e0 03 14 aa 00 02 3f d6",
+     "op": "d_route"
+    },
+    {
+     "hex": "f3 53 41 a9 fd 7b c2 a8 c0 03 5f d6",
+     "op": "end"
+    }
+   ],
+   "english": "when someone GETs /api/todos",
+   "strings": "\"GETs\", \"/api/todos\""
+  },
+  {
+   "line": 8,
+   "bytes": 44,
+   "ms": 12,
+   "ops": [
+    {
+     "hex": "fd 7b be a9 f3 53 01 a9 fd 03 00 91 f4 03 00 aa f3 03 01 aa",
+     "op": "setup"
+    },
+    {
+     "hex": "70 9a 40 f9 e0 03 14 aa 00 02 3f d6",
+     "op": "find_all"
+    },
+    {
+     "hex": "f3 53 41 a9 fd 7b c2 a8 c0 03 5f d6",
+     "op": "end"
+    }
+   ],
+   "english": "find all the todos in todos",
+   "strings": "\"todos\", \"todos\""
+  },
+  {
+   "line": 9,
+   "bytes": 56,
+   "ms": 14,
+   "ops": [
+    {
+     "hex": "fd 7b be a9 f3 53 01 a9 fd 03 00 91 f4 03 00 aa f3 03 01 aa",
+     "op": "setup"
+    },
+    {
+     "hex": "70 3e 40 f9 e0 03 14 aa 00 02 3f d6",
+     "op": "v_held"
+    },
+    {
+     "hex": "70 82 40 f9 e0 03 14 aa 00 02 3f d6",
+     "op": "reply_json"
+    },
+    {
+     "hex": "f3 53 41 a9 fd 7b c2 a8 c0 03 5f d6",
+     "op": "end"
+    }
+   ],
+   "english": "reply with the todos as JSON",
+   "strings": "\"todos\""
+  },
+  {
+   "line": 11,
+   "bytes": 44,
+   "ms": 13,
+   "ops": [
+    {
+     "hex": "fd 7b be a9 f3 53 01 a9 fd 03 00 91 f4 03 00 aa f3 03 01 aa",
+     "op": "setup"
+    },
+    {
+     "hex": "70 06 40 f9 e0 03 14 aa 00 02 3f d6",
+     "op": "d_route"
+    },
+    {
+     "hex": "f3 53 41 a9 fd 7b c2 a8 c0 03 5f d6",
+     "op": "end"
+    }
+   ],
+   "english": "when someone POSTs /api/todos",
+   "strings": "\"POSTs\", \"/api/todos\""
+  },
+  {
+   "line": 12,
+   "bytes": 44,
+   "ms": 12,
+   "ops": [
+    {
+     "hex": "fd 7b be a9 f3 53 01 a9 fd 03 00 91 f4 03 00 aa f3 03 01 aa",
+     "op": "setup"
+    },
+    {
+     "hex": "70 8e 40 f9 e0 03 14 aa 00 02 3f d6",
+     "op": "must_have_field"
+    },
+    {
+     "hex": "f3 53 41 a9 fd 7b c2 a8 c0 03 5f d6",
+     "op": "end"
+    }
+   ],
+   "english": "the body must have a title",
+   "strings": "\"title\""
+  },
+  {
+   "line": 13,
+   "bytes": 56,
+   "ms": 12,
+   "ops": [
+    {
+     "hex": "fd 7b be a9 f3 53 01 a9 fd 03 00 91 f4 03 00 aa f3 03 01 aa",
+     "op": "setup"
+    },
+    {
+     "hex": "70 46 40 f9 e0 03 14 aa 00 02 3f d6",
+     "op": "v_it"
+    },
+    {
+     "hex": "70 a6 40 f9 e0 03 14 aa 00 02 3f d6",
+     "op": "add_to"
+    },
+    {
+     "hex": "f3 53 41 a9 fd 7b c2 a8 c0 03 5f d6",
+     "op": "end"
+    }
+   ],
+   "english": "add it to todos",
+   "strings": "\"todos\""
+  },
+  {
+   "line": 14,
+   "bytes": 68,
+   "ms": 18,
+   "ops": [
+    {
+     "hex": "fd 7b be a9 f3 53 01 a9 fd 03 00 91 f4 03 00 aa f3 03 01 aa",
+     "op": "setup"
+    },
+    {
+     "hex": "70 7a 40 f9 e0 03 14 aa 00 02 3f d6",
+     "op": "status"
+    },
+    {
+     "hex": "70 42 40 f9 e0 03 14 aa 00 02 3f d6",
+     "op": "v_new"
+    },
+    {
+     "hex": "70 82 40 f9 e0 03 14 aa 00 02 3f d6",
+     "op": "reply_json"
+    },
+    {
+     "hex": "f3 53 41 a9 fd 7b c2 a8 c0 03 5f d6",
+     "op": "end"
+    }
+   ],
+   "english": "reply 201 with the new todo as JSON",
+   "strings": "\"201\", \"todo\""
+  }
+ ],
+ "total_bytes": 624,
+ "model_ms": 177,
+ "build_ms": 465,
+ "build_ms_note": "median of five cold builds with an empty cache (five runs, 458 to 473 ms): read the model, write the code for every line, link",
+ "binary_bytes": 109256,
+ "requests": [
+  {
+   "cmd": "curl -i http://127.0.0.1:8080/api/todos",
+   "status": "HTTP/1.1 200 OK",
+   "headers": [
+    "Content-Type: application/json",
+    "Content-Length: 2",
+    "Connection: close"
+   ],
+   "body": "[]"
+  },
+  {
+   "cmd": "curl -i -X POST -H 'content-type: application/json' -d '{\"title\":\"Buy milk\"}' http://127.0.0.1:8080/api/todos",
+   "status": "HTTP/1.1 201 Created",
+   "headers": [
+    "Content-Type: application/json",
+    "Content-Length: 73",
+    "Connection: close"
+   ],
+   "body": "{\"id\":1,\"title\":\"Buy milk\",\"done\":false,\"created\":\"2026-12-15T07:50:43Z\"}"
+  },
+  {
+   "cmd": "curl -i http://127.0.0.1:8080/api/todos",
+   "status": "HTTP/1.1 200 OK",
+   "headers": [
+    "Content-Type: application/json",
+    "Content-Length: 75",
+    "Connection: close"
+   ],
+   "body": "[{\"id\":1,\"title\":\"Buy milk\",\"done\":false,\"created\":\"2026-12-15T07:50:43Z\"}]"
+  },
+  {
+   "cmd": "curl -i -X POST -H 'content-type: application/json' -d '{}' http://127.0.0.1:8080/api/todos",
+   "status": "HTTP/1.1 400 Bad Request",
+   "headers": [
+    "Content-Type: text/plain; charset=utf-8",
+    "Content-Length: 20",
+    "Connection: close"
+   ],
+   "body": "missing field: title"
+  }
+ ]
+}

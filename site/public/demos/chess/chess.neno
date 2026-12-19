@@ -1,0 +1,71 @@
+# Chess against an engine that is written in Neno. There is no JavaScript engine: the page only draws the board.
+#   POST /api/move   {"fen": "...", "move": "e2e4", "depth": 3}
+#       plays the move (when there is one), then answers with the engine's reply move and the new position.
+#       Answer: {"fen": new position, "reply": "e7e5", "status": "playing", "score": centipawns for the engine's side}
+#       The move is optional (leave it out and the engine moves first); the depth is optional (1 to 5, default 3).
+#       An illegal move answers 422 with a message.
+#   POST /api/legal  {"fen": "..."}   every legal move of the position as text, such as "e2e4 g1f3 "
+# The engine is plugins/chess.neno: legal moves for every piece with castling, en passant and promotion to a queen,
+# check detection, alpha beta search, and an evaluation of material plus piece-square tables.
+serve on port 8150
+use the chess plugin
+serve the files in "public"
+
+there is a table answers with fen, reply, status and score as a number, kept in memory
+
+when someone POSTs /api/legal
+  the body must have a fen
+  remember the fen in the body as fen
+  do "chess.setfen" with the fen as ok
+  if the ok is 0, reply 400 with "that position cannot be used"
+  do "chess.legaltext" with 0 as size
+  remember the part of the listbuf from 0 to the size as listing
+  reply with the listing
+
+when someone POSTs /api/move
+  the body must have a fen
+  remember the fen in the body as fen
+  do "chess.setfen" with the fen as ok
+  if the ok is 0, reply 400 with "that position cannot be used"
+  remember 3 as depth
+  if the depth in the body is 1, remember 1 as depth
+  if the depth in the body is 2, remember 2 as depth
+  if the depth in the body is 4, remember 4 as depth
+  if the depth in the body is 5, remember 5 as depth
+  if the move in the body is missing
+    remember 0 as played
+  otherwise
+    remember the move in the body as mv
+    if the length of the mv is less than 4, reply 400 with "a move looks like e2e4"
+    do "chess.parsesq" with the mv and 0 as src
+    do "chess.parsesq" with the mv and 2 as dst
+    if the src is 0, reply 400 with "a move looks like e2e4"
+    if the dst is 0, reply 400 with "a move looks like e2e4"
+    do "chess.find" with the src and the dst as fl
+    if the fl is 99, reply 422 with "that move is not legal"
+    do "chess.apply" with the src, the dst and the fl as z
+  remember "" as reply
+  remember 0 as score
+  do "chess.status" with 0 as st
+  if the st is less than 2
+    do "chess.think" with the depth as score
+    remember the byte at 8 of state as src
+    remember the byte at 9 of state as dst
+    remember the byte at 10 of state as fl
+    do "chess.apply" with the src, the dst and the fl as z
+    do "chess.movetext" with the src, the dst, the fl and 0 as size
+    remember the part of the listbuf from 0 to the size as reply
+    do "chess.status" with 0 as st
+  remember "playing" as word
+  if the st is 1, remember "check" as word
+  if the st is 2, remember "checkmate" as word
+  if the st is 3, remember "stalemate" as word
+  do "chess.getfen" with 0 as size
+  remember the part of the outbuf from 0 to the size as newfen
+  remove everything from answers
+  add a row to answers with status as "playing" and score as 0
+  set fen of the new answer to the newfen
+  set reply of the new answer to the reply
+  set status of the new answer to the word
+  set score of the new answer to the score
+  reply with the new answer as JSON

@@ -1,0 +1,266 @@
+# modelio: the model file (.nmw) reader of the Rust shell (the earlier Rust shell's engine.rs Model::load, the earlier Rust shell's format.rs input_tokens) written in Neno.
+# The file image is the bytes of the file (a buffer, for example from "cache.read file"). Layout, as the Rust code reads it (little endian): the marker NENOW<digit> and a line feed (7 bytes), then five u32: d, layers, heads, vocab, ctx_len (offset 7),
+# then f32 tensors from offset 27: emb [vocab,d]; per layer n1 [d], qkv [3d,d], o [d,d], n2 [d], gate [ff,d], up [ff,d], down [d,ff]; final norm [d]. ff = floor(d*8/3) rounded down to a multiple of 8 (= 8 times floor(d/3)). A vector has 1 column.
+# There is no tokenizer in the file: the tokens are the 256 byte values and 9 markers (CTX 256, SRC 257, BIN 258, FIX 259, ASK 260, STR 261, SUB 262, ENDSUB 263, END 264); a list of tokens is a buffer of 2 bytes each (low byte first), as the engine and the line cache keep it.
+# No float maths: a weight is read as the 32 bits of its f32, or as its size times 2^24 cut toward zero (and its sign bit), which is what the Rust (|f| * 16777216) as u64 gives.
+#   "modelio.naming" with the image = the naming level of the marker (NENOW7 gives 7 ... NENOW2 gives 2, NENOW1 gives 0), or the unset when there is no Neno model marker.
+#   "modelio.field" with the image and k = header number k (0 d, 1 layers, 2 heads, 3 vocab, 4 ctx_len).
+#   "modelio.problem" with the image = 0 when the file is a valid model file, else the text of the Rust error after "PATH: " (the checks of Model::load in the same order).
+#   "modelio.ff" with d = ff. "modelio.floats" with the image = the number of f32 the header says follow; "modelio.params" is the same number (Model::params).
+#   "modelio.tensor count", "modelio.tensor name" (image, i), "modelio.tensor rows", "modelio.tensor cols", "modelio.tensor floats", "modelio.tensor offset" (byte offset in the file) describe tensor i in file order.
+#   "modelio.weight bits" with the image, i and k = the 32 bits of float k of tensor i. "modelio.fixed" with 32 bits = size times 2^24 (the unset above 2^23, where no weight is); "modelio.sign" with 32 bits = 1 for a negative one.
+#   "modelio.id" with the image = the model id (16 hex digits): fnv64 of the whole file, the name of the line cache file lines-ID.bin.
+#   "modelio.token name" with a token number = CTX ... END for 256 to 264, "byte" below 256, else the unset. "modelio.input tokens" with the context bytes and the source bytes = the tokens <CTX> ctx <SRC> src.
+# A model file is checked before anything is read from it, so a damaged or foreign file gives a message. A header whose numbers could not fit any file that a buffer holds (d above 65536, layers above 4096, vocab above 1048576) is called a size that does not match, as the Rust u128 sum would find.
+use the cache plugin
+
+define "modelio.same" taking a and b
+  if the a is the b
+    give back 1
+  give back 0
+
+# floor of a divided by b for numbers below 2^32 and b above 0 (long division, one bit at a time)
+define "modelio.quotient" taking a and b
+  remember 0 as q
+  remember 0 as r
+  for each i from 0 to 31
+    calculate 31 minus the i as k
+    calculate the a shifted right by the k as t
+    calculate the t and bits 1 as bit
+    calculate the r times 2 as r
+    calculate the r plus the bit as r
+    calculate the q times 2 as q
+    if the r is at least the b
+      calculate the r minus the b as r
+      calculate the q plus 1 as q
+  give back the q
+
+define "modelio.naming" taking raw
+  remember the length of the raw as len
+  if the len is less than 7, give back the unset
+  do "part of" with the raw, 0 and 5 as head
+  remember "NENOW" as want
+  do "modelio.same" with the head and the want as eq
+  if the eq is 0, give back the unset
+  remember the byte at 6 of raw as nl
+  if the nl is less than 10, give back the unset
+  if the nl is more than 10, give back the unset
+  remember the byte at 5 of raw as c
+  if the c is less than 49, give back the unset
+  if the c is more than 55, give back the unset
+  if the c is 49, give back 0
+  calculate the c minus 48 as v
+  give back the v
+
+define "modelio.field" taking raw and k
+  calculate the k times 4 as step
+  calculate 7 plus the step as spot
+  do "cache.get32" with the raw and the spot as v
+  give back the v
+
+define "modelio.ff" taking d
+  do "modelio.quotient" with the d and 3 as third
+  calculate the third times 8 as ff
+  give back the ff
+
+# the number of f32 that follow the header: vocab*d + d + layers*(d + 3dd + dd + d + 3 ff d)
+define "modelio.floats" taking raw
+  do "modelio.field" with the raw and 0 as d
+  do "modelio.field" with the raw and 1 as layers
+  do "modelio.field" with the raw and 3 as vocab
+  do "modelio.ff" with the d as ff
+  calculate the d times the d as dd
+  calculate the dd times 4 as lay
+  calculate the d times 2 as two
+  calculate the lay plus the two as lay
+  calculate the ff times the d as fd
+  calculate the fd times 3 as gud
+  calculate the lay plus the gud as lay
+  calculate the lay times the layers as all
+  calculate the vocab times the d as emb
+  calculate the emb plus the d as head
+  calculate the head plus the all as total
+  give back the total
+
+define "modelio.params" taking raw
+  do "modelio.floats" with the raw as total
+  give back the total
+
+define "modelio.problem" taking raw
+  do "modelio.naming" with the raw as nm
+  if the nm is missing
+    remember "not a Neno model file (it does not start with the Neno model marker)" as msg
+    give back the msg
+  remember the length of the raw as len
+  if the len is less than 27
+    remember "not a Neno model file (the header is too short)" as msg
+    give back the msg
+  do "modelio.field" with the raw and 0 as d
+  do "modelio.field" with the raw and 1 as layers
+  do "modelio.field" with the raw and 2 as heads
+  do "modelio.field" with the raw and 3 as vocab
+  do "modelio.field" with the raw and 4 as ctx
+  remember "not a Neno model file (the model shape in the header is not valid)" as shape
+  if the d is 0, give back the shape
+  if the layers is 0, give back the shape
+  if the vocab is 0, give back the shape
+  if the ctx is 0, give back the shape
+  if the ctx is more than 1048576, give back the shape
+  if the heads is 0, give back the shape
+  do "modelio.quotient" with the d and the heads as hd
+  calculate the hd times the heads as back
+  if the back is less than the d, give back the shape
+  calculate the hd and bits 1 as odd
+  if the odd is 1, give back the shape
+  remember "not a Neno model file (its size does not match its header; the file may be damaged or cut short)" as size
+  if the d is more than 65536, give back the size
+  if the layers is more than 4096, give back the size
+  if the vocab is more than 1048576, give back the size
+  do "modelio.floats" with the raw as total
+  calculate the total times 4 as span
+  calculate the span plus 27 as limit
+  if the limit is less than the len, give back the size
+  if the limit is more than the len, give back the size
+  give back 0
+
+define "modelio.tensor count" taking raw
+  do "modelio.field" with the raw and 1 as layers
+  calculate the layers times 7 as n
+  calculate the n plus 2 as total
+  give back the total
+
+# the place of tensor i in a layer (0 to 6), or 7 for the embedding and 8 for the final norm
+define "modelio.tensor kind" taking raw and i
+  if the i is 0, give back 7
+  do "modelio.tensor count" with the raw as total
+  calculate the total minus 1 as last
+  if the i is the last, give back 8
+  calculate the i minus 1 as j
+  do "modelio.quotient" with the j and 7 as layer
+  calculate the layer times 7 as base
+  calculate the j minus the base as kind
+  give back the kind
+
+define "modelio.tensor name" taking raw and i
+  do "modelio.tensor kind" with the raw and the i as kind
+  if the kind is 7, give back "emb"
+  if the kind is 8, give back "norm"
+  if the kind is 0, give back "n1"
+  if the kind is 1, give back "qkv"
+  if the kind is 2, give back "o"
+  if the kind is 3, give back "n2"
+  if the kind is 4, give back "gate"
+  if the kind is 5, give back "up"
+  give back "down"
+
+define "modelio.tensor rows" taking raw and i
+  do "modelio.tensor kind" with the raw and the i as kind
+  do "modelio.field" with the raw and 0 as d
+  do "modelio.field" with the raw and 3 as vocab
+  do "modelio.ff" with the d as ff
+  if the kind is 7, give back the vocab
+  if the kind is 1
+    calculate the d times 3 as r
+    give back the r
+  if the kind is 4, give back the ff
+  if the kind is 5, give back the ff
+  give back the d
+
+define "modelio.tensor cols" taking raw and i
+  do "modelio.tensor kind" with the raw and the i as kind
+  do "modelio.field" with the raw and 0 as d
+  do "modelio.ff" with the d as ff
+  if the kind is 0, give back 1
+  if the kind is 3, give back 1
+  if the kind is 8, give back 1
+  if the kind is 6, give back the ff
+  give back the d
+
+define "modelio.tensor floats" taking raw and i
+  do "modelio.tensor rows" with the raw and the i as r
+  do "modelio.tensor cols" with the raw and the i as c
+  calculate the r times the c as n
+  give back the n
+
+define "modelio.tensor offset" taking raw and i
+  remember 27 as at
+  remember 0 as j
+  repeat while the j is less than the i
+    do "modelio.tensor floats" with the raw and the j as n
+    calculate the n times 4 as step
+    calculate the at plus the step as at
+    calculate the j plus 1 as j
+  give back the at
+
+define "modelio.weight bits" taking raw, i and k
+  do "modelio.tensor offset" with the raw and the i as at
+  calculate the k times 4 as step
+  calculate the at plus the step as spot
+  do "cache.get32" with the raw and the spot as v
+  give back the v
+
+define "modelio.sign" taking bits
+  calculate the bits shifted right by 31 as s
+  give back the s
+
+# |f| times 2^24, cut toward zero; below 2^-102 it is 0; the unset from 2^23 up (and for infinity and not a number)
+define "modelio.fixed" taking bits
+  calculate the bits shifted right by 23 as e
+  calculate the e and bits 255 as ex
+  calculate the bits and bits 8388607 as mant
+  if the ex is less than 102, give back 0
+  if the ex is more than 149, give back the unset
+  calculate the mant plus 8388608 as m
+  if the ex is at least 126
+    calculate the ex minus 126 as up
+    calculate the m shifted left by the up as v
+    give back the v
+  calculate 126 minus the ex as down
+  calculate the m shifted right by the down as v
+  give back the v
+
+define "modelio.id" taking raw
+  do "cache.fnv of" with the raw as ident
+  give back the ident
+
+define "modelio.token name" taking tok
+  if the tok is less than 256, give back "byte"
+  if the tok is 256, give back "CTX"
+  if the tok is 257, give back "SRC"
+  if the tok is 258, give back "BIN"
+  if the tok is 259, give back "FIX"
+  if the tok is 260, give back "ASK"
+  if the tok is 261, give back "STR"
+  if the tok is 262, give back "SUB"
+  if the tok is 263, give back "ENDSUB"
+  if the tok is 264, give back "END"
+  give back the unset
+
+# the tokens <CTX> ctx bytes <SRC> source bytes, 2 bytes each
+define "modelio.input tokens" taking ctx and src
+  remember the length of the ctx as cl
+  remember the length of the src as sl
+  calculate the cl plus the sl as both
+  calculate the both plus 2 as count
+  calculate the count times 2 as size
+  make a buffer of the size bytes as toks
+  do "cache.put16" with the toks, 0 and 256 as done
+  remember 0 as i
+  repeat while the i is less than the cl
+    remember the byte at the i of ctx as b
+    calculate the i plus 1 as slot
+    calculate the slot times 2 as spot
+    do "cache.put16" with the toks, the spot and the b as done
+    calculate the i plus 1 as i
+  calculate the cl plus 1 as mark
+  calculate the mark times 2 as spot
+  do "cache.put16" with the toks, the spot and 257 as done
+  remember 0 as i
+  repeat while the i is less than the sl
+    remember the byte at the i of src as b
+    calculate the mark plus 1 as slot
+    calculate the slot plus the i as slot
+    calculate the slot times 2 as spot
+    do "cache.put16" with the toks, the spot and the b as done
+    calculate the i plus 1 as i
+  give back the toks

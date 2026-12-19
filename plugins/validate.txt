@@ -1,0 +1,79 @@
+L add_to 47
+L d_define 47
+L d_field 47
+L d_field_flag 47
+L d_field_num 47
+L d_field_time 47
+L d_table 47
+L d_table_memory 47
+L do_begin 47
+L remove_all 47
+L row_add 47
+L row_field 47
+L where_also 47
+L where_also_has 47
+L where_also_less 47
+L where_also_more 47
+L and_bits_as 31
+L d_param 31
+L divided_by_as 31
+L do_end_as 31
+L for_each_in 31
+L for_range 31
+L hash_as 31
+L join_as 31
+L lowercase_as 31
+L make_buffer 31
+L make_stack 31
+L minus_as 31
+L or_bits_as 31
+L plus_as 31
+L put_byte 31
+L read_file_as 31
+L read_token_as 31
+L remainder_as 31
+L remember_as 31
+L remove_held 31
+L set_field_named 31
+L shl_as 31
+L shr_as 31
+L sign_token_as 31
+L slug_as 31
+L times_as 31
+L update_begin 31
+L v_byte_at 31
+L v_count 31
+L v_field_named 31
+L v_held 31
+L xor_bits_as 31
+L copy_bytes 31 31
+L v_dot_sum 31 31
+L for_each 31 31
+L switch_stack 31 31
+L d_buffer 0 31
+L d_remember 0 31
+L make_stack_for 0 31
+L paginate 0 31
+L random_as 0 31
+L round_as 0 31
+L d_default 63
+L d_said 95
+L decrease 47 31
+L increase 47 31
+L set_field 47 31
+L v_field 47 31
+L find_all 31 47
+L sort_by 31 47
+L sort_by_desc 31 47
+L find_all_begin 31 47 47
+L find_one_begin 31 47 47
+L find_among 31 47 47 47 31
+N copy_bytes 0 1
+N v_dot_sum 0 1
+N v_field_named 0
+N set_field_named 0
+N sys_end_as 0
+N take_over 0
+N make_stack 0
+N switch_stack 0 1
+N make_stack_for 1

@@ -1,0 +1,302 @@
+# args: the program's arguments and environment, written in Neno on system calls only.
+# Linux reads the files cmdline and environ of /proc/self. macOS has no /proc: it asks the system (call 202, sysctl) for KERN_PROCARGS2 of its own process (mib 1, 49, pid).
+# Both end as one blob of zero ended texts: the arguments first (argument 0 is the program's own name), then the environment (NAME=value).
+# On a Mac the environment ends before the first text that starts with executable_path= (the system's own notes follow the environment in that buffer).
+# Limits: 262144 bytes for all of it; an argument cannot hold a zero byte. Phrases: "args.count", "args.get" index, "args.env count", "args.env at" index, "args.env value" name.
+# Every phrase gives back the unset when there is nothing to give. The numbers are Linux arm64 call numbers: the linker puts the target's number in (getpid 172, sysctl 202, openat 56).
+use the system plugin
+
+make a buffer of 262144 bytes as args_blob
+make a buffer of 32 bytes as args_st
+
+# whole numbers up to 16777215 kept in args_st: slot 1 argument count, 2 environment count, 3 end of the blob, 4 start of the environment, 5 loaded
+define "args.num" taking slot
+  calculate the slot times 4 as pos
+  remember the byte at the pos of args_st as b0
+  calculate the pos plus 1 as p1
+  remember the byte at the p1 of args_st as b1
+  calculate the pos plus 2 as p2
+  remember the byte at the p2 of args_st as b2
+  calculate the b2 times 256 as v
+  calculate the v plus the b1 as v
+  calculate the v times 256 as v
+  calculate the v plus the b0 as v
+  give back the v
+
+define "args.set" taking slot and value
+  calculate the slot times 4 as pos
+  calculate the value and bits 255 as b0
+  put the byte the b0 at the pos of args_st
+  calculate the value shifted right by 8 as rest
+  calculate the rest and bits 255 as b1
+  calculate the pos plus 1 as p1
+  put the byte the b1 at the p1 of args_st
+  calculate the rest shifted right by 8 as rest
+  calculate the rest and bits 255 as b2
+  calculate the pos plus 2 as p2
+  put the byte the b2 at the p2 of args_st
+  give back the value
+
+# 1 when this is a Mac, 0 on Linux: only Linux has /proc/self. Asked once (byte 1 of args_st: 1 Linux, 2 Mac)
+define "args.mac" taking unused
+  remember the byte at 1 of args_st as known
+  if the known is 1, give back 0
+  if the known is 2, give back 1
+  do "sys.cstring" with "/proc/self/cmdline" as zname
+  calculate 0 minus 100 as here
+  ask the system for call 56 with the here, the zname, 0 and 0 as fd
+  if the fd is less than 0
+    put the byte 2 at 1 of args_st
+    give back 1
+  ask the system for call 57 with the fd as closed
+  put the byte 1 at 1 of args_st
+  give back 0
+
+# reads a whole file into args_blob from the offset start; gives back the offset after the last byte
+define "args.read file" taking fpath and start
+  do "sys.cstring" with the fpath as zname
+  calculate 0 minus 100 as here
+  ask the system for call 56 with the here, the zname, 0 and 0 as fd
+  if the fd is less than 0, give back the start
+  make a buffer of 4096 bytes as chunk
+  remember the start as fill
+  remember 1 as going
+  repeat while the going is 1
+    ask the system for call 63 with the fd, the chunk and 4096 as n
+    if the n is less than 1
+      calculate 0 plus 0 as going
+    otherwise
+      calculate the fill plus the n as total
+      if the total is more than 262144
+        calculate 0 plus 0 as going
+      otherwise
+        copy the n bytes from 0 of chunk to the fill of args_blob
+        calculate the total plus 0 as fill
+  ask the system for call 57 with the fd as closed
+  give back the fill
+
+# the offset of the zero byte that ends the text which begins at start
+define "args.end of" taking start
+  remember the start as scan
+  remember 1 as going
+  repeat while the going is 1
+    if the scan is more than 262142
+      calculate 0 plus 0 as going
+    otherwise
+      remember the byte at the scan of args_blob as c
+      if the c is 0
+        calculate 0 plus 0 as going
+      otherwise
+        calculate the scan plus 1 as scan
+  give back the scan
+
+# how many texts (zero bytes) lie between first and stop
+define "args.zeros" taking lo and fin
+  remember 0 as n
+  remember the lo as i
+  repeat while the i is less than the fin
+    if the byte at the i of args_blob is 0
+      calculate the n plus 1 as n
+    calculate the i plus 1 as i
+  give back the n
+
+# 1 when the blob has the text prefix at the offset pos
+define "args.has prefix" taking pos and prefix
+  remember the length of the prefix as plen
+  if the plen is 0, give back 1
+  calculate the plen minus 1 as last
+  for each j from 0 to the last
+    calculate the pos plus the j as q
+    if the byte at the q of args_blob is not the byte at the j of prefix, give back 0
+  give back 1
+
+# Linux: the two files one after the other
+define "args.load linux" taking unused
+  do "args.read file" with "/proc/self/cmdline" and 0 as mid
+  do "args.read file" with "/proc/self/environ" and the mid as end
+  do "args.zeros" with 0 and the mid as argc
+  do "args.zeros" with the mid and the end as envc
+  do "args.set" with 1 and the argc as z
+  do "args.set" with 2 and the envc as z
+  do "args.set" with 3 and the end as z
+  do "args.set" with 4 and the mid as z
+  give back 1
+
+# macOS: sysctl with the mib 1, 49 and our own process number; the buffer is the argument count (4 bytes), the program's path, zero bytes, the arguments, then the environment
+define "args.load mac" taking unused
+  make a buffer of 262144 bytes as raw
+  make a buffer of 12 bytes as mib
+  make a buffer of 8 bytes as size
+  put the byte 1 at 0 of mib
+  put the byte 49 at 4 of mib
+  ask the system for call 172 with 0 as pid
+  calculate the pid and bits 255 as b0
+  put the byte the b0 at 8 of mib
+  calculate the pid shifted right by 8 as rest
+  calculate the rest and bits 255 as b1
+  put the byte the b1 at 9 of mib
+  calculate the rest shifted right by 8 as rest
+  calculate the rest and bits 255 as b2
+  put the byte the b2 at 10 of mib
+  calculate the rest shifted right by 8 as rest
+  calculate the rest and bits 255 as b3
+  put the byte the b3 at 11 of mib
+  put the byte 4 at 2 of size
+  ask the system for call 202 with the mib, 3, the raw, the size, 0 and 0 as r
+  if the r is not 0, give back 0
+  remember the byte at 0 of size as s0
+  remember the byte at 1 of size as s1
+  remember the byte at 2 of size as s2
+  calculate the s2 times 256 as len
+  calculate the len plus the s1 as len
+  calculate the len times 256 as len
+  calculate the len plus the s0 as len
+  remember the byte at 0 of raw as a0
+  remember the byte at 1 of raw as a1
+  calculate the a1 times 256 as argc
+  calculate the argc plus the a0 as argc
+  remember 4 as pos
+  remember 1 as going
+  repeat while the going is 1
+    calculate the len minus the pos as room
+    if the room is less than 1
+      calculate 0 plus 0 as going
+    otherwise
+      if the byte at the pos of raw is 0
+        calculate 0 plus 0 as going
+      otherwise
+        calculate the pos plus 1 as pos
+  remember 1 as going
+  repeat while the going is 1
+    calculate the len minus the pos as room
+    if the room is less than 1
+      calculate 0 plus 0 as going
+    otherwise
+      if the byte at the pos of raw is 0
+        calculate the pos plus 1 as pos
+      otherwise
+        calculate 0 plus 0 as going
+  calculate the len minus the pos as have
+  if the have is less than 1, give back 0
+  copy the have bytes from the pos of raw to 0 of args_blob
+  remember 0 as scan
+  remember 0 as seen
+  remember 0 as end
+  remember 0 as envstart
+  remember 1 as going
+  repeat while the going is 1
+    calculate the have minus the scan as left
+    if the left is less than 1
+      calculate the have plus 0 as end
+      calculate 0 plus 0 as going
+    otherwise
+      if the seen is the argc
+        if the envstart is 0
+          calculate the scan plus 0 as envstart
+      if the seen is more than the argc
+        do "args.has prefix" with the scan and "executable_path=" as apple
+        if the apple is 1
+          calculate the scan plus 0 as end
+          calculate 0 plus 0 as going
+      if the going is 1
+        do "args.end of" with the scan as fin
+        calculate the fin plus 1 as scan
+        calculate the seen plus 1 as seen
+  if the envstart is 0
+    calculate the end plus 0 as envstart
+  do "args.zeros" with 0 and the envstart as argcount
+  do "args.zeros" with the envstart and the end as envc
+  do "args.set" with 1 and the argcount as z
+  do "args.set" with 2 and the envc as z
+  do "args.set" with 3 and the end as z
+  do "args.set" with 4 and the envstart as z
+  give back 1
+
+# reads the arguments and the environment once
+define "args.load" taking unused
+  do "args.num" with 5 as done
+  if the done is 1, give back 1
+  do "args.mac" with 0 as mac
+  if the mac is 1
+    do "args.load mac" with 0 as ok
+  otherwise
+    do "args.load linux" with 0 as ok
+  do "args.set" with 5 and 1 as z
+  give back the ok
+
+# the text number index (counting from 0) between the offsets base and limit
+define "args.nth" taking base, limit and which
+  remember the base as pos
+  remember 0 as seen
+  repeat while the pos is less than the limit
+    do "args.end of" with the pos as fin
+    if the seen is the which
+      calculate the fin minus the pos as len
+      make a buffer of the len bytes as out
+      copy the len bytes from the pos of args_blob to 0 of out
+      give back the out
+    calculate the seen plus 1 as seen
+    calculate the fin plus 1 as pos
+  give back the unset
+
+# the number of arguments, the program's own name included
+define "args.count" taking unused
+  do "args.load" with 0 as ok
+  do "args.num" with 1 as n
+  give back the n
+
+# argument number index (0 is the program's name), or the unset
+define "args.get" taking which
+  do "args.load" with 0 as ok
+  do "args.num" with 1 as argc
+  calculate the argc minus the which as room
+  if the room is less than 1, give back the unset
+  do "args.num" with 4 as envstart
+  do "args.nth" with 0, the envstart and the which as out
+  give back the out
+
+define "args.env count" taking unused
+  do "args.load" with 0 as ok
+  do "args.num" with 2 as n
+  give back the n
+
+# environment text number index, as NAME=value, or the unset
+define "args.env at" taking which
+  do "args.load" with 0 as ok
+  do "args.num" with 2 as envc
+  calculate the envc minus the which as room
+  if the room is less than 1, give back the unset
+  do "args.num" with 4 as envstart
+  do "args.num" with 3 as end
+  do "args.nth" with the envstart, the end and the which as out
+  give back the out
+
+# the value of the environment variable name, or the unset when it is not there
+define "args.env value" taking name
+  do "args.load" with 0 as ok
+  remember the length of the name as nlen
+  if the nlen is 0, give back the unset
+  calculate the nlen minus 1 as last
+  do "args.num" with 4 as pos
+  do "args.num" with 3 as end
+  repeat while the pos is less than the end
+    do "args.end of" with the pos as fin
+    calculate the fin minus the pos as slen
+    remember 0 as same
+    if the slen is more than the nlen
+      remember 1 as same
+      calculate the pos plus the nlen as eq
+      if the byte at the eq of args_blob is not 61
+        remember 0 as same
+      for each j from 0 to the last
+        calculate the pos plus the j as q
+        if the byte at the q of args_blob is not the byte at the j of name
+          remember 0 as same
+    if the same is 1
+      calculate the eq plus 1 as lo
+      calculate the fin minus the lo as vlen
+      make a buffer of the vlen bytes as out
+      copy the vlen bytes from the lo of args_blob to 0 of out
+      give back the out
+    calculate the fin plus 1 as pos
+  give back the unset

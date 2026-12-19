@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Proof of the native data check against the clang check, on the same blocks (training tool, never ships).
-  proof_native.py gen show|chain|table N SEED OUT.json     make N blocks (show: gen_lang02 cases; chain: route blocks with 4 to 6 way chains) and write them down
+  proof_native.py gen show|chain|table N SEED OUT.json     make N blocks (show: gen_lang cases; chain: route blocks with 4 to 6 way chains) and write them down
   proof_native.py run show|chain|table IN.json OUT.json    check them with the path chosen by NENO_CHECK (unset = clang + C runtime, native = this folder's check_native.py), write the kept indexes and the time
   proof_native.py diff A.json B.json                 kept by A and dropped by B, and the reverse
-The oracles are the generators' own (gen_lang02 expect, harness.derive_cases); only the way the program is built and run changes."""
+The oracles are the generators' own (gen_lang expect, harness.derive_cases); only the way the program is built and run changes."""
 import json, os, random, sys, tempfile, time
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
@@ -16,7 +16,7 @@ def gen(kind, n, seed, out):
     rng = random.Random(f"proof:{kind}:{seed}")
     items = []
     if kind == "show":
-        import gen_lang02 as G
+        import gen_lang as G
         fns = [G.while_block, G.memory_block, G.wide_block]
         seen = set()
         import refc
@@ -54,7 +54,7 @@ def run(kind, inp, out):
     items = json.loads(Path(inp).read_text())
     t = time.time()
     if kind == "show":
-        import gen_lang02 as G
+        import gen_lang as G
         tmp = tempfile.mkdtemp(prefix="proof-show-")
         good = set()
         for i in range(0, len(items), 60):

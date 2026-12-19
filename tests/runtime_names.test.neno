@@ -1,0 +1,15 @@
+# FOUND FAULT (19 Dec 2026, fixed in the linker): a program's top level value named like a local inside the runtime (total, ...)
+# was the same slot as that local when the program used `round` (which links the runtime that serves), so the first `log the total`
+# printed 17, not 5. The shell now gives runtime phrases and program phrases separate sets of global names.
+use the test plugin
+
+remember 0 as total
+
+when the program starts
+  calculate the total plus 5 as total
+  do "test.same" with "top level value named like a runtime local", the total and 5 as x
+  remember "2.345" as t
+  round the t to 2 decimals as rr
+  do "test.same" with "value after a round", the total and 5 as x
+  do "test.same" with "round result", the rr and "2.35" as x
+  do "test.done" as x

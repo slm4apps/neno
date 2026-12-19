@@ -1,0 +1,265 @@
+# Test of the sandbox plugin (timer, scratch folder, guard, end codes, process group): the same lines on macOS and Linux (arm64 and x86). It starts itself as the test programs of tools/sandbox/test did:
+# `never` (forks, then both loop forever: a forced timeout must leave neither behind), `write` (tries to write in the scratch folder and outside it), `connect PORT` (tries the net outside and this machine),
+# `serve PORT` (answers hello from neno on loopback). Run the built test directly (it starts the sandbox itself, which cannot run inside another sandbox).
+use the sandbox plugin
+use the proc plugin
+use the files plugin
+use the args plugin
+use the bytes plugin
+
+# 8 bytes of a socket address for 127.0.0.1 and the port: Linux writes the family in two bytes, a Mac writes a length byte and the family in one
+define "address of" taking port and ipv
+  make a buffer of 16 bytes as sa
+  do "args.mac" with 0 as mac
+  if the mac is 1
+    put the byte 16 at 0 of sa
+    put the byte 2 at 1 of sa
+  otherwise
+    put the byte 2 at 0 of sa
+  calculate the port shifted right by 8 as hi
+  calculate the port and bits 255 as lo
+  put the byte the hi at 2 of sa
+  put the byte the lo at 3 of sa
+  if the ipv is 2
+    put the byte 1 at 4 of sa
+    put the byte 1 at 5 of sa
+    put the byte 1 at 6 of sa
+    put the byte 1 at 7 of sa
+  otherwise
+    put the byte 127 at 4 of sa
+    put the byte 1 at 7 of sa
+  give back the sa
+
+# a new stream socket
+define "net socket" taking unused
+  ask the system for call 198 with 2, 1 and 0 as fd
+  give back the fd
+
+# 0 when a connection to 127.0.0.1:port was made, else below 0
+define "net connect" taking port and ipv
+  do "net socket" with 0 as fd
+  do "address of" with the port and the ipv as sa
+  ask the system for call 203 with the fd, the sa and 16 as r
+  ask the system for call 57 with the fd as z
+  give back the r
+
+# the listening socket on 127.0.0.1:port
+define "net listen" taking port
+  do "net socket" with 0 as fd
+  do "files.layout" with 0 as lay
+  make a buffer of 8 bytes as one
+  put the byte 1 at 0 of one
+  remember 1 as level
+  remember 2 as optname
+  if the lay is 3
+    remember 65535 as level
+    remember 4 as optname
+  ask the system for call 208 with the fd, the level, the optname, the one and 4 as z
+  do "address of" with the port and 1 as sa
+  ask the system for call 200 with the fd, the sa and 16 as r
+  if the r is less than 0, give back the r
+  ask the system for call 201 with the fd and 8 as r2
+  give back the fd
+
+define "child never" taking unused
+  do "proc.fork" with 0 as pid
+  repeat while 1 is 1
+    do "proc.sleep" with 1000 as z
+  give back 0
+
+define "child write" taking unused
+  do "args.env value" with "TMPDIR" as tmp
+  do "files.join" with the tmp and "inside.txt" as inside
+  do "files.write atomic" with the inside, "x" and 1 as r1
+  if the r1 is 1
+    log "scratch: written"
+  otherwise
+    log "scratch: refused"
+  do "args.get" with 2 as outdir
+  do "files.join" with the outdir and "outside.txt" as outside
+  do "files.write atomic" with the outside, "x" and 1 as r2
+  if the r2 is 1
+    log "outside: written"
+    do "files.remove file" with the outside as z
+  otherwise
+    log "outside: refused"
+  give back 0
+
+define "child connect" taking port
+  do "args.get" with 3 as tryout
+  if the tryout is "1"
+    do "net connect" with 80 and 2 as r0
+    if the r0 is 0
+      log "outbound: connected"
+    otherwise
+      log "outbound: blocked"
+  do "net connect" with the port and 1 as r1
+  if the r1 is 0
+    log "loopback: connected"
+  otherwise
+    log "loopback: refused"
+  give back 0
+
+define "child serve" taking port
+  do "net listen" with the port as fd
+  if the fd is less than 0
+    log "no listener"
+    give back 1
+  make a buffer of 1024 bytes as req
+  repeat while 1 is 1
+    ask the system for call 242 with the fd, 0, 0 and 0 as c
+    if the c is more than 0
+      ask the system for call 63 with the c, the req and 1024 as n
+      do "join of" with "HTTP/1.1 200 OK\r\nContent-Length: 16\r\nConnection: close\r\n\r\n" and "hello from neno\n" as reply
+      remember the length of the reply as rlen
+      ask the system for call 64 with the c, the reply and the rlen as w
+      ask the system for call 57 with the c as z
+  give back 0
+
+# runs the test program itself in the sandbox with the arguments; the output of the child comes back as text; the end code is left in code_out
+define "boxed" taking args and secs
+  do "args.get" with 0 as me
+  do "proc.pipe" with 0 as rfd
+  do "proc.pipe out" with 0 as wfd
+  do "sandbox.run" with the me, the args, the secs, "tools/sandbox/neno.sb" and the wfd as code
+  do "proc.close" with the wfd as z
+  do "proc.read all" with the rfd as said
+  do "proc.close" with the rfd as z2
+  give back the said
+
+when the program starts
+  do "args.count" with 0 as argc
+  if the argc is more than 1
+    do "args.get" with 1 as mode
+    if the mode is "never"
+      do "child never" with 0 as z
+    if the mode is "write"
+      do "child write" with 0 as z
+    do "args.get" with 2 as p
+    do "whole index" with the p as port
+    if the mode is "connect"
+      do "child connect" with the port as z
+    if the mode is "serve"
+      do "child serve" with the port as z
+    do "proc.exit" with 0 as z
+  log "1. exit codes pass through"
+  do "sandbox.run" with "/bin/sh", "-c\nexit 3", 5, "tools/sandbox/neno.sb" and 1 as c1
+  log the c1
+  do "sandbox.run" with "/bin/sh", "-c\nkill -KILL $$", 5, "tools/sandbox/neno.sb" and 1 as c2
+  log the c2
+  do "sandbox.run" with "/bin/sh", "-c\nkill -SEGV $$", 5, "tools/sandbox/neno.sb" and 1 as c3
+  log the c3
+  do "sandbox.run" with "/bin/sh", "-c\nkill -TRAP $$", 5, "tools/sandbox/neno.sb" and 1 as c4
+  log the c4
+  do "sandbox.run" with "/bin/echo", "hello there", 5, "tools/sandbox/neno.sb" and 1 as c5
+  log the c5
+  log "2. a forced timeout leaves nothing behind"
+  do "sandbox.now" with 0 as t0
+  do "boxed" with "never" and 2 as said
+  do "sandbox.last code" with 0 as nevercode
+  log the nevercode
+  do "proc.sleep" with 300 as z
+  do "sandbox.now" with 0 as t1
+  calculate the t1 minus the t0 as took
+  if the took is less than 4500000
+    log "timeout came on time"
+  otherwise
+    log "timeout was late"
+  do "sandbox.last pid" with 0 as gp
+  calculate 0 minus the gp as neg
+  do "proc.kill" with the neg and 0 as alive
+  if the alive is less than 0
+    log "group gone"
+  otherwise
+    log "group still there"
+  do "sandbox.last scratch" with 0 as scratch
+  do "files.kind" with the scratch as sk
+  if the sk is 0
+    log "scratch folder gone"
+  otherwise
+    log "scratch folder left"
+  log "3. writes: the scratch folder yes, outside it only when there is a file guard"
+  do "files.private" with "neno-outside" as outdir
+  do "join of" with "write\n" and the outdir as wargs
+  do "boxed" with the wargs and 5 as wsaid
+  do "sandbox.last guard" with 0 as guard
+  do "position of" with "scratch: written", the wsaid and 0 as okin
+  if the okin is missing
+    log "the scratch folder could not be written"
+  otherwise
+    log "scratch folder writable"
+  if the guard is more than 0
+    do "position of" with "outside: refused", the wsaid and 0 as okout
+  otherwise
+    do "position of" with "outside: written", the wsaid and 0 as okout
+  if the okout is missing
+    log "file guard not as documented"
+  otherwise
+    log "file guard as documented"
+  do "files.remove tree" with the outdir as z
+  log "4. the net: this machine yes, outside only without a guard"
+  do "net listen" with 18095 as lfd
+  do "files.private" with "neno-net" as netdir
+  do "files.remove tree" with the netdir as z
+  do "join of" with "connect\n18095\n" and "0" as cargs0
+  do "boxed" with the cargs0 and 5 as csaid0
+  do "position of" with "loopback: connected", the csaid0 and 0 as lo
+  if the lo is missing
+    log "this machine refused"
+  otherwise
+    log "this machine reachable"
+  do "sandbox.last guard" with 0 as netguard
+  do "join of" with "connect\n18095\n" and "1" as cargs1
+  remember "connect\n18095\n1" as cargs
+  if the netguard is 2
+    do "boxed" with the cargs and 5 as csaid
+    do "position of" with "outbound: blocked", the csaid and 0 as blocked
+    if the blocked is missing
+      log "network guard not as documented"
+    otherwise
+      log "network guard as documented"
+  otherwise
+    log "network guard as documented"
+  ask the system for call 57 with the lfd as z
+  log "5. a server in the sandbox answers a client outside"
+  do "proc.fork" with 0 as kid
+  if the kid is 0
+    do "args.get" with 0 as me
+    do "sandbox.run" with the me, "serve\n18097", 4, "tools/sandbox/neno.sb" and 1 as code
+    do "proc.exit" with the code as z
+  remember 0 as tries
+  remember 1 as waiting
+  repeat while the waiting is 1
+    do "net connect" with 18097 and 1 as r
+    if the r is 0
+      calculate 0 plus 0 as waiting
+    otherwise
+      calculate the tries plus 1 as tries
+      if the tries is more than 40
+        calculate 0 plus 0 as waiting
+      otherwise
+        do "proc.sleep" with 100 as z
+  do "net socket" with 0 as cfd
+  do "address of" with 18097 and 1 as sa
+  ask the system for call 203 with the cfd, the sa and 16 as cr
+  make a buffer of 1024 bytes as got
+  ask the system for call 64 with the cfd, "GET / HTTP/1.1\r\n\r\n" and 18 as w
+  ask the system for call 63 with the cfd, the got and 1024 as n
+  ask the system for call 57 with the cfd as z
+  if the n is more than 0
+    do "part of" with the got, 0 and the n as reply
+    do "position of" with "hello from neno", the reply and 0 as at
+    if the at is missing
+      log "no reply"
+    otherwise
+      log "server answered hello from neno"
+  otherwise
+    log "no reply"
+  do "proc.wait" with the kid as kidcode
+  log the kidcode
+  do "proc.sleep" with 300 as z
+  do "net connect" with 18097 and 1 as after
+  if the after is less than 0
+    log "nothing listens after the sandbox ended"
+  otherwise
+    log "still listening"

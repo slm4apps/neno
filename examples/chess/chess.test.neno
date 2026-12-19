@@ -1,0 +1,134 @@
+# Tests of the chess engine (plugins/chess.neno). Run: neno test examples/chess/chess.test.neno --plugins plugins
+# Move counts (perft) for the start position and for the well known test positions. The engine promotes to a queen
+# only, so for the two positions with promotions the counts leave out the other three pieces; they were checked
+# against python-chess with the same filter. The rest are the standard counts.
+use the test plugin
+use the chess plugin
+
+when the program starts
+  do "chess.setfen" with "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1" as ok
+  do "test.same" with "start position is accepted", the ok and 1 as z
+  do "chess.perft" with 0 and 1 as n
+  do "test.same" with "start depth 1", the n and 20 as z
+  do "chess.perft" with 0 and 2 as n
+  do "test.same" with "start depth 2", the n and 400 as z
+  do "chess.perft" with 0 and 3 as n
+  do "test.same" with "start depth 3", the n and 8902 as z
+  do "chess.setfen" with "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1" as ok
+  do "test.same" with "kiwipete is accepted", the ok and 1 as z
+  do "chess.perft" with 0 and 1 as n
+  do "test.same" with "kiwipete depth 1", the n and 48 as z
+  do "chess.perft" with 0 and 2 as n
+  do "test.same" with "kiwipete depth 2", the n and 2039 as z
+  do "chess.perft" with 0 and 3 as n
+  do "test.same" with "kiwipete depth 3", the n and 97862 as z
+  do "chess.setfen" with "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1" as ok
+  do "test.same" with "rook ending is accepted", the ok and 1 as z
+  do "chess.perft" with 0 and 1 as n
+  do "test.same" with "rook ending depth 1", the n and 14 as z
+  do "chess.perft" with 0 and 2 as n
+  do "test.same" with "rook ending depth 2", the n and 191 as z
+  do "chess.perft" with 0 and 3 as n
+  do "test.same" with "rook ending depth 3", the n and 2812 as z
+  do "chess.setfen" with "r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1" as ok
+  do "test.same" with "promotions is accepted", the ok and 1 as z
+  do "chess.perft" with 0 and 1 as n
+  do "test.same" with "promotions depth 1", the n and 6 as z
+  do "chess.perft" with 0 and 2 as n
+  do "test.same" with "promotions depth 2", the n and 228 as z
+  do "chess.perft" with 0 and 3 as n
+  do "test.same" with "promotions depth 3", the n and 8087 as z
+  do "chess.setfen" with "rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ - 1 8" as ok
+  do "test.same" with "position five is accepted", the ok and 1 as z
+  do "chess.perft" with 0 and 1 as n
+  do "test.same" with "position five depth 1", the n and 41 as z
+  do "chess.perft" with 0 and 2 as n
+  do "test.same" with "position five depth 2", the n and 1373 as z
+  do "chess.perft" with 0 and 3 as n
+  do "test.same" with "position five depth 3", the n and 54007 as z
+
+  # castling both ways, en passant, a lone king that may take the queen
+  do "chess.setfen" with "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1" as ok
+  do "chess.perft" with 0 and 1 as n
+  do "test.same" with "castling position depth 1", the n and 26 as z
+  do "chess.perft" with 0 and 2 as n
+  do "test.same" with "castling position depth 2", the n and 568 as z
+  do "chess.perft" with 0 and 3 as n
+  do "test.same" with "castling position depth 3", the n and 13744 as z
+  do "chess.find" with 25 and 27 as fl
+  do "test.same" with "e1g1 castles short", the fl and 3 as z
+  do "chess.find" with 25 and 23 as fl
+  do "test.same" with "e1c1 castles long", the fl and 4 as z
+  do "chess.setfen" with "rnbqkbnr/ppp1p1pp/8/3pPp2/8/8/PPPP1PPP/RNBQKBNR w KQkq f6 0 3" as ok
+  do "chess.perft" with 0 and 2 as n
+  do "test.same" with "en passant position depth 2", the n and 707 as z
+  do "chess.perft" with 0 and 3 as n
+  do "test.same" with "en passant position depth 3", the n and 21637 as z
+  do "chess.find" with 65 and 76 as fl
+  do "test.same" with "e5f6 takes en passant", the fl and 2 as z
+  do "chess.find" with 65 and 75 as fl
+  do "test.same" with "e5e6 is a plain pawn move", the fl and 0 as z
+  do "chess.find" with 65 and 66 as fl
+  do "test.same" with "e5f5 is not a legal move", the fl and 99 as z
+  do "chess.setfen" with "4k3/8/8/8/8/8/4q3/4K3 w - - 0 1" as ok
+  do "chess.perft" with 0 and 3 as n
+  do "test.same" with "king and queen depth 3", the n and 40 as z
+  do "chess.setfen" with "8/P6k/8/8/8/8/8/K7 w - - 0 1" as ok
+  do "chess.find" with 81 and 91 as fl
+  do "test.same" with "a7a8 promotes", the fl and 5 as z
+  do "chess.setfen" with "8/8/8/8/8/8/8/K6k w - - 0 1" as ok
+  do "test.same" with "two kings next to each other are refused", the ok and 1 as z
+  do "chess.setfen" with "8/8/8/8/8/8/8/K7 w - - 0 1" as ok
+  do "test.same" with "a position with one king is refused", the ok and 0 as z
+  do "chess.setfen" with "P7/8/8/8/8/8/8/K6k w - - 0 1" as ok
+  do "test.same" with "a pawn on the last rank is refused", the ok and 0 as z
+  do "chess.setfen" with "nonsense" as ok
+  do "test.same" with "nonsense is refused", the ok and 0 as z
+  do "chess.setfen" with "4k3/8/8/8/8/8/8/R3K3 b - - 0 1" as ok
+  do "test.same" with "the side not to move may not be in check", the ok and 1 as z
+  do "chess.setfen" with "R3k3/8/8/8/8/8/8/4K3 w - - 0 1" as ok
+  do "test.same" with "the side not to move is in check", the ok and 0 as z
+
+  # status
+  do "chess.setfen" with "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1" as ok
+  do "chess.status" with 0 as st
+  do "test.same" with "start position is playing", the st and 0 as z
+  do "chess.setfen" with "rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3" as ok
+  do "chess.status" with 0 as st
+  do "test.same" with "fool's mate is checkmate", the st and 2 as z
+  do "chess.setfen" with "7k/5Q2/6K1/8/8/8/8/8 b - - 0 1" as ok
+  do "chess.status" with 0 as st
+  do "test.same" with "queen and king stalemate", the st and 3 as z
+  do "chess.setfen" with "4k3/8/8/8/8/8/4r3/4K1R1 w - - 0 1" as ok
+  do "chess.status" with 0 as st
+  do "test.same" with "king in check", the st and 1 as z
+
+  # the engine finds a mate in one (white: Ra8, black: Ra1) and takes a free queen
+  do "chess.setfen" with "6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1" as ok
+  do "chess.think" with 2 as sc
+  do "test.same" with "white mate in one, from", the byte at 8 of state and 21 as z
+  do "test.same" with "white mate in one, to", the byte at 9 of state and 91 as z
+  do "test.same" with "white mate in one scores as a mate", the sc and 29999 as z
+  do "chess.setfen" with "r5k1/5ppp/8/8/8/8/5PPP/6K1 b - - 0 1" as ok
+  do "chess.think" with 3 as sc
+  do "test.same" with "black mate in one, from", the byte at 8 of state and 91 as z
+  do "test.same" with "black mate in one, to", the byte at 9 of state and 21 as z
+  do "chess.setfen" with "4k3/8/8/3q4/8/8/8/3RK3 w - - 0 1" as ok
+  do "chess.think" with 2 as sc
+  do "test.same" with "the rook takes the queen, from", the byte at 8 of state and 24 as z
+  do "test.same" with "the rook takes the queen, to", the byte at 9 of state and 64 as z
+
+  # the position goes out as a FEN again
+  do "chess.setfen" with "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1" as ok
+  do "chess.getfen" with 0 as len
+  do "test.same" with "length of the FEN", the len and 68 as z
+  do "test.same" with "kiwipete FEN comes back", the part of the outbuf from 0 to 68 and "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1" as z
+
+  # the search at the default depth gives a legal move
+  do "chess.setfen" with "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1" as ok
+  do "chess.think" with 3 as sc
+  remember the byte at 8 of state as src
+  remember the byte at 9 of state as dst
+  do "chess.find" with the src and the dst as fl
+  do "test.not same" with "depth 3 gives a legal move in kiwipete", the fl and 99 as z
+  do "test.done" as z

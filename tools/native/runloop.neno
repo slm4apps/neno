@@ -587,7 +587,7 @@ define "run loop"
     ask the system for call 64 with 2, the nzm4 and the nzml as nzw
     ask the system for call 94 with 71 as nzx
     give back the nzs
-  do "env capped" with "NENO_BACKLOG" and 128 and 1048576 as nzbl
+  do "env capped" with "NENO_BACKLOG", 128 and 1048576 as nzbl
   if the nzbl is not 128
     ask the system for call 201 with the nzs and the nzbl as nzlz
   do "log flag" as nzlf
@@ -903,7 +903,7 @@ define "env capped" taking name, default and largest
 # NENO_MAX_ROWS: the list of rows cut at the cap when the setting is there (no cap when it is not)
 define "rows capped" taking list
   if the list is missing, give back the list
-  do "env capped" with "NENO_MAX_ROWS" and 0 and 1073741824 as nzcap
+  do "env capped" with "NENO_MAX_ROWS", 0 and 1073741824 as nzcap
   if the nzcap is 0, give back the list
   do "rows.page" with the list, 1 and the nzcap as nzrows
   give back the nzrows
@@ -914,7 +914,7 @@ define "secret check"
   if the nzes is missing, give back 1
   remember the length of the nzes as nzel
   if the nzel is 0, give back 1
-  do "env capped" with "NENO_MIN_SECRET" and 16 and 1048576 as nzmin
+  do "env capped" with "NENO_MIN_SECRET", 16 and 1048576 as nzmin
   if the nzel is less than the nzmin
     join "neno: NENO_SECRET is only " and the nzel as nzm1
     join the nzm1 and " bytes; at least " as nzm1
@@ -972,7 +972,7 @@ define "token sign" taking subject
 define "password hash" taking password
   if the password is missing, give back the unset
   join "" and the password as password
-  do "env capped" with "NENO_MAX_PASSWORD" and 1024 and 1048576 as nzmax
+  do "env capped" with "NENO_MAX_PASSWORD", 1024 and 1048576 as nzmax
   if the length of the password is more than the nzmax
     remember 422 as rt_st
     join "the password is too long (over " and the nzmax as nzpm
@@ -993,7 +993,7 @@ define "password hash" taking password
 
 # `X matches H`: the password against the stored hash; the dummy hash of a missing or broken input has the rounds the setting gives
 define "password matches" taking password and stored
-  do "env capped" with "NENO_MAX_PASSWORD" and 1024 and 1048576 as nzmax
+  do "env capped" with "NENO_MAX_PASSWORD", 1024 and 1048576 as nzmax
   if the password is missing, remember 0 as nzz
   otherwise
     join "" and the password as password
@@ -1027,7 +1027,7 @@ define "read_file_as" taking fpath
   calculate 0 minus 100 as nzhere
   ask the system for call 56 with the nzhere, the nzz, 0 and 0 as nzfd
   if the nzfd is less than 0, give back the unset
-  do "env capped" with "NENO_MAX_BUFFER" and 67108864 and 2147483648 as nzmaxb
+  do "env capped" with "NENO_MAX_BUFFER", 67108864 and 2147483648 as nzmaxb
   make a buffer of 0 bytes as nzdata
   make a buffer of 65536 bytes as nzchunk
   remember 0 as nzdone
@@ -1125,7 +1125,7 @@ define "try files" taking method and target
   if the nzdata is missing, give back 0
   do "content type of" with the nzp as nzct
   do "header_set" with "X-Content-Type-Options" and "nosniff" as nzz
-  do "env capped" with "NENO_STATIC_MAX_AGE" and 0 and 31536000 as nzage
+  do "env capped" with "NENO_STATIC_MAX_AGE", 0 and 31536000 as nzage
   if the nzage is 0
     do "header_set" with "Cache-Control" and "no-cache" as nzz
   otherwise
@@ -1258,13 +1258,16 @@ define "header_set" taking name and value
   calculate the rt_hdrlen plus the nzn as rt_hdrlen
   give back 1
 
-# ---- replies: the status the handler set (0 = 200), the content type and the body; the reply ends the handler (the linker glue returns when rt_done is 1)
+# ---- replies: the status the handler set (0 = 200), the content type and the body; the reply ends the handler (the linker glue returns when rt_done is 1). A reply of more than 4 MiB (the size of rt_replyb) is answered with a short 500 instead of stopping the program
 define "reply send" taking kind and content
   remember the part of the rt_hdrb from 0 to the rt_hdrlen as nzx
   do "cors lines" as nzcl
   join the nzx and the nzcl as nzx
   do "reply.bytes" with the rt_st, the kind, the content and the nzx as nzr
   remember the length of the nzr as nzrl
+  if the nzrl is more than 4194304
+    do "reply.bytes" with 500, "text/plain; charset=utf-8", "the reply is too large" and the nzx as nzr
+    remember the length of the nzr as nzrl
   copy the nzrl bytes from 0 of nzr to 0 of rt_replyb
   remember the nzrl as rt_rlen
   remember 1 as rt_done

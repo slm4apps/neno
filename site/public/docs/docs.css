@@ -1,0 +1,54 @@
+/* Neno docs: prose layout on top of /neno/neno.css (same colours, fonts, top bar and footer). */
+body.docs { overflow-x: clip; }
+.docgrid { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 3rem; padding: 2rem 0 3rem; align-items: start; }
+.side { position: sticky; top: 4.2rem; align-self: start; max-height: calc(100vh - 5rem); overflow-y: auto; }
+.side nav { display: flex; flex-direction: column; gap: .15rem; }
+.side nav a { display: block; text-decoration: none; color: var(--muted); padding: .35rem .7rem; border-left: 2px solid var(--line); font-size: .95rem; }
+.side nav a:hover { color: var(--accent); }
+.side nav a[aria-current="page"] { color: var(--text); border-left-color: var(--accent); font-weight: 600; }
+.side .eyebrow { margin: 0 0 .5rem .7rem; font-size: .8rem; }
+.side .menu { display: none; }
+
+.article { min-width: 0; max-width: 50rem; font-size: 1.04rem; }
+.article h1 { font-size: clamp(2rem, 5vw, 3rem); margin: 0 0 1rem; }
+.article h2 { font-size: clamp(1.45rem, 3.2vw, 1.9rem); margin: 2.6rem 0 .8rem; padding-top: 1.4rem; border-top: 1px solid var(--line); }
+.article h3 { font-size: 1.2rem; margin: 1.8rem 0 .5rem; }
+.article h4, .article h5, .article h6 { margin: 1.4rem 0 .4rem; }
+.article p, .article li { max-width: 68ch; }
+.article p { margin: 0 0 1rem; }
+.article ul, .article ol { padding-left: 1.4rem; margin: 0 0 1.1rem; }
+.article li { margin: .3rem 0; }
+.article :is(h1, h2, h3, h4) { scroll-margin-top: 4.5rem; }
+.article code { font-family: var(--mono); font-size: .88em; background: var(--chip); border: 1px solid var(--line); border-radius: 6px; padding: .08em .35em; overflow-wrap: anywhere; }
+pre.doc { margin: 0 0 1.3rem; background: var(--code); color: #F6F1E7; border: 1px solid var(--line2); border-radius: 14px; padding: 1rem 1.15rem; font: .88rem/1.55 var(--mono); overflow-x: auto; tab-size: 2; }
+pre.doc code { background: none; border: 0; padding: 0; font: inherit; color: inherit; overflow-wrap: normal; white-space: pre; }
+.article img { max-width: 100%; height: auto; border-radius: 12px; }
+.article .fig { margin: 1.2rem 0; }
+.tbl { overflow-x: auto; margin: 0 0 1.3rem; border: 1px solid var(--line2); border-radius: 12px; }
+.tbl table { border-collapse: collapse; width: 100%; font-size: .93rem; }
+.tbl th, .tbl td { text-align: left; vertical-align: top; padding: .55rem .8rem; border-bottom: 1px solid var(--line); }
+.tbl th { background: var(--chip); font-weight: 600; white-space: nowrap; }
+.tbl tr:last-child td { border-bottom: 0; }
+.tbl td code { white-space: normal; }
+.article blockquote { margin: 0 0 1.1rem; padding: .1rem 1rem; border-left: 3px solid var(--accent); color: var(--muted); }
+.srcline { margin-top: 3rem !important; padding-top: 1.2rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .9rem; }
+
+@media (max-width: 860px) {
+  .docgrid { grid-template-columns: minmax(0, 1fr); gap: 1.2rem; padding-top: 1.2rem; }
+  .side { position: static; max-height: none; overflow: visible; }
+  .side .sidelist { display: none; }
+  .side .menu { display: block; border: 1px solid var(--line2); border-radius: 12px; background: var(--chip); }
+  .side .menu summary { cursor: pointer; padding: .65rem .9rem; font-weight: 600; }
+  .side .menu nav { padding: 0 .5rem .6rem; }
+  .article { font-size: 1rem; }
+  pre.doc { font-size: .82rem; padding: .85rem .9rem; border-radius: 10px; }
+}
+.tbl td:first-child code { white-space: nowrap; overflow-wrap: normal; }
+@media (max-width: 860px) { .top .doc-only { display: none; } }
+@media (max-width: 560px) {
+  .tbl table { font-size: .82rem; }
+  .tbl th, .tbl td { padding: .45rem .5rem; }
+  .tbl th { white-space: normal; }
+  .tbl td code { font-size: .8em; padding: .05em .25em; }
+  .tbl td:first-child code { font-size: .74em; }
+}

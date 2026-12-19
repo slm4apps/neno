@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#3b82f6">
+<title>Poll, live voting served by Neno</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%233b82f6'/%3E%3Cpath d='M10 22v-6M16 22V10M22 22v-9' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round'/%3E%3C/svg%3E">
+<script src="/neno/config.js"></script>
+<script src="/neno/demo-shim.js" data-app="poll"></script>
+<link rel="stylesheet" href="/neno/demos/_ui/ui.css">
+<script src="/neno/demos/_ui/ui.js"></script>
+<style>
+  :root { --brand-300: #93c5fd; --brand-500: #3b82f6; --brand-600: #2563eb; --brand-rgb: 59 130 246; }
+  .opt { display: flex; gap: .5rem; margin-bottom: .5rem; }
+  .opt .ui-input { flex: 1; }
+  .bar { position: relative; display: block; width: 100%; min-height: 3.1rem; margin: 0 0 .6rem; padding: 0; text-align: left; overflow: hidden; border: 1px solid var(--line); border-radius: 1rem; background: var(--surface-strong); color: var(--text); cursor: pointer; transition: transform .15s, box-shadow .15s; }
+  .bar:hover:not(:disabled) { transform: translateY(-1px); box-shadow: var(--shadow-glow); }
+  .bar .fill { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, rgb(var(--brand-rgb) / .38), rgb(var(--brand-rgb) / .16)); transition: width .5s cubic-bezier(.34, 1.2, .5, 1); }
+  .bar .txt { position: relative; display: flex; justify-content: space-between; gap: .75rem; padding: .85rem 1rem; font-weight: 600; font-size: .95rem; }
+  .bar .txt span:last-child { color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+  .bar.mine { border: 2px solid var(--brand-500); }
+  .bar:disabled { cursor: default; color: var(--text); }
+  #state { display: flex; align-items: center; gap: .5rem; margin: 0 0 1rem; color: var(--muted); font-size: .9rem; }
+  .pill { display: inline-flex; padding: .15rem .65rem; border-radius: 999px; font-size: .75rem; font-weight: 700; background: rgb(18 165 121 / .15); color: var(--ok); }
+  .pill.closed { background: rgb(214 51 108 / .14); color: var(--danger); }
+  #question { margin: 0 0 .5rem; font-family: var(--font-display); font-size: 1.4rem; font-weight: 700; line-height: 1.25; letter-spacing: -.02em; overflow-wrap: anywhere; }
+  .link { display: flex; gap: .5rem; margin: 1rem 0; }
+  .link input { flex: 1; font-size: .85rem; }
+  .recent button { margin-bottom: .5rem; font-weight: 600; font-size: .9rem; overflow-wrap: anywhere; }
+  .empty { color: var(--muted); font-size: .9rem; }
+  .actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<main class="ui-main">
+  <header class="ui-header">
+    <div class="ui-brand">
+      <span class="ui-logo"><svg viewBox="0 0 24 24"><path d="M7 18v-6M12 18V6M17 18v-9"/></svg></span>
+      <h1 class="ui-title">Poll</h1>
+    </div>
+    <button class="ui-theme" data-ui-theme aria-label="Switch theme"></button>
+  </header>
+  <p class="ui-lead">Make a poll, share the link, watch the votes arrive. A Neno program counts them.</p>
+
+  <section id="make">
+    <div class="ui-card">
+      <label class="ui-label" for="q">Question</label>
+      <input class="ui-input" id="q" maxlength="140" placeholder="Tea or coffee?" autocomplete="off">
+      <h2 class="ui-h2" style="margin-top:1.25rem">Options (2 to 6)</h2>
+      <div id="opts"></div>
+      <div class="ui-row" style="margin-top:.75rem">
+        <button class="ui-btn ghost small" id="addopt">Add option</button>
+        <span class="grow" style="flex:1"></span>
+        <button class="ui-btn" id="create">Create poll</button>
+      </div>
+    </div>
+    <div class="ui-card flat">
+      <h2>Your polls</h2>
+      <div id="recent" class="recent"></div>
+    </div>
+  </section>
+
+  <section id="view" hidden>
+    <div class="ui-card">
+      <h2 id="question"></h2>
+      <div id="state"></div>
+      <div id="bars"></div>
+      <div class="link"><input class="ui-input" id="share" readonly aria-label="Link to this poll"><button class="ui-btn ghost" id="copy">Copy</button></div>
+      <div class="actions"><button class="ui-btn ghost" id="close" hidden>Close poll</button> <button class="ui-btn ghost" id="again">New poll</button></div>
+    </div>
+  </section>
+  <div id="msg" class="ui-msg" role="status"></div>
+  <footer class="ui-footer"></footer>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function say(text, bad) { $("msg").textContent = text; $("msg").className = "ui-msg" + (bad ? " bad" : ""); }
+function store(k, v) { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); }
+function token() { let t = store("neno.poll.voter"); if (!t) { t = [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, "0")).join(""); store("neno.poll.voter", t); } return t; }
+
+let code = null, timer = null, mineChoice = null, poll = null;
+
+function addOpt(v) {
+  if ($("opts").children.length >= 6) return;
+  const row = el("div", "opt"), i = el("input", "ui-input"); i.maxLength = 40; i.value = v || ""; i.placeholder = "Option " + ($("opts").children.length + 1); i.setAttribute("aria-label", "Option");
+  const x = el("button", "ui-btn ghost icon", "\u00d7"); x.title = "Remove"; x.setAttribute("aria-label", "Remove option");
+  x.onclick = () => { if ($("opts").children.length > 2) row.remove(); };
+  row.append(i, x); $("opts").append(row);
+}
+$("addopt").onclick = () => addOpt();
+
+async function api(method, url, body) {
+  const r = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+  return { ok: r.ok, status: r.status, text: await r.text() };
+}
+
+function recent() { try { return JSON.parse(store("neno.poll.recent")) || []; } catch (e) { return []; } }
+function remember(p) {
+  const list = recent().filter(x => x.code !== p.code);
+  list.unshift({ code: p.code, question: p.question });
+  store("neno.poll.recent", JSON.stringify(list.slice(0, 8)));
+  drawRecent();
+}
+function drawRecent() {
+  const box = $("recent"); box.textContent = "";
+  const list = recent();
+  if (!list.length) { box.append(el("div", "ui-empty", "No polls yet. Make one above.")); return; }
+  list.forEach(x => { const b = el("button", "ui-item", x.question); b.onclick = () => open(x.code); box.append(b); });
+}
+
+function draw(p) {
+  poll = p;
+  const options = p.options.split("|").map(s => s.trim()), counts = p.counts.split(",").map(Number);
+  const total = counts.reduce((a, b) => a + b, 0), closed = p.state === "closed";
+  const voted = store("neno.poll.voted." + p.code);
+  mineChoice = voted === null ? null : +voted;
+  $("question").textContent = p.question;
+  const st = $("state"); st.textContent = "";
+  st.append(el("span", "pill" + (closed ? " closed" : ""), closed ? "Closed" : "Open"), "  " + total + (total === 1 ? " vote" : " votes"));
+  const bars = $("bars"); bars.textContent = "";
+  options.forEach((name, i) => {
+    const pct = total ? Math.round(100 * counts[i] / total) : 0;
+    const b = el("button", "bar" + (i === mineChoice ? " mine" : ""));
+    b.disabled = closed || mineChoice !== null;
+    const fill = el("span", "fill"); fill.style.width = pct + "%";
+    const txt = el("span", "txt"); txt.append(el("span", "", name + (i === mineChoice ? "  (your vote)" : "")), el("span", "", counts[i] + "  \u00b7  " + pct + "%"));
+    b.append(fill, txt);
+    b.onclick = () => vote(i);
+    bars.append(b);
+  });
+  const link = new URL(location.href); link.searchParams.set("poll", p.code);
+  if ($("share") !== document.activeElement) $("share").value = link.href;
+  $("close").hidden = !(store("neno.poll.owner." + p.code) && !closed);
+}
+
+async function refresh() {
+  if (!code || document.hidden) return;
+  const r = await api("GET", "/api/polls/" + encodeURIComponent(code));
+  if (code && r.ok) draw(JSON.parse(r.text));
+  else if (!r.ok && r.status === 404) { say("No poll with that code.", true); stop(); }
+}
+function stop() { clearInterval(timer); timer = null; code = null; }
+
+async function open(c) {
+  stop(); code = c; say("");
+  $("make").hidden = true; $("view").hidden = false;
+  const r = await api("GET", "/api/polls/" + encodeURIComponent(c));
+  if (!r.ok) { say(r.status === 404 ? "No poll with that code." : r.text, true); showMake(); return; }
+  const p = JSON.parse(r.text); remember(p); draw(p);
+  const link = new URL(location.href); link.searchParams.set("poll", c); history.replaceState(null, "", link.href);
+  timer = setInterval(refresh, 2000);
+}
+function showMake() {
+  stop(); $("view").hidden = true; $("make").hidden = false;
+  const link = new URL(location.href); link.searchParams.delete("poll"); history.replaceState(null, "", link.href);
+}
+
+async function vote(i) {
+  say("");
+  const r = await api("POST", "/api/polls/" + encodeURIComponent(code) + "/votes", { voter: token(), choice: i });
+  if (r.ok) { store("neno.poll.voted." + code, i); draw(JSON.parse(r.text)); return; }
+  if (r.status === 409 && /already/.test(r.text)) store("neno.poll.voted." + code, i);
+  say(r.text, true); refresh();
+}
+
+$("create").onclick = async () => {
+  const options = [...$("opts").children].map(r => r.firstChild.value.replace(/\|/g, " ").trim());
+  const owner = token() + Math.random().toString(16).slice(2, 10);
+  const r = await api("POST", "/api/polls", { question: $("q").value.trim(), options: options.join("|"), owner });
+  if (!r.ok) { say(r.text, true); return; }
+  const p = JSON.parse(r.text);
+  store("neno.poll.owner." + p.code, owner);
+  open(p.code);
+};
+$("close").onclick = async () => {
+  const r = await api("POST", "/api/polls/" + encodeURIComponent(code) + "/close", { owner: store("neno.poll.owner." + code) });
+  if (!r.ok) { say(r.text, true); return; }
+  draw(JSON.parse(r.text));
+};
+$("copy").onclick = () => { $("share").select(); if (navigator.clipboard) navigator.clipboard.writeText($("share").value).then(() => say("Link copied."), () => say("Press Ctrl+C to copy.")); };
+$("again").onclick = showMake;
+document.addEventListener("visibilitychange", refresh);
+
+addOpt(); addOpt(); drawRecent();
+const shared = new URL(location.href).searchParams.get("poll");
+if (shared) open(shared);
+</script>
+</body>
+</html>

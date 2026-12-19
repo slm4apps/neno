@@ -1,0 +1,25 @@
+# gen_native: writes the whole of assets/native.txt on its standard output (plan item G1): the groups part (the T, G, O and W lines of the three targets, from the assembly text files of groups/, as write_groups.neno writes it),
+# then the runtime part (the R sections loop, values, bytes and mac). The runtime part is read from runtime.txt and runtime-mac.txt (the units that `neno runtime build` made; item G3 makes gen_native run that build itself).
+# Run it in tools/native: the output must be byte for byte assets/native.txt.
+use the groupwrite plugin
+
+# the bytes of a file written to the standard output as they are
+define "gen.copy" taking fname
+  do "grp.read" with the fname as data
+  if the data is missing, give back 1
+  remember the length of the data as count
+  remember 0 as done
+  repeat while the done is less than the count
+    do "part of" with the data, the done and the count as rest
+    calculate the count minus the done as want
+    ask the system for call 64 with 1, the rest and the want as n
+    if the n is less than 1, give back 1
+    calculate the done plus the n as done
+  give back 0
+
+when the program starts
+  do "grp.target" with "linux-arm64" and 0 as z
+  do "grp.target" with "macos-arm64" and 0 as z
+  do "grp.target" with "linux-x86" and 1 as z
+  do "gen.copy" with "runtime.txt" as z
+  do "gen.copy" with "runtime-mac.txt" as z

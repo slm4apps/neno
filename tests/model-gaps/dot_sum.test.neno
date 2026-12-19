@@ -1,0 +1,91 @@
+# Model gap (a): `the sum of N products of the half words at P of A and the words at Q of B` with the program's own buffer names,
+# held positions and counts, on either side of calculate, and in a log. The released 0.2.0 model learned it only with the buffer named `out`.
+# Expected to FAIL with the 0.2.0 model until the 0.2.2 data (tools/gen/misc_sample.py dot rows with real buffers) is trained.
+# Each `# case` block is one user line with its set up; tests/model-gaps/split_probe.py runs each block alone.
+use the test plugin
+
+when the program starts
+  # case dot-own-buffers
+  make a buffer of 16 bytes as ha
+  make a buffer of 16 bytes as wb
+  put the byte 3 at 0 of ha
+  put the byte 5 at 2 of ha
+  put the byte 10 at 0 of wb
+  put the byte 20 at 4 of wb
+  remember the sum of 2 products of the half words at 0 of ha and the words at 0 of wb as y
+  do "test.same" with "dot sum of two buffers of my own", the y and 130 as x
+
+  # case dot-engine-names
+  make a buffer of 16 bytes as vt
+  make a buffer of 16 bytes as act
+  put the byte 7 at 2 of vt
+  put the byte 9 at 4 of vt
+  put the byte 3 at 4 of act
+  put the byte 4 at 8 of act
+  remember 2 as n
+  remember 2 as vp
+  remember 4 as pa0
+  remember the sum of the n products of the half words at the vp of vt and the words at the pa0 of act as y
+  do "test.same" with "dot sum with held count and positions", the y and 57 as x
+
+  # case dot-calculate-plus
+  make a buffer of 8 bytes as left
+  make a buffer of 8 bytes as right
+  put the byte 6 at 0 of left
+  put the byte 7 at 0 of right
+  remember 100 as base
+  calculate the sum of 1 products of the half words at 0 of left and the words at 0 of right plus the base as total
+  do "test.same" with "dot sum plus a held number", the total and 142 as x
+
+  # case dot-calculate-after
+  make a buffer of 8 bytes as left
+  make a buffer of 8 bytes as right
+  put the byte 6 at 0 of left
+  put the byte 7 at 0 of right
+  calculate 8 plus the sum of 1 products of the half words at 0 of left and the words at 0 of right as total
+  do "test.same" with "a number plus the dot sum", the total and 50 as x
+
+  # case dot-zero
+  make a buffer of 8 bytes as ha
+  make a buffer of 8 bytes as wb
+  remember the sum of 0 products of the half words at 0 of ha and the words at 0 of wb as y
+  do "test.same" with "dot sum of no products is zero", the y and 0 as x
+
+  # case dot-negative
+  make a buffer of 8 bytes as ha
+  make a buffer of 8 bytes as wb
+  put the byte 255 at 0 of ha
+  put the byte 255 at 1 of ha
+  put the byte 2 at 0 of wb
+  remember the sum of 1 products of the half words at 0 of ha and the words at 0 of wb as y
+  calculate 0 minus 2 as want
+  do "test.same" with "half word is signed", the y and the want as x
+
+  # case dot-same-buffer
+  make a buffer of 16 bytes as data
+  put the byte 2 at 0 of data
+  put the byte 3 at 4 of data
+  remember the sum of 1 products of the half words at 0 of data and the words at 4 of data as y
+  do "test.same" with "one buffer on both sides", the y and 6 as x
+
+  # case dot-other-positions
+  make a buffer of 8 bytes as ha
+  make a buffer of 8 bytes as wb
+  put the byte 4 at 2 of ha
+  put the byte 5 at 4 of wb
+  remember the sum of 1 products of the half words at 2 of ha and the words at 4 of wb as y
+  do "test.same" with "dot sum at other positions", the y and 20 as x
+
+  # case dot-three-products
+  make a buffer of 32 bytes as acts
+  make a buffer of 32 bytes as weights
+  put the byte 1 at 0 of acts
+  put the byte 2 at 2 of acts
+  put the byte 3 at 4 of acts
+  put the byte 10 at 0 of weights
+  put the byte 10 at 4 of weights
+  put the byte 10 at 8 of weights
+  remember the sum of 3 products of the half words at 0 of acts and the words at 0 of weights as score
+  do "test.same" with "three products", the score and 60 as x
+
+  do "test.done" as x

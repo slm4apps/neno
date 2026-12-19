@@ -1,0 +1,10 @@
+# The stand alone form of the hidden command `neno fingerprint`: ./fingerprint -- MODEL.nmw VERSION writes the picture of the model file to standard output (see plugins/fingerprint.neno).
+# Inside the Neno `neno` of 0.2.1 the same phrase is called without a new process: `use the fingerprint plugin`, then `do "fingerprint.draw" with the model file name and the version text as size`.
+use the fingerprint plugin
+
+when the program starts
+  remember the argument 1 as model
+  remember the argument 2 as version
+  do "fingerprint.draw" with the model and the version as size
+  if the size is 0
+    log "neno: cannot draw this model file"

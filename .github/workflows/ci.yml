@@ -5,9 +5,14 @@ on:
   pull_request:
 
 jobs:
-  shell-tests:
-    runs-on: macos-14
+  neno-tests:
+    # Linux: the text plugin's tests need system call 113, which the Mac target does not have yet
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Rust tests
-        run: make test
+      - name: Install the released Neno (program, plugins and model)
+        run: curl -fsSL https://raw.githubusercontent.com/slm4apps/neno/main/install.sh | sh
+        env:
+          NENO_NO_MODIFY_PATH: "1"
+      - name: Neno tests
+        run: NENO="$HOME/.neno/bin/neno" make test

@@ -1,0 +1,37 @@
+remember 0 as total
+remember "hello" as greeting
+
+define "double" taking n
+  calculate the n times 2 as n
+  give back the n
+
+when the program starts
+  calculate the total plus 5 as total
+  log the total
+  log the greeting
+  join the greeting and " world" as both
+  log the both
+  remember 1 as i
+  repeat while the i is at most 5
+    calculate the i plus 1 as i
+  log the i
+  for each y from 0 to 3
+    log the y
+  do "double" with 21 as answer
+  log the answer
+  calculate 7 divided by 2 as q
+  log the q
+  calculate 7 remainder 2 as r
+  log the r
+  calculate 7 minus 10 as m
+  log the m
+  calculate 5 divided by 0 as z
+  log the z
+  calculate 25 divided by 10 as d
+  calculate the d plus 1 as d2
+  log the d2
+  remember "2.5" as dd
+  calculate the dd times 2 as d3
+  log the d3
+  remember "2.345" as t
+  round the t to 2 decimals as rr

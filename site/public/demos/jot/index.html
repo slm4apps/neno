@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f4511e" />
+    <title>Jot, notes with login whose server runs in your browser (Neno)</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23f4511e'/%3E%3Cpath d='M10 8h9a2 2 0 0 1 2 2v14H12a2 2 0 0 1-2-2zM13 13h5M13 17h5' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+    <script src="/neno/config.js"></script>
+    <script src="/neno/demo-shim.js" data-app="notes"></script>
+    <link rel="stylesheet" href="/neno/demos/_ui/ui.css" />
+    <script src="/neno/demos/_ui/ui.js"></script>
+    <style>
+      :root { --brand-300: #ff9d7a; --brand-500: #f4511e; --brand-600: #d6400f; --brand-rgb: 244 81 30; }
+      .ui-main { max-width: 34rem; }
+      /* signed out: one centred card with Log in and Sign up as two tabs */
+      .gate { margin-top: 1.5rem; }
+      .gate h2 { font-size: 1.5rem; letter-spacing: -.02em; margin: 0 0 .25rem; }
+      .gate .ui-lead { margin-bottom: 1.25rem; }
+      .gate .ui-seg { margin-bottom: 1.25rem; }
+      .gate form { display: grid; gap: .9rem; margin: 0; }
+      .who { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .75rem 1rem; }
+      .who span { font-weight: 600; font-size: .9rem; overflow-wrap: anywhere; min-width: 0; }
+      #list { margin: 1.25rem 0 0; }
+      #list li { padding: .9rem 1rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--surface-strong); }
+      #list li.empty { background: none; border-style: dashed; text-align: center; color: var(--muted); padding: 1.5rem 1rem; }
+      #list .t { font-family: var(--font-display); font-weight: 700; overflow-wrap: anywhere; }
+      #list p { margin: .3rem 0 .7rem; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
+      #list .t:last-child { margin-bottom: .6rem; }
+      #list li:not(.empty) > .ui-btn { margin-top: .1rem; }
+      details { margin-top: auto; padding-top: 2rem; font-size: .85rem; color: var(--muted); }
+      summary { cursor: pointer; font-weight: 600; text-align: center; }
+      pre { overflow: auto; padding: .8rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--surface); color: var(--text); font: .8rem/1.5 var(--font-mono); }
+      .stat { font: 12px/1.5 var(--font-mono); padding: .5rem .7rem; border: 1px dashed var(--line); border-radius: .75rem; margin: .75rem 0; }
+      details .ui-btn { margin-bottom: .5rem; }
+    </style>
+  </head>
+  <body>
+    <main class="ui-main">
+      <header class="ui-header">
+        <div class="ui-brand">
+          <span class="ui-logo"><svg viewBox="0 0 24 24"><path d="M7 4h8a2 2 0 0 1 2 2v14H9a2 2 0 0 1-2-2zM10 9h4M10 13h4"/></svg></span>
+          <h1 class="ui-title">Jot</h1>
+        </div>
+        <button class="ui-theme" data-ui-theme aria-label="Switch theme"></button>
+      </header>
+      <span id="where" hidden></span>
+
+      <section id="out" class="gate">
+        <div class="ui-card">
+          <p class="ui-lead">Private notes. Each account sees only its own.</p>
+          <div class="ui-seg" role="tablist" aria-label="Account">
+            <button type="button" role="tab" id="tab-l" aria-selected="true" aria-controls="fl">Log in</button>
+            <button type="button" role="tab" id="tab-s" aria-selected="false" aria-controls="fs">Sign up</button>
+          </div>
+          <form id="fl" autocomplete="off">
+            <div><label class="ui-label" for="le">Email</label><input class="ui-input" id="le" type="email" autocomplete="username" /></div>
+            <div><label class="ui-label" for="lp">Password</label><input class="ui-input" id="lp" type="password" autocomplete="current-password" /></div>
+            <p class="ui-err" id="el" role="alert"></p>
+            <button class="ui-btn block" type="submit">Log in</button>
+          </form>
+          <form id="fs" autocomplete="off" hidden>
+            <div><label class="ui-label" for="se">Email</label><input class="ui-input" id="se" type="email" autocomplete="off" /></div>
+            <div><label class="ui-label" for="sp">Password</label><input class="ui-input" id="sp" type="password" autocomplete="new-password" /></div>
+            <p class="ui-err" id="es" role="alert"></p>
+            <button class="ui-btn block" type="submit">Create account</button>
+          </form>
+        </div>
+      </section>
+
+      <section id="in" hidden>
+        <div class="ui-card flat who"><span id="who"></span><button class="ui-btn ghost small" id="logout" type="button">Log out</button></div>
+        <form id="fn" class="ui-card" autocomplete="off">
+          <h2>New note</h2>
+          <div class="ui-stack">
+            <div><label class="ui-label" for="nt">Title</label><input class="ui-input" id="nt" maxlength="80" /></div>
+            <div><label class="ui-label" for="nx">Text</label><textarea class="ui-input" id="nx" rows="3" maxlength="600"></textarea></div>
+            <p class="ui-err" id="en" role="alert"></p>
+            <div><button class="ui-btn" type="submit">Save note</button></div>
+          </div>
+        </form>
+        <ul id="list" class="ui-list" aria-live="polite"></ul>
+      </section>
+
+      <!-- Kept for the page script (request line, reset, server source); not shown. The shim's note at the bottom has Reset and How. -->
+      <div hidden><div id="stat"></div><button id="reset" type="button"></button><pre id="src">Loading&hellip;</pre></div>
+    </main>
+    <script>
+      (function () {
+        var $ = function (id) { return document.getElementById(id); };
+        var token = '', email = '';
+        try { token = sessionStorage.getItem('jot-token') || ''; email = sessionStorage.getItem('jot-email') || ''; } catch (e) {}
+        function say(m, p, r) {
+          var n = window.NENO_LAST || {};
+          $('stat').textContent = m + ' ' + p + '  ->  ' + r.status + (n.insns ? '   ' + n.insns.toLocaleString('en') + ' machine instructions, ' + n.ms + ' ms' : '');
+        }
+        function api(method, path, body) {
+          var init = { method: method, headers: {} };
+          if (body) { init.headers['Content-Type'] = 'application/json'; init.body = JSON.stringify(body); }
+          if (token) init.headers['Authorization'] = 'Bearer ' + token;
+          return fetch('/api' + path, init).then(function (r) { say(method, '/api' + path, r); return r; });
+        }
+        function view() {
+          var on = !!token;
+          $('out').hidden = on; $('in').hidden = !on;
+          if (on) { $('who').textContent = 'Logged in as ' + email; load(); }
+        }
+        function setToken(t, e) {
+          token = t; email = e;
+          try { if (t) { sessionStorage.setItem('jot-token', t); sessionStorage.setItem('jot-email', e); } else { sessionStorage.removeItem('jot-token'); sessionStorage.removeItem('jot-email'); } } catch (x) {}
+          view();
+        }
+        function render(items) {
+          var list = $('list'); list.textContent = '';
+          if (!items.length) { var e = document.createElement('li'); e.className = 'empty'; e.textContent = 'No notes yet. Write the first one above.'; list.appendChild(e); return; }
+          items.forEach(function (it) {
+            var li = document.createElement('li'), t = document.createElement('div'), p = document.createElement('p'), b = document.createElement('button');
+            t.className = 't'; t.textContent = it.title; p.textContent = it.text || ''; b.className = 'ui-btn ghost small'; b.type = 'button'; b.textContent = 'Delete';
+            b.addEventListener('click', function () { api('DELETE', '/notes/' + it.id).then(load); });
+            li.appendChild(t); if (it.text) li.appendChild(p); li.appendChild(b); list.appendChild(li);
+          });
+        }
+        function load() {
+          return api('GET', '/notes').then(function (r) {
+            if (r.status === 401) { setToken('', ''); return null; }
+            return r.json().then(render);
+          }).catch(function () { $('en').textContent = 'The server did not answer.'; });
+        }
+        function fields(a, b) { var o = {}, x = $(a).value.trim(), y = $(b).value; if (x) o.email = x; if (y) o.password = y; return o; }
+        function login(em, pw, errEl) {
+          return api('POST', '/login', { email: em, password: pw }).then(function (r) {
+            return r.text().then(function (t) {
+              if (r.status === 200) { errEl.textContent = ''; setToken(t.replace(/^"|"$/g, '').trim(), em); }
+              else errEl.textContent = 'The Neno server says: ' + t;
+            });
+          });
+        }
+        $('fs').addEventListener('submit', function (ev) {
+          ev.preventDefault(); $('es').textContent = '';
+          var body = fields('se', 'sp');
+          api('POST', '/signup', body).then(function (r) {
+            if (r.status === 201) { $('es').textContent = ''; return login(body.email, body.password, $('es')); }
+            return r.text().then(function (t) { $('es').textContent = 'The Neno server says: ' + t; });
+          });
+        });
+        $('fl').addEventListener('submit', function (ev) {
+          ev.preventDefault(); $('el').textContent = '';
+          var body = fields('le', 'lp');
+          login(body.email || '', body.password || '', $('el'));
+        });
+        $('fn').addEventListener('submit', function (ev) {
+          ev.preventDefault(); $('en').textContent = '';
+          var body = {}, t = $('nt').value.trim(), x = $('nx').value.trim(); if (t) body.title = t; if (x) body.text = x;
+          api('POST', '/notes', body).then(function (r) {
+            if (r.status === 201) { $('nt').value = ''; $('nx').value = ''; return load(); }
+            return r.text().then(function (m) { $('en').textContent = 'The Neno server says: ' + m; });
+          });
+        });
+
+        function tab(signup) {
+          $('fl').hidden = signup; $('fs').hidden = !signup;
+          $('tab-l').setAttribute('aria-selected', String(!signup)); $('tab-s').setAttribute('aria-selected', String(signup));
+        }
+        $('tab-l').addEventListener('click', function () { tab(false); });
+        $('tab-s').addEventListener('click', function () { tab(true); });
+        $('logout').addEventListener('click', function () { setToken('', ''); });
+        $('reset').addEventListener('click', function () { try { sessionStorage.clear(); } catch (e) {} window.nenoReset().then(function () { location.reload(); }); });
+        window.addEventListener('neno-served', function () { $('where').textContent = 'Answered here, in this page (' + (window.NENO_LAST.transport === 'sw' ? 'through a service worker' : 'inside the page') + ').'; });
+        fetch('jot.neno').then(function (r) { return r.text(); }).then(function (t) { $('src').textContent = t.trim(); }).catch(function () { $('src').textContent = 'See jot.neno.'; });
+        window.nenoHostReady.then(function (m) {
+          if (m === 'offline') { $('where').textContent = 'This browser cannot run it (it needs BigInt and typed arrays).'; return; }
+          view();
+        });
+      })();
+    </script>
+  </body>
+</html>

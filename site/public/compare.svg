@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 352" width="800" height="352" role="img">
+<title>Neno against Rust, Go, Express and Flask: requests a second</title>
+<rect width="800" height="352" rx="18" fill="#15130F"/>
+<text x="28" y="38" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="22" font-weight="700" fill="#F6F1E7">Neno against the frameworks</text>
+<text x="28" y="60" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#B9B1A0">requests a second, higher is better</text>
+<rect x="28" y="70" width="358" height="236" rx="14" fill="#201C16" stroke="#FF5A1F" stroke-opacity=".22"/>
+<text x="48" y="102" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#F6F1E7">Look-ups that miss</text>
+<text x="48" y="122" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#B9B1A0">16 clients</text>
+<text x="48" y="157" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#F6F1E7">Neno</text>
+<rect x="116" y="140" width="154.3" height="24" rx="5" fill="#FF5A1F"/>
+<text x="278.3" y="157" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#FF5A1F">1,705</text>
+<text x="48" y="189" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#B9B1A0">Rust</text>
+<rect x="116" y="172" width="145.0" height="24" rx="5" fill="#6B6557"/>
+<text x="269.0" y="189" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#B9B1A0">1,602</text>
+<text x="48" y="221" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#B9B1A0">Go</text>
+<rect x="116" y="204" width="125.4" height="24" rx="5" fill="#6B6557"/>
+<text x="249.4" y="221" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#B9B1A0">1,385</text>
+<text x="48" y="253" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#B9B1A0">Express</text>
+<rect x="116" y="236" width="47.7" height="24" rx="5" fill="#6B6557"/>
+<text x="171.7" y="253" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#B9B1A0">527</text>
+<text x="48" y="285" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#B9B1A0">Flask</text>
+<rect x="116" y="268" width="18.9" height="24" rx="5" fill="#6B6557"/>
+<text x="142.9" y="285" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#B9B1A0">209</text>
+<rect x="414" y="70" width="358" height="236" rx="14" fill="#201C16" stroke="#FF5A1F" stroke-opacity=".22"/>
+<text x="434" y="102" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#F6F1E7">Look-ups that hit</text>
+<text x="434" y="122" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#B9B1A0">64 clients</text>
+<text x="434" y="157" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#B9B1A0">Rust</text>
+<rect x="502" y="140" width="181.5" height="24" rx="5" fill="#6B6557"/>
+<text x="691.5" y="157" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#B9B1A0">2,006</text>
+<text x="434" y="189" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#B9B1A0">Go</text>
+<rect x="502" y="172" width="176.8" height="24" rx="5" fill="#6B6557"/>
+<text x="686.8" y="189" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#B9B1A0">1,954</text>
+<text x="434" y="221" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#F6F1E7">Neno</text>
+<rect x="502" y="204" width="146.0" height="24" rx="5" fill="#FF5A1F"/>
+<text x="656.0" y="221" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#FF5A1F">1,613</text>
+<text x="434" y="253" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#B9B1A0">Express</text>
+<rect x="502" y="236" width="43.9" height="24" rx="5" fill="#6B6557"/>
+<text x="553.9" y="253" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#B9B1A0">485</text>
+<text x="434" y="285" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#B9B1A0">Flask</text>
+<rect x="502" y="268" width="17.8" height="24" rx="5" fill="#6B6557"/>
+<text x="527.8" y="285" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#B9B1A0">197</text>
+<text x="28" y="334" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#B9B1A0">Same phone, same SQLite defaults, a new connection for every request. Table: docs/benchmarks.md</text>
+</svg>

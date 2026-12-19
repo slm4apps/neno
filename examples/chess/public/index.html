@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chess against a Neno engine</title>
+<style>
+  body { font: 16px system-ui, sans-serif; margin: 0; padding: 16px; background: #f4f1ea; color: #222; }
+  main { max-width: 480px; margin: 0 auto; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  p.sub { margin: 0 0 12px; color: #555; font-size: 14px; }
+  #board { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); grid-template-rows: repeat(8, minmax(0, 1fr)); width: 100%; aspect-ratio: 1; border: 2px solid #333; user-select: none; }
+  .sq { display: flex; min-width: 0; min-height: 0; overflow: hidden; line-height: 1; align-items: center; justify-content: center; font-size: min(8vw, 42px); cursor: pointer; position: relative; }
+  .light { background: #eeeed2; } .dark { background: #769656; }
+  .sq.sel { background: #f6f669; } .sq.last { background: #bbcb44; } .sq.check { background: #e66; }
+  .sq.target::after { content: ""; width: 26%; height: 26%; border-radius: 50%; background: rgba(0,0,0,.3); position: absolute; }
+  .sq.target.occupied::after { width: 86%; height: 86%; background: none; border: 4px solid rgba(0,0,0,.3); box-sizing: border-box; }
+  .w { color: #fff; text-shadow: 0 0 2px #000, 0 0 2px #000, 0 0 2px #000; }
+  .b { color: #111; }
+  #bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 12px 0; }
+  #msg { min-height: 1.4em; margin: 8px 0; font-weight: 600; }
+  button, select { font: inherit; padding: 4px 10px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Chess against a Neno engine</h1>
+  <p class="sub">The engine that answers is a Neno program on the server. This page only draws the board.</p>
+  <div id="bar">
+    <button id="new">New game</button>
+    <label>You play <select id="side"><option value="w">white</option><option value="b">black</option></select></label>
+    <label>Depth <select id="depth"><option>1</option><option>2</option><option selected>3</option><option>4</option></select></label>
+  </div>
+  <div id="board"></div>
+  <div id="msg"></div>
+</main>
+<script>
+const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+const GLYPH = { k: "\u265A", q: "\u265B", r: "\u265C", b: "\u265D", n: "\u265E", p: "\u265F" };
+const $ = id => document.getElementById(id);
+let fen = START, legal = [], sel = null, last = [], busy = false, over = false, mine = "w";
+
+function grid(f) {            // 8 rows of 8 characters, rank 8 first
+  return f.split(" ")[0].split("/").map(r => r.replace(/\d/g, d => ".".repeat(+d)));
+}
+function name(file, rank) { return "abcdefgh"[file] + (rank + 1); }
+
+function draw() {
+  const g = grid(fen), turn = fen.split(" ")[1];
+  let king = null;
+  if (!over) {
+    const k = turn === "w" ? "K" : "k";
+    g.forEach((row, r) => { const c = row.indexOf(k); if (c >= 0) king = name(c, 7 - r); });
+  }
+  const targets = sel ? legal.filter(m => m.slice(0, 2) === sel).map(m => m.slice(2, 4)) : [];
+  let html = "";
+  for (let i = 0; i < 64; i++) {
+    const vr = Math.floor(i / 8), vc = i % 8;                 // position on screen
+    const r = mine === "w" ? 7 - vr : vr, c = mine === "w" ? vc : 7 - vc;
+    const sq = name(c, r), p = g[7 - r][c];
+    const cls = ["sq", (r + c) % 2 ? "light" : "dark"];
+    if (sq === sel) cls.push("sel");
+    if (last.includes(sq)) cls.push("last");
+    if (sq === king && $("msg").dataset.check) cls.push("check");
+    if (targets.includes(sq)) { cls.push("target"); if (p !== ".") cls.push("occupied"); }
+    const piece = p === "." ? "" : `<span class="${p === p.toUpperCase() ? "w" : "b"}">${GLYPH[p.toLowerCase()]}</span>`;
+    html += `<div class="${cls.join(" ")}" data-sq="${sq}">${piece}</div>`;
+  }
+  $("board").innerHTML = html;
+}
+
+async function post(url, body) {
+  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  return { ok: r.ok, text: await r.text() };
+}
+async function loadLegal() {
+  const r = await post("/api/legal", { fen });
+  legal = r.ok ? r.text.trim().split(/\s+/).filter(Boolean) : [];
+}
+function say(text, check) { $("msg").textContent = text; $("msg").dataset.check = check ? "1" : ""; }
+
+async function play(move) {
+  busy = true; sel = null; say("The engine is thinking...");
+  const r = await post("/api/move", { fen, move, depth: +$("depth").value });
+  busy = false;
+  if (!r.ok) { say(r.text); await loadLegal(); draw(); return; }
+  const a = JSON.parse(r.text);
+  fen = a.fen;
+  last = [];
+  if (move) last.push(move.slice(0, 2), move.slice(2, 4));
+  if (a.reply) last.push(a.reply.slice(0, 2), a.reply.slice(2, 4));
+  await loadLegal();
+  const texts = { playing: "Your move.", check: "Check. Your move.", checkmate: a.reply ? "Checkmate. The engine wins." : "Checkmate. You win.", stalemate: "Stalemate. A draw." };
+  over = a.status === "checkmate" || a.status === "stalemate";
+  say(texts[a.status] + (a.reply ? "  Engine played " + a.reply + "." : ""), a.status === "check");
+  draw();
+}
+
+$("board").addEventListener("click", e => {
+  const el = e.target.closest(".sq");
+  if (!el || busy || over || fen.split(" ")[1] !== mine) return;
+  const sq = el.dataset.sq;
+  const m = sel && legal.find(x => x.slice(0, 4) === sel + sq);
+  if (m) { play(m.slice(0, 4)); return; }
+  sel = legal.some(x => x.slice(0, 2) === sq) ? sq : null;
+  draw();
+});
+
+async function start() {
+  mine = $("side").value; fen = START; sel = null; last = []; over = false;
+  await loadLegal(); say("Your move."); draw();
+  if (mine === "b") play(null);
+}
+$("new").onclick = start;
+$("side").onchange = start;
+start();
+</script>
+</body>
+</html>

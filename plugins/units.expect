@@ -1,0 +1,332 @@
+names none: 
+names one: 1
+names own then child: 1 2 3 4
+names nested: 1 2 3 4
+names not names: 
+names big: 12 345 7
+names zero: 0
+names leading zero: 7
+names none at all: 
+used ok: 
+used repeated: the model did not use each of the 3 quoted texts and numbers of this line exactly once, in order (it used [1, 2, 2, 3]); did you mean a shorter line, or the same line split in two?
+used reordered: the model did not use each of the 3 quoted texts and numbers of this line exactly once, in order (it used [2, 1, 3]); did you mean a shorter line, or the same line split in two?
+used missing: the model did not use each of the 3 quoted texts and numbers of this line exactly once, in order (it used [1, 3]); did you mean a shorter line, or the same line split in two?
+used extra: the model did not use each of the 2 quoted texts and numbers of this line exactly once, in order (it used [1, 2, 3]); did you mean a shorter line, or the same line split in two?
+used none: 
+used one: 
+used none wanted one: the model did not use each of the 1 quoted texts and numbers of this line exactly once, in order (it used []); did you mean a shorter line, or the same line split in two?
+used kids: 
+used kids bad: the model did not use each of the 3 quoted texts and numbers of this line exactly once, in order (it used [1, 3, 2]); did you mean a shorter line, or the same line split in two?
+used twelve: 
+used twelve short: the model did not use each of the 12 quoted texts and numbers of this line exactly once, in order (it used [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]); did you mean a shorter line, or the same line split in two?
+once ok: 
+once repeats: 
+once missing two: the model left out part of this line (its quoted texts or numbers [2, 5] are not used); did you mean a shorter line, or the same line split in two?
+once missing one: the model left out part of this line (its quoted texts or numbers [2] are not used); did you mean a shorter line, or the same line split in two?
+once none: the model left out part of this line (its quoted texts or numbers [1, 2] are not used); did you mean a shorter line, or the same line split in two?
+once zero: 
+once kids: the model left out part of this line (its quoted texts or numbers [3] are not used); did you mean a shorter line, or the same line split in two?
+once twelve: the model left out part of this line (its quoted texts or numbers [2, 3, 4, 5, 6, 7, 8, 9, 10, 11] are not used); did you mean a shorter line, or the same line split in two?
+resolve one:
+U 2 1 0
+v_str log_pop
+x68656c6c6f
+
+resolve plain:
+U 2 1 0
+v_str log_pop
+x6b656570
+
+resolve two:
+U 3 2 0
+v_str v_str reply_text
+x74776f
+x6f6e65
+
+resolve kids:
+U 1 2 1
+d_route
+x474554
+x2f61
+U 2 1 0
+v_str reply_text
+x6869207468657265
+
+resolve repeated:
+U 2 2 0
+v_str v_str
+x616761696e
+x616761696e
+
+resolve empty text:
+U 1 1 0
+v_str
+x
+
+resolve newline:
+U 1 1 0
+v_str
+x610a62
+
+resolve missing:
+! I could not understand this line (the model read a text, number or path number 3 in it, but the line has only 2); did you mean a text in quotes, a number or a path that starts with /?
+
+resolve zero:
+! I could not understand this line (the model read a text, number or path number 0 in it, but the line has only 1); did you mean a text in quotes, a number or a path that starts with /?
+
+resolve none:
+! I could not understand this line (the model read a text, number or path number 1 in it, but the line has only 0); did you mean a text in quotes, a number or a path that starts with /?
+
+resolve missing in kid:
+! I could not understand this line (the model read a text, number or path number 9 in it, but the line has only 1); did you mean a text in quotes, a number or a path that starts with /?
+
+resolve first error wins:
+! I could not understand this line (the model read a text, number or path number 5 in it, but the line has only 1); did you mean a text in quotes, a number or a path that starts with /?
+
+resolve not name:
+U 2 2 0
+v_str v_str
+x0178
+x37
+
+resolve long:
+U 1 1 0
+v_str
+x54686520717569636b2062726f776e20666f78206a756d7073206f76657220746865206c617a7920646f67203031323334353637383954686520717569636b2062726f776e20666f78206a756d7073206f76657220746865206c617a7920646f67203031323334353637383954686520717569636b2062726f776e20666f78206a756d7073206f76657220746865206c617a7920646f672030313233343536373839
+
+resolve two digits:
+U 1 1 0
+v_str
+x743130
+
+resolve no strings:
+U 2 1 0
+v_num log_pop
+x35
+
+asm one:
+U 2 1 0
+v_str log_pop
+x78
+
+asm two flat:
+U 2 1 0
+v_str log_pop
+x78
+U 2 1 0
+v_str log_pop
+x79
+
+asm route body:
+U 1 2 1
+d_route
+x474554
+x2f
+U 2 1 0
+v_str reply_text
+x6869
+
+asm route empty body:
+U 1 2 1
+d_route
+x474554
+x2f
+U 0 0 0
+.
+
+asm body joins:
+U 1 2 1
+d_route
+x474554
+x2f
+U 4 2 0
+v_str reply_text v_str log_pop
+x61
+x62
+
+asm body kid strings:
+U 1 2 1
+d_route
+x474554
+x2f
+U 5 3 0
+status v_str reply_text v_str log_pop
+x343034
+x6e6f
+x7a
+
+asm no body allowed:
+! a line with an indented body does not take one
+
+asm jump:
+! indentation jumps a level
+
+asm starts deep:
+! indentation jumps a level
+
+asm jump later:
+! indentation jumps a level
+
+asm if otherwise:
+U 3 1 1
+v_num c_empty if_then
+x31
+U 2 1 0
+v_str log_pop
+x61
+U 1 0 1
+otherwise_then
+U 2 1 0
+v_str log_pop
+x62
+
+asm if empty:
+U 3 1 1
+v_num c_empty if_then
+x31
+U 0 0 0
+.
+U 2 1 0
+v_str log_pop
+x61
+
+asm nested:
+U 1 2 1
+d_route
+x474554
+x2f
+U 4 1 2
+v_num c_empty if_then otherwise_then
+x31
+U 2 1 0
+v_str reply_text
+x61
+U 2 1 0
+v_str reply_text
+x62
+
+asm repeat:
+U 1 0 2
+repeat_while
+U 3 2 0
+v_held v_num c_less
+x69
+x35
+U 4 2 0
+v_str log_pop v_str log_pop
+x78
+x79
+
+asm repeat empty:
+U 1 0 2
+repeat_while
+U 3 2 0
+v_held v_num c_less
+x69
+x35
+U 0 0 0
+.
+
+asm repeat no cond:
+! a line with an indented body does not take one
+
+asm two routes:
+U 1 2 1
+d_route
+x474554
+x2f
+U 2 1 0
+v_str reply_text
+x61
+U 1 2 1
+d_route
+x474554
+x2f62
+U 2 1 0
+v_str reply_text
+x62
+
+asm kid with kid:
+U 1 2 1
+d_route
+x474554
+x2f
+U 5 2 1
+v_num c_empty if_then v_str reply_text
+x31
+x62
+U 2 1 0
+v_str log_pop
+x61
+
+asm unit with children:
+U 1 2 1
+d_route
+x474554
+x2f
+U 2 1 0
+v_str reply_text
+x6b
+
+asm has child and body:
+! a line with an indented body does not take one
+
+asm bare:
+U 0 0 0
+.
+
+asm bare kids:
+U 1 2 1
+d_route
+x474554
+x2f
+U 2 1 0
+v_str log_pop
+x78
+
+asm three deep:
+U 1 2 1
+d_route
+x474554
+x2f
+U 1 0 2
+repeat_while
+U 3 2 0
+v_held v_num c_less
+x69
+x35
+U 4 2 1
+v_num v_num c_less if_then
+x31
+x32
+U 2 1 0
+v_str log_pop
+x78
+
+asm dedent twice:
+U 1 2 1
+d_route
+x474554
+x2f
+U 3 1 1
+v_num c_empty if_then
+x31
+U 2 1 0
+v_str log_pop
+x61
+U 1 2 1
+d_route
+x474554
+x2f62
+U 0 0 0
+.
+
+asm unit with names:
+U 1 2 1
+d_route
+x474554
+x2f
+U 2 1 0
+v_str reply_text
+x0131
+

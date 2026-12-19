@@ -1,0 +1,199 @@
+# Test of the cache plugin against the Rust shell (the earlier Rust shell's cache.rs). Every wanted value below was produced by that Rust code on the same input
+# (fnv64, LineCache::open and save on a real cache folder, 19 Dec 2026); a case prints "ok NAME" or "bad NAME" and then the two values.
+# The file round trip needs a folder it may write to: `neno test` runs the program in the sandbox, where the working folder is read only, so there a refused write counts as ok and the bytes are not read back; run the built program directly in an empty folder for the full round trip.
+use the cache plugin
+use the crypto plugin
+
+define "same" taking name, got and want
+  if the got is the want
+    join "ok " and the name as line
+    log the line
+  otherwise
+    join "bad " and the name as line
+    log the line
+    log the got
+    log the want
+  give back 1
+
+define "missing check" taking name and v
+  if the v is missing
+    join "ok " and the name as line
+    log the line
+  otherwise
+    join "bad " and the name as line
+    log the line
+  give back 1
+
+define "bits hex" taking bits
+  do "cache.hex16" with the bits as full
+  do "cache.hex" with the full as hx
+  give back the hx
+
+define "unhex" taking digits
+  remember the length of the digits as len
+  calculate the len divided by 2 as n
+  make a buffer of the n bytes as out
+  remember 0 as i
+  repeat while the i is less than the n
+    calculate the i times 2 as j
+    remember the byte at the j of digits as high
+    calculate the j plus 1 as j1
+    remember the byte at the j1 of digits as low
+    do "cache.digit" with the high as hv
+    do "cache.digit" with the low as lv
+    calculate the hv times 16 as bt
+    calculate the bt plus the lv as bt
+    put the byte the bt at the i of out
+    calculate the i plus 1 as i
+  give back the out
+
+define "show" taking buf
+  do "hex of" with the buf as h
+  give back the h
+
+define "fnv hex" taking data
+  do "cache.fnv of" with the data as h
+  do "cache.hex" with the h as hx
+  give back the hx
+
+when the program starts
+  do "fnv hex" with "x" as hx
+  do "same" with "fnv x", the hx and "8f1c907b58eba68" as r
+  do "fnv hex" with "" as hx
+  do "same" with "fnv empty text", the hx and "af64724c8602eb6e" as r
+  do "cache.fnv start" as h0
+  do "cache.hex" with the h0 as hx
+  do "same" with "fnv no parts", the hx and "cbf29ce484222325" as r
+  do "cache.fnv add" with the h0 and "ab" as h1
+  do "cache.fnv add" with the h1 and "c" as h2
+  do "cache.hex" with the h2 as hx
+  do "same" with "fnv ab and c", the hx and "20ba9b3025a8b421" as r
+  do "cache.fnv add" with the h0 and "a" as g1
+  do "cache.fnv add" with the g1 and "bc" as g2
+  do "cache.hex" with the g2 as hx
+  do "same" with "fnv a and bc", the hx and "a0a3542c19b900ab" as r
+  do "fnv hex" with "remember 1 as a" as hx
+  do "same" with "fnv a line", the hx and "6681b280daf714ad" as r
+  make a buffer of 1000 bytes as big
+  for each i from 0 to 999
+    calculate the i times 7 as v
+    calculate the v plus 3 as v
+    calculate the v remainder 251 as v
+    put the byte the v at the i of big
+  do "fnv hex" with the big as hx
+  do "same" with "fnv 1000 bytes", the hx and "ace6a379a9871d3e" as r
+
+  do "cache.hex16" with 31 as hx
+  do "same" with "hex16 of 31", the hx and "000000000000001f" as r
+  do "cache.hex" with "000000000000001f" as hx
+  do "same" with "hex of 31", the hx and "1f" as r
+  do "cache.hex" with "0000000000000000" as hx
+  do "same" with "hex of 0", the hx and "0" as r
+  do "cache.model file" with "000000000000001f" as hx
+  do "same" with "file name", the hx and "lines-000000000000001f.bin" as r
+  do "cache.parse hex" with "1f" as v
+  do "same" with "parse 1f", the v and "000000000000001f" as r
+  do "cache.parse hex" with "+1F" as v
+  do "same" with "parse +1F", the v and "000000000000001f" as r
+  do "cache.parse hex" with "ffffffffffffffff" as v
+  do "same" with "parse the largest", the v and "ffffffffffffffff" as r
+  do "cache.parse hex" with "00000000000000000a" as v
+  do "same" with "parse leading zeros", the v and "000000000000000a" as r
+  do "cache.parse hex" with "10000000000000000" as v
+  do "missing check" with "parse too large" and the v as r
+  do "cache.parse hex" with "" as v
+  do "missing check" with "parse empty" and the v as r
+  do "cache.parse hex" with "xyz" as v
+  do "missing check" with "parse bad digit" and the v as r
+
+  do "unhex" with "0100000062" as five
+  remember the length of the five as pl
+  do "same" with "unhex", the pl and 5 as r
+
+  make a buffer of 0 bytes as tbl
+  do "unhex" with "0700" as t1
+  do "unhex" with "6666663f" as c1
+  do "cache.put" with the tbl, "line two", the t1 and the c1 as tbl
+  do "unhex" with "010002000801" as t2
+  do "unhex" with "0000003f0000803f0000803e" as c2
+  do "cache.put" with the tbl, "line one", the t2 and the c2 as tbl
+  do "unhex" with "2c01ffff" as t3
+  do "unhex" with "6de7fb3d08ac7c3f" as c3
+  do "cache.put" with the tbl, "line", the t3 and the c3 as tbl
+  do "unhex" with "0900" as t4
+  do "unhex" with "cdcccc3d" as c4
+  do "cache.put" with the tbl, "line one", the t4 and the c4 as tbl
+  do "show" with the tbl as hx
+  do "same" with "puts equal the Rust file", the hx and "040000006c696e65020000002c01ffff6de7fb3d08ac7c3f080000006c696e65206f6e65030000000100020008010000003f0000803f0000803e080000006c696e652074776f0100000007006666663f" as r
+  do "cache.count" with the tbl as n
+  do "same" with "count after puts", the n and 3 as r
+
+  do "cache.load" with the tbl as back
+  do "show" with the back as hx
+  do "same" with "load of a sorted file", the hx and "040000006c696e65020000002c01ffff6de7fb3d08ac7c3f080000006c696e65206f6e65030000000100020008010000003f0000803f0000803e080000006c696e652074776f0100000007006666663f" as r
+  do "cache.find" with the back and "line one" as at
+  do "cache.toks of" with the back and the at as k
+  do "same" with "tokens of line one", the k and 3 as r
+  do "cache.tok" with the back, the at and 2 as tk
+  do "same" with "token 2 of line one", the tk and 264 as r
+  do "cache.conf bits" with the back, the at and 1 as bits
+  do "bits hex" with the bits as hx
+  do "same" with "confidence bits of token 1", the hx and "3f800000" as r
+  do "cache.conf bits" with the back, the at and 2 as bits
+  do "bits hex" with the bits as hx
+  do "same" with "confidence bits of token 2", the hx and "3e800000" as r
+  do "cache.find" with the back and "line one!" as at
+  do "missing check" with "find of a key that is not there" and the at as r
+  do "cache.find" with the back and "lin" as at
+  do "missing check" with "find of a start of a key" and the at as r
+
+  remember the length of the tbl as whole
+  remember 0 as cut
+  remember 0 as worst
+  remember 0 as bad
+  repeat while the cut is less than the whole
+    make a buffer of the cut bytes as piece
+    do "cache.copy" with the tbl, 0, the cut, the piece and 0 as r
+    do "cache.load" with the piece as got
+    do "cache.count" with the got as n
+    remember the length of the got as gl
+    if the n is more than 3
+      remember 1 as bad
+    if the gl is more than the cut
+      remember 1 as bad
+    calculate the cut plus 1 as cut
+  do "same" with "a file cut anywhere keeps whole entries", the bad and 0 as r
+  do "cache.load" with the tbl as full
+  do "cache.count" with the full as n
+  do "same" with "the whole file is all three", the n and 3 as r
+
+  do "unhex" with "010000006202000000010002000000003f0000803e01000000610100000003000000803f01000000620100000004000000403f020000007a7a03000000050006000700cdcccc3dcdcc4c" as raw
+  do "cache.load" with the raw as loaded
+  do "cache.count" with the loaded as n
+  do "same" with "unsorted file with a repeated key and a torn tail: count", the n and 2 as r
+  do "unhex" with "03" as t5
+  do "unhex" with "0000003f" as c5
+  do "unhex" with "0800" as t6
+  do "cache.put" with the loaded, "c", the t6 and the c5 as loaded
+  do "show" with the loaded as hx
+  do "same" with "that file saved again equals the Rust file", the hx and "01000000610100000003000000803f01000000620100000004000000403f01000000630100000008000000003f" as r
+
+  do "cache.write file" with "c1-cache.bin" and the tbl as w
+  remember the w as wl
+  if the wl is less than 0
+    remember 0 as wl
+  do "same" with "write file gives 0 (or is refused where the folder is read only)", the wl and 0 as r
+  do "cache.read file" with "c1-cache.bin" as got
+  if the w is not 0
+    remember the tbl as got
+  do "show" with the got as hx
+  do "same" with "read file gives the same bytes", the hx and "040000006c696e65020000002c01ffff6de7fb3d08ac7c3f080000006c696e65206f6e65030000000100020008010000003f0000803f0000803e080000006c696e652074776f0100000007006666663f" as r
+  do "cache.write file" with "c1-cache.bin" and the raw as w
+  do "cache.read file" with "c1-cache.bin" as got
+  if the w is not 0
+    remember the raw as got
+  remember the length of the got as gl
+  remember the length of the raw as rl
+  do "same" with "a second write replaces the file", the gl and the rl as r
+  do "cache.read file" with "c1-no-such-file.bin" as got
+  do "missing check" with "read of a missing file" and the got as r

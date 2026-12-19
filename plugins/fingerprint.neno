@@ -1,0 +1,640 @@
+# fingerprint: the picture of a model file, for the hidden command `neno fingerprint`. Written in Neno: no C, no Rust, no assembly, no Python.
+# Phrases: "fingerprint.render" with the model file name and the version text: reads the model file, draws the logo from its weights in 64 x 32 terminal cells (half blocks, 24 bit colour) into the buffer fp_out and gives back
+#   how many bytes it holds (0 when the file cannot be read or is not a model file); "fingerprint.draw" with the same two values: render, then write the bytes to standard output.
+# The rule is integers only and is the same as the logo tool: the bytes written equal `logo.py --terminal MODEL VERSION`.
+#   1. the weights are the float32 words after the 27 byte header; the seed is the first 8 bytes of the sha256 of the whole file, little endian (0 becomes 1);
+#   2. the words are shuffled in place with xorshift64 (13, 7, 17), kept as two halves of 32 bits (lo = bytes 0 to 3 of the sha256, hi = bytes 4 to 7), and Fisher-Yates from the end: for i from n minus 1 down to 1, j is hi of the next state remainder i plus 1, swap word i and word j;
+#   3. pixel p = y times side plus x (side = the smallest whole number with side times side at least n) takes the shuffled word p, and 0 after the last; its size is |w| times 65536 cut at 65535, scaled so that the 97th percentile is 1024;
+#   4. the stencil (card, ring, N, two cream bars) is tested with whole numbers on the pixel centre; the colour is the base colour plus the weight, as in logo.py; the cell is the mean of its pixels.
+# Limits: a model file up to 8 MB. A weight is only read, never written, except by the shuffle of the copy this phrase reads.
+use the system plugin
+use the crypto plugin
+
+make a buffer of 64 bytes as fp_st
+make a buffer of 262144 bytes as fp_hist
+make a buffer of 200000 bytes as fp_out
+make a buffer of 16384 bytes as fp_blk
+make a buffer of 80 bytes as fp_tab
+
+# whole numbers of 4 bytes in a buffer, little endian
+define "fp.get" taking buf and spot
+  remember the byte at the spot of buf as b0
+  calculate the spot plus 1 as s1
+  remember the byte at the s1 of buf as b1
+  calculate the spot plus 2 as s2
+  remember the byte at the s2 of buf as b2
+  calculate the spot plus 3 as s3
+  remember the byte at the s3 of buf as b3
+  calculate the b3 times 256 as v
+  calculate the v plus the b2 as v
+  calculate the v times 256 as v
+  calculate the v plus the b1 as v
+  calculate the v times 256 as v
+  calculate the v plus the b0 as v
+  give back the v
+
+define "fp.put" taking buf, spot and v
+  calculate the v and bits 255 as b0
+  put the byte the b0 at the spot of buf
+  calculate the v shifted right by 8 as t
+  calculate the t and bits 255 as b1
+  calculate the spot plus 1 as s1
+  put the byte the b1 at the s1 of buf
+  calculate the v shifted right by 16 as t
+  calculate the t and bits 255 as b2
+  calculate the spot plus 2 as s2
+  put the byte the b2 at the s2 of buf
+  calculate the v shifted right by 24 as t
+  calculate the t and bits 255 as b3
+  calculate the spot plus 3 as s3
+  put the byte the b3 at the s3 of buf
+  give back 1
+
+# the held values live in fp_st: slot 0 how many weights, 1 side, 2 scale, 3 reciprocal, 4 where the next output byte goes, 5 to 7 red green blue of a pixel
+define "fp.slot" taking which
+  calculate the which times 4 as spot
+  do "fp.get" with the fp_st and the spot as v
+  give back the v
+
+define "fp.setslot" taking which and v
+  calculate the which times 4 as spot
+  do "fp.put" with the fp_st, the spot and the v as done
+  give back 1
+
+# the shapes of the stencil, 5 values of 2 bytes each, as 4 hex digits: rounded boxes (centre x, centre y, half width, half height, radius) for the card, the ring outside, the ring inside and two cream bars,
+# then three round ended lines (x and y of both ends, radius) for the N
+define "fp.table" taking unused
+  remember "010001000100010000700100010000e800e800600100010000e200e2005a015a0096001a0024000e015a00ec001a0024000e00a6017400a6008c001a00a6008c015a0174001a015a0138015a0174001a" as digits
+  for each i from 0 to 79
+    calculate the i times 2 as j
+    do "sha.digit value" with the byte at the j of digits as high
+    calculate the j plus 1 as j1
+    do "sha.digit value" with the byte at the j1 of digits as low
+    calculate the high times 16 as bt
+    calculate the bt plus the low as bt
+    put the byte the bt at the i of fp_tab
+  give back 1
+
+define "fp.val" taking which
+  calculate the which times 2 as spot
+  remember the byte at the spot of fp_tab as high
+  calculate the spot plus 1 as s1
+  remember the byte at the s1 of fp_tab as low
+  calculate the high times 256 as v
+  calculate the v plus the low as v
+  give back the v
+
+define "fp.abs" taking v
+  if the v is less than 0
+    calculate 0 minus the v as w
+    give back the w
+  give back the v
+
+# 1 when the point (u, v) is inside the rounded box number shape; k is 2 times side
+define "fp.box" taking u, v, shape and k
+  calculate the shape times 5 as base
+  do "fp.val" with the base as cx
+  calculate the base plus 1 as b1
+  do "fp.val" with the b1 as cy
+  calculate the base plus 2 as b2
+  do "fp.val" with the b2 as hw
+  calculate the base plus 3 as b3
+  do "fp.val" with the b3 as hh
+  calculate the base plus 4 as b4
+  do "fp.val" with the b4 as rr
+  calculate the cx times the k as ox
+  calculate the u minus the ox as dx
+  do "fp.abs" with the dx as dx
+  calculate the hw minus the rr as inner
+  calculate the inner times the k as inner
+  calculate the dx minus the inner as ex
+  if the ex is less than 0, calculate 0 plus 0 as ex
+  calculate the cy times the k as oy
+  calculate the v minus the oy as dy
+  do "fp.abs" with the dy as dy
+  calculate the hh minus the rr as inner
+  calculate the inner times the k as inner
+  calculate the dy minus the inner as ey
+  if the ey is less than 0, calculate 0 plus 0 as ey
+  calculate the ex times the ex as sq
+  calculate the ey times the ey as sy
+  calculate the sq plus the sy as sq
+  calculate the rr times the k as rk
+  calculate the rk times the rk as lim
+  calculate the lim plus 1 as lim
+  if the sq is less than the lim, give back 1
+  give back 0
+
+# 1 when the point (u, v) is within the radius of the line number shape (a round ended line); k is 2 times side
+define "fp.line" taking u, v, shape and k
+  calculate the shape times 5 as base
+  do "fp.val" with the base as ax
+  calculate the base plus 1 as b1
+  do "fp.val" with the b1 as ay
+  calculate the base plus 2 as b2
+  do "fp.val" with the b2 as bx
+  calculate the base plus 3 as b3
+  do "fp.val" with the b3 as by
+  calculate the base plus 4 as b4
+  do "fp.val" with the b4 as rr
+  calculate the ax times the k as ox
+  calculate the u minus the ox as px
+  calculate the ay times the k as oy
+  calculate the v minus the oy as py
+  calculate the bx minus the ax as dx
+  calculate the by minus the ay as dy
+  calculate the dx times the dx as len2
+  calculate the dy times the dy as sy
+  calculate the len2 plus the sy as len2
+  calculate the px times the dx as dot
+  calculate the py times the dy as sy
+  calculate the dot plus the sy as dot
+  calculate the rr times the k as rk
+  calculate the rk times the rk as lim
+  calculate the lim plus 1 as lim
+  if the dot is less than 1
+    calculate the px times the px as sq
+    calculate the py times the py as sy
+    calculate the sq plus the sy as sq
+    if the sq is less than the lim, give back 1
+    give back 0
+  calculate the len2 times the k as far
+  calculate the far minus 1 as farm
+  if the dot is more than the farm
+    calculate the dx times the k as qx
+    calculate the px minus the qx as qx
+    calculate the dy times the k as qy
+    calculate the py minus the qy as qy
+    calculate the qx times the qx as sq
+    calculate the qy times the qy as sy
+    calculate the sq plus the sy as sq
+    if the sq is less than the lim, give back 1
+    give back 0
+  calculate the px times the dy as cr
+  calculate the py times the dx as sy
+  calculate the cr minus the sy as cr
+  do "fp.abs" with the cr as cr
+  calculate the rk times 300 as cut
+  if the cr is more than the cut, give back 0
+  calculate the cr times the cr as sq
+  calculate the rk times the rk as top
+  calculate the top times the len2 as top
+  calculate the top plus 1 as top
+  if the sq is less than the top, give back 1
+  give back 0
+
+# the size of a float32 word: |w| times 65536 rounded down and cut at 65535
+define "fp.size" taking word
+  calculate the word shifted right by 23 as e
+  calculate the e and bits 255 as e
+  if the e is more than 133, give back 65535
+  if the e is 0, give back 0
+  calculate the word and bits 0x7FFFFF as m
+  calculate the m or bits 0x800000 as m
+  calculate 134 minus the e as sh
+  if the sh is more than 31, give back 0
+  calculate the m shifted right by the sh as q
+  if the q is more than 65535, give back 65535
+  give back the q
+
+# colour of pixel (x, y): puts red, green, blue in slots 5 to 7 and gives back 1 inside the card, 0 outside it
+define "fp.pixel" taking x, y and data
+  do "fp.slot" with 1 as side
+  calculate the side times 2 as k
+  calculate the x times 2 as ux
+  calculate the ux plus 1 as ux
+  calculate the ux times 512 as ux
+  calculate the y times 2 as uy
+  calculate the uy plus 1 as uy
+  calculate the uy times 512 as uy
+  do "fp.box" with the ux, the uy, 0 and the k as card
+  if the card is 0, give back 0
+  do "fp.slot" with 0 as n
+  do "fp.slot" with 2 as scale
+  do "fp.slot" with 3 as rec
+  calculate the y times the side as p
+  calculate the p plus the x as p
+  remember 0 as pos
+  remember 0 as neg
+  if the p is less than the n
+    calculate the p times 4 as w
+    calculate the w plus 27 as w
+    do "fp.get" with the data and the w as word
+    do "fp.size" with the word as q
+    if the q is more than the scale, calculate the scale plus 0 as q
+    calculate the q times the rec as q
+    calculate the q shifted right by 20 as q
+    calculate the word shifted right by 31 as sg
+    if the sg is 1
+      calculate the q plus 0 as neg
+    otherwise
+      calculate the q plus 0 as pos
+  calculate the pos times 45 as t
+  calculate the t shifted right by 10 as t
+  calculate the t plus 21 as red
+  calculate the pos times 20 as t
+  calculate the t shifted right by 10 as t
+  calculate the t plus 19 as green
+  calculate the neg times 40 as t
+  calculate the t shifted right by 10 as t
+  calculate the t plus 15 as blue
+  remember 0 as amount
+  remember 0 as br
+  remember 0 as bg
+  remember 0 as bb
+  calculate the k times 140 as gx0
+  calculate the gx0 minus 1 as gx0
+  calculate the k times 372 as gx1
+  calculate the gx1 plus 1 as gx1
+  calculate the k times 114 as gy0
+  calculate the gy0 minus 1 as gy0
+  calculate the k times 398 as gy1
+  calculate the gy1 plus 1 as gy1
+  remember 0 as cream
+  remember 0 as orange
+  if the ux is more than the gx0 and the ux is less than the gx1 and the uy is more than the gy0 and the uy is less than the gy1
+    do "fp.box" with the ux, the uy, 3 and the k as c1
+    do "fp.box" with the ux, the uy, 4 and the k as c2
+    calculate the c1 plus the c2 as cream
+    do "fp.line" with the ux, the uy, 5 and the k as l1
+    do "fp.line" with the ux, the uy, 6 and the k as l2
+    do "fp.line" with the ux, the uy, 7 and the k as l3
+    calculate the l1 plus the l2 as orange
+    calculate the orange plus the l3 as orange
+  do "fp.box" with the ux, the uy, 1 and the k as r1
+  do "fp.box" with the ux, the uy, 2 and the k as r2
+  if the cream is more than 0
+    calculate 72 plus 0 as amount
+    calculate 246 plus 0 as br
+    calculate 241 plus 0 as bg
+    calculate 231 plus 0 as bb
+  otherwise
+    if the orange is more than 0
+      calculate 225 plus 0 as amount
+      calculate 255 plus 0 as br
+      calculate 90 plus 0 as bg
+      calculate 31 plus 0 as bb
+    otherwise
+      if the r1 is 1 and the r2 is 0
+        calculate 614 plus 0 as amount
+        calculate 120 plus 0 as br
+        calculate 48 plus 0 as bg
+        calculate 22 plus 0 as bb
+  if the amount is more than 0
+    calculate the amount times the pos as up
+    calculate the amount times the neg as down
+    calculate 1048576 plus the up as f
+    calculate the f minus the down as f
+    calculate the br times the f as red
+    calculate the red shifted right by 20 as red
+    if the red is more than 255, calculate 255 plus 0 as red
+    calculate the bg times the f as green
+    calculate the green shifted right by 20 as green
+    if the green is more than 255, calculate 255 plus 0 as green
+    calculate the bb times the f as blue
+    calculate the blue shifted right by 20 as blue
+    if the blue is more than 255, calculate 255 plus 0 as blue
+  do "fp.setslot" with 5 and the red as done
+  do "fp.setslot" with 6 and the green as done
+  do "fp.setslot" with 7 and the blue as done
+  give back 1
+
+# floor of sum divided by count, as the biggest m up to 255 with m times count not above sum
+define "fp.mean" taking sum and count
+  remember 0 as m
+  for each b from 0 to 7
+    calculate 7 minus the b as sh
+    calculate 1 shifted left by the sh as bitv
+    calculate the m plus the bitv as cand
+    calculate the cand times the count as prod
+    calculate the sum plus 1 as lim
+    if the prod is less than the lim, calculate the cand plus 0 as m
+  give back the m
+
+# the size and the percentile: how many weights, the side, the scale (size at the 97th percentile, at least 1) and the reciprocal (2 to the 30th over the scale, found bit by bit)
+define "fp.scale" taking data and n
+  for each i from 0 to 65535
+    calculate the i times 4 as spot
+    do "fp.put" with the fp_hist, the spot and 0 as done
+  calculate the n minus 1 as last
+  for each i from 0 to the last
+    calculate the i times 4 as w
+    calculate the w plus 27 as w
+    do "fp.get" with the data and the w as word
+    do "fp.size" with the word as q
+    calculate the q times 4 as spot
+    do "fp.get" with the fp_hist and the spot as c
+    calculate the c plus 1 as c
+    do "fp.put" with the fp_hist, the spot and the c as done
+  calculate the n times 97 as need
+  calculate the need minus 1 as needm
+  remember 0 as cum
+  remember 0 as t
+  remember 0 as found
+  repeat while the found is 0
+    calculate the t times 4 as spot
+    do "fp.get" with the fp_hist and the spot as c
+    calculate the cum plus the c as cum
+    calculate the cum times 100 as seen
+    if the seen is more than the needm
+      calculate 1 plus 0 as found
+    if the t is 65535
+      calculate 1 plus 0 as found
+    if the found is 0
+      calculate the t plus 1 as t
+  if the t is less than 1, calculate 1 plus 0 as t
+  remember 0 as rec
+  for each b from 0 to 30
+    calculate 30 minus the b as sh
+    calculate 1 shifted left by the sh as bitv
+    calculate the rec plus the bitv as cand
+    calculate the cand times the t as prod
+    if the prod is less than 1073741825, calculate the cand plus 0 as rec
+  do "fp.setslot" with 2 and the t as done
+  do "fp.setslot" with 3 and the rec as done
+  give back 1
+
+# the shuffle, in place, of the n words that follow the 27 byte header; the state is two halves of 32 bits (a number here may not pass 63 bits): lo and hi
+define "fp.shuffle" taking data, n, lo and hi
+  remember the lo as xl
+  remember the hi as xh
+  calculate the n minus 1 as i
+  repeat while the i is more than 0
+    calculate the xl shifted left by 13 as tl
+    calculate the tl and bits 0xFFFFFFFF as tl
+    calculate the xh shifted left by 13 as th
+    calculate the xl shifted right by 19 as t2
+    calculate the th or bits the t2 as th
+    calculate the th and bits 0xFFFFFFFF as th
+    calculate the xh xor bits the th as xh
+    calculate the xl xor bits the tl as xl
+    calculate the xl shifted right by 7 as tl
+    calculate the xh shifted left by 25 as t2
+    calculate the t2 and bits 0xFFFFFFFF as t2
+    calculate the tl or bits the t2 as tl
+    calculate the xh shifted right by 7 as th
+    calculate the xl xor bits the tl as xl
+    calculate the xh xor bits the th as xh
+    calculate the xl shifted left by 17 as tl
+    calculate the tl and bits 0xFFFFFFFF as tl
+    calculate the xh shifted left by 17 as th
+    calculate the xl shifted right by 15 as t2
+    calculate the th or bits the t2 as th
+    calculate the th and bits 0xFFFFFFFF as th
+    calculate the xh xor bits the th as xh
+    calculate the xl xor bits the tl as xl
+    calculate the xh plus 0 as t
+    calculate the i plus 1 as m
+    calculate the t remainder the m as j
+    calculate the i times 4 as oi
+    calculate the oi plus 27 as oi
+    calculate the j times 4 as oj
+    calculate the oj plus 27 as oj
+    for each k from 0 to 3
+      calculate the oi plus the k as pi
+      calculate the oj plus the k as pj
+      remember the byte at the pi of data as bi
+      remember the byte at the pj of data as bj
+      put the byte the bj at the pi of data
+      put the byte the bi at the pj of data
+    calculate the i minus 1 as i
+  give back 1
+
+# fp_out gets one byte
+define "fp.byte" taking v
+  do "fp.slot" with 4 as spot
+  put the byte the v at the spot of fp_out
+  calculate the spot plus 1 as spot
+  do "fp.setslot" with 4 and the spot as done
+  give back 1
+
+define "fp.text" taking text
+  remember the length of the text as len
+  calculate the len minus 1 as last
+  for each i from 0 to the last
+    remember the byte at the i of text as c
+    do "fp.byte" with the c as done
+  give back 1
+
+# a whole number from 0 to 255 as digits
+define "fp.dec" taking v
+  remember the v as r
+  remember 0 as hc
+  repeat while the r is more than 99
+    calculate the r minus 100 as r
+    calculate the hc plus 1 as hc
+  remember 0 as tc
+  repeat while the r is more than 9
+    calculate the r minus 10 as r
+    calculate the tc plus 1 as tc
+  if the hc is more than 0
+    calculate 48 plus the hc as ch
+    do "fp.byte" with the ch as done
+  if the hc is more than 0 or the tc is more than 0
+    calculate 48 plus the tc as ch
+    do "fp.byte" with the ch as done
+  calculate 48 plus the r as ch
+  do "fp.byte" with the ch as done
+  give back 1
+
+# red;green;blue of the block that starts at spot of fp_blk (the flag byte is first)
+define "fp.rgb" taking spot
+  calculate the spot plus 1 as s1
+  remember the byte at the s1 of fp_blk as r
+  calculate the spot plus 2 as s2
+  remember the byte at the s2 of fp_blk as g
+  calculate the spot plus 3 as s3
+  remember the byte at the s3 of fp_blk as b
+  do "fp.dec" with the r as done
+  do "fp.byte" with 59 as done
+  do "fp.dec" with the g as done
+  do "fp.byte" with 59 as done
+  do "fp.dec" with the b as done
+  give back 1
+
+# the half block as its 3 utf 8 bytes: 128 is the upper half, 132 the lower half
+define "fp.half" taking last
+  do "fp.byte" with 226 as done
+  do "fp.byte" with 150 as done
+  do "fp.byte" with the last as done
+  give back 1
+
+define "fingerprint.render" taking model and version
+  do "sys.cstring" with the model as zname
+  do "sys.here" with 0 as here
+  ask the system for call 56 with the here, the zname, 0 and 0 as fd
+  if the fd is less than 0, give back 0
+  make a buffer of 0 bytes as data
+  make a buffer of 1048576 bytes as chunk
+  remember 0 as done
+  remember 1 as going
+  repeat while the going is 1
+    ask the system for call 63 with the fd, the chunk and 1048576 as got
+    if the got is less than 1
+      calculate 0 plus 0 as going
+    otherwise
+      calculate the done plus the got as total
+      make a buffer of the total bytes as grown
+      if the done is more than 0
+        copy the done bytes from 0 of data to 0 of grown
+      copy the got bytes from 0 of chunk to the done of grown
+      remember the grown as data
+      calculate the total plus 0 as done
+  ask the system for call 57 with the fd as closed
+  calculate the done minus 27 as rest
+  if the rest is less than 4, give back 0
+  calculate the rest remainder 4 as odd
+  if the odd is more than 0, give back 0
+  if the done is more than 8388608, give back 0
+  calculate the rest shifted right by 2 as n
+  do "sha256 of" with the data as digest
+  do "hex of" with the digest as hex
+  remember the byte at 0 of digest as d0
+  remember the byte at 1 of digest as d1
+  remember the byte at 2 of digest as d2
+  remember the byte at 3 of digest as d3
+  remember the byte at 4 of digest as d4
+  remember the byte at 5 of digest as d5
+  remember the byte at 6 of digest as d6
+  remember the byte at 7 of digest as d7
+  calculate the d3 times 256 as lo
+  calculate the lo plus the d2 as lo
+  calculate the lo times 256 as lo
+  calculate the lo plus the d1 as lo
+  calculate the lo times 256 as lo
+  calculate the lo plus the d0 as lo
+  calculate the d7 times 256 as hi
+  calculate the hi plus the d6 as hi
+  calculate the hi times 256 as hi
+  calculate the hi plus the d5 as hi
+  calculate the hi times 256 as hi
+  calculate the hi plus the d4 as hi
+  calculate the lo plus the hi as both
+  if the both is 0, calculate 1 plus 0 as lo
+  do "fp.table" with 0 as done
+  do "fp.setslot" with 0 and the n as done
+  calculate 1 plus 0 as side
+  calculate the side times the side as sq
+  repeat while the sq is less than the n
+    calculate the side plus 1 as side
+    calculate the side times the side as sq
+  do "fp.setslot" with 1 and the side as done
+  do "fp.shuffle" with the data, the n, the lo and the hi as done
+  do "fp.scale" with the data and the n as done
+  for each by from 0 to 63
+    calculate the by times the side as y0
+    calculate the y0 shifted right by 6 as y0
+    calculate the by plus 1 as nb
+    calculate the nb times the side as y1
+    calculate the y1 shifted right by 6 as y1
+    for each bx from 0 to 63
+      calculate the bx times the side as x0
+      calculate the x0 shifted right by 6 as x0
+      calculate the bx plus 1 as nx
+      calculate the nx times the side as x1
+      calculate the x1 shifted right by 6 as x1
+      remember 0 as sr
+      remember 0 as sg
+      remember 0 as sb
+      remember 0 as cnt
+      remember the y0 as y
+      repeat while the y is less than the y1
+        remember the x0 as x
+        repeat while the x is less than the x1
+          do "fp.pixel" with the x, the y and the data as inside
+          if the inside is 1
+            do "fp.slot" with 5 as r
+            do "fp.slot" with 6 as g
+            do "fp.slot" with 7 as b
+            calculate the sr plus the r as sr
+            calculate the sg plus the g as sg
+            calculate the sb plus the b as sb
+            calculate the cnt plus 1 as cnt
+          calculate the x plus 1 as x
+        calculate the y plus 1 as y
+      calculate the by times 64 as cell
+      calculate the cell plus the bx as cell
+      calculate the cell times 4 as spot
+      if the cnt is 0
+        put the byte 0 at the spot of fp_blk
+      otherwise
+        do "fp.mean" with the sr and the cnt as mr
+        do "fp.mean" with the sg and the cnt as mg
+        do "fp.mean" with the sb and the cnt as mb
+        put the byte 1 at the spot of fp_blk
+        calculate the spot plus 1 as s1
+        put the byte the mr at the s1 of fp_blk
+        calculate the spot plus 2 as s2
+        put the byte the mg at the s2 of fp_blk
+        calculate the spot plus 3 as s3
+        put the byte the mb at the s3 of fp_blk
+  do "fp.setslot" with 4 and 0 as done
+  for each row from 0 to 31
+    for each col from 0 to 63
+      calculate the row times 2 as ur
+      calculate the ur times 64 as up
+      calculate the up plus the col as up
+      calculate the up times 4 as up
+      calculate the up plus 256 as lo
+      remember the byte at the up of fp_blk as fu
+      remember the byte at the lo of fp_blk as fl
+      if the fu is 1 and the fl is 1
+        do "fp.byte" with 27 as done
+        do "fp.text" with "[38;2;" as done
+        do "fp.rgb" with the up as done
+        do "fp.text" with ";48;2;" as done
+        do "fp.rgb" with the lo as done
+        do "fp.text" with "m" as done
+        do "fp.half" with 128 as done
+      if the fu is 1 and the fl is 0
+        do "fp.byte" with 27 as done
+        do "fp.text" with "[0;38;2;" as done
+        do "fp.rgb" with the up as done
+        do "fp.text" with "m" as done
+        do "fp.half" with 128 as done
+      if the fu is 0 and the fl is 1
+        do "fp.byte" with 27 as done
+        do "fp.text" with "[0;38;2;" as done
+        do "fp.rgb" with the lo as done
+        do "fp.text" with "m" as done
+        do "fp.half" with 132 as done
+      if the fu is 0 and the fl is 0
+        do "fp.byte" with 27 as done
+        do "fp.text" with "[0m " as done
+    do "fp.byte" with 27 as done
+    do "fp.text" with "[0m" as done
+    do "fp.byte" with 10 as done
+  do "fp.text" with "neno " as done
+  do "fp.text" with the version as done
+  do "fp.text" with "  model " as done
+  for each i from 0 to 11
+    remember the byte at the i of hex as c
+    do "fp.byte" with the c as done
+  do "fp.byte" with 10 as done
+  do "fp.slot" with 4 as size
+  give back the size
+
+define "fingerprint.draw" taking model and version
+  do "fingerprint.render" with the model and the version as size
+  if the size is 0, give back 0
+  remember 0 as done
+  remember 1 as going
+  repeat while the going is 1
+    calculate the size minus the done as rest
+    make a buffer of the rest bytes as tail
+    copy the rest bytes from the done of fp_out to 0 of tail
+    ask the system for call 64 with 1, the tail and the rest as put
+    if the put is less than 1
+      calculate 0 plus 0 as going
+    otherwise
+      calculate the done plus the put as done
+      calculate the size minus the done as left
+      if the left is less than 1
+        calculate 0 plus 0 as going
+  give back the done
+
+# the bytes of the last picture as a buffer of exactly size bytes (size is what "fingerprint.render" gave back)
+define "fingerprint.bytes" taking size
+  make a buffer of the size bytes as pic
+  copy the size bytes from 0 of fp_out to 0 of pic
+  give back the pic

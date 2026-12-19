@@ -1,0 +1,397 @@
+# release build (item Z1): the release path written in Neno. It replaces the earlier Rust build step of tools/release/bundle.sh and dist.sh: the programs `neno`, `neno-build` and `neno-engine`
+# of a release are built by Neno, three times over, and the three builds must be the same bytes (the fixed point):
+#   stage 1: stage 0 (an earlier Neno `neno`, or the Rust one while it is still there) builds SOURCE (the command front end, neno.neno) and TOOL (the build tool, plugins/build.neno) for every target.
+#   stage 2: the stage 1 program of the host target builds them again for every target, COLD: an empty home folder, so every line is read by the engine. The readings it makes (the line cache) are kept in --readings.
+#   stage 3: the stage 2 program builds them once more, WARM: a home folder that holds only those readings.
+# The stage 1, 2 and 3 files of every target must have the same sha256; cold and warm must give the same file (the model is greedy and deterministic, so a reading can be kept). A Mac signs a file with its name in the
+# signature, so every stage writes the same file names (OUT/N/TARGET/neno), only the folder differs.
+# STAND IN that is left: the engine program (--engine) is made by tools/native/machwrite.py (the released model misreads its `sum of` lines). The link step is built in (`neno link`, plugins/linkcmd.neno): no stage 0 link program.
+# Usage: build --out DIR --stage0 PATH --model M.nmw --plugins DIR --engine PATH [--engines DIR] --host TARGET --target TARGET [--target TARGET ...] [--source neno.neno] [--tool plugins/build.neno] [--readings FILE] [--keep N]
+#   --keep N: the stages that are run, 2 or 3 (default 3).   The files of the release: OUT/release/TARGET/bin/{neno,neno-build,neno-engine} (the engine is copied from --engines DIR/engine-TARGET when --engines is given, else from --engine, which is then the engine of every target: give it for one target only; the engine of a target that has no file in DIR makes the pack fail, so a bundle never holds another target's engine).
+# The output of every build goes to OUT/N/TARGET/log-neno.txt and log-build.txt. It prints one line per target and stage (sha256, seconds) and `fixed point TARGET: equal` or `fixed point TARGET: DIFFERENT`; the exit code is 0 when every target is equal.
+use the args plugin
+use the bytes plugin
+use the cache plugin
+use the crypto plugin
+use the files plugin
+use the modelio plugin
+use the proc plugin
+use the system plugin
+use the lift plugin
+use the abi plugin
+
+make a buffer of 64 bytes as rl_st
+
+define "rl.say" taking text
+  log the text
+  give back 0
+
+# microseconds since 1970
+define "rl.now" taking unused
+  make a buffer of 16 bytes as tv
+  ask the system for call 169 with the tv and 0 as r
+  do "files.get" with the tv, 0 and 8 as secs
+  do "files.get" with the tv, 8 and 4 as usec
+  calculate the secs times 1000000 as us
+  calculate the us plus the usec as us
+  give back the us
+
+# whole seconds between two clock readings, rounded
+define "rl.seconds" taking t0 and t1
+  calculate the t1 minus the t0 as us
+  calculate the us plus 500000 as us
+  do "modelio.quotient" with the us and 1000000 as s
+  do "lift.decimal" with the s as text
+  give back the text
+
+# the number of lines in a list (one entry per line)
+define "rl.count" taking list
+  remember the length of the list as len
+  if the len is 0, give back 0
+  remember 1 as n
+  calculate the len minus 1 as last
+  for each i from 0 to the last
+    if the byte at the i of list is 10
+      calculate the n plus 1 as n
+  give back the n
+
+# entry k (from 0) of the list, or the unset
+define "rl.nth" taking list and k
+  remember the length of the list as len
+  remember 0 as at
+  remember 0 as n
+  remember 0 as i
+  repeat while the i is less than the len
+    if the byte at the i of list is 10
+      if the n is the k
+        do "part of" with the list, the at and the i as piece
+        give back the piece
+      calculate the n plus 1 as n
+      calculate the i plus 1 as at
+    calculate the i plus 1 as i
+  if the len is 0, give back the unset
+  if the n is the k
+    do "part of" with the list, the at and the len as piece
+    give back the piece
+  give back the unset
+
+# sha256 of a file as hex text, or the word missing
+define "rl.hash" taking fname
+  do "cache.read file" with the fname as data
+  if the data is missing, give back "missing"
+  do "sha256 of" with the data as digest
+  do "hex of" with the digest as hex
+  give back the hex
+
+# a program run with extra environment: the system's env program starts it. vars is one NAME=value per line, rest is the program and its arguments, one per line
+define "rl.openw" taking fname
+  do "sys.cstring" with the fname as zname
+  do "cache.cwd" as here
+  do "sys.write flags" with 0 as wf
+  ask the system for call 56 with the here, the zname, the wf and 420 as fd
+  give back the fd
+
+# (the output of the program goes to the log file: a build prints one line per source line, so a release run prints millions of bytes, which a reader that joins them one chunk at a time cannot hold)
+define "rl.run" taking vars, rest and logpath
+  do "join of" with the vars and "\n" as list
+  do "join of" with the list and the rest as list
+  do "rl.openw" with the logpath as fdout
+  do "proc.spawn" with "/usr/bin/env", the list, 0 and the fdout as pid
+  ask the system for call 57 with the fdout as closed
+  if the pid is less than 1, give back 127
+  do "proc.wait" with the pid as code
+  give back the code
+
+# one build: the runner (a Neno neno or stage 0) builds the source for the target into the file
+define "rl.build" taking vars, runner, source, fname, target, model, plugins and logpath
+  do "join of" with the runner and "\nbuild\n" as rest
+  do "join of" with the rest and the source as rest
+  do "join of" with the rest and "\n-o\n" as rest
+  do "join of" with the rest and the fname as rest
+  do "join of" with the rest and "\n--target\n" as rest
+  do "join of" with the rest and the target as rest
+  do "join of" with the rest and "\n--model\n" as rest
+  do "join of" with the rest and the model as rest
+  do "join of" with the rest and "\n--plugins\n" as rest
+  do "join of" with the rest and the plugins as rest
+  do "join of" with the rest and "\n--yes" as rest
+  do "rl.run" with the vars, the rest and the logpath as code
+  give back the code
+
+# the lock file that a build writes next to its source is removed when it was not there before
+define "rl.unlock" taking source and before
+  if the before is 1, give back 0
+  do "join of" with the source and ".lock" as lockname
+  do "files.remove file" with the lockname as gone
+  give back 0
+
+# stage n for every target: the runner builds the front end and the build tool into OUT/n/TARGET/. Gives the number of builds that failed.
+define "rl.stage" taking n, runner, vars, out, targets, source, tool, model, plugins
+  do "lift.decimal" with the n as ns
+  do "rl.count" with the targets as count
+  do "join of" with the source and ".lock" as l1
+  do "join of" with the tool and ".lock" as l2
+  do "files.kind" with the l1 as k1
+  do "files.kind" with the l2 as k2
+  remember 0 as before1
+  remember 0 as before2
+  if the k1 is not 0, remember 1 as before1
+  if the k2 is not 0, remember 1 as before2
+  remember 0 as failed
+  remember 0 as t
+  repeat while the t is less than the count
+    do "rl.nth" with the targets and the t as target
+    do "join of" with the out and "/" as dir
+    do "join of" with the dir and the ns as dir
+    do "join of" with the dir and "/" as dir
+    do "join of" with the dir and the target as dir
+    do "join of" with the dir and "/x" as marker
+    do "files.make folders" with the marker as made
+    do "join of" with the dir and "/neno" as p1
+    do "join of" with the dir and "/neno-build" as p2
+    do "rl.now" with 0 as t0
+    do "join of" with the dir and "/log-neno.txt" as lg1
+    do "join of" with the dir and "/log-build.txt" as lg2
+    do "rl.build" with the vars, the runner, the source, the p1, the target, the model, the plugins and the lg1 as c1
+    do "rl.build" with the vars, the runner, the tool, the p2, the target, the model, the plugins and the lg2 as c2
+    do "rl.now" with 0 as t1
+    do "rl.seconds" with the t0 and the t1 as secs
+    if the c1 is not 0
+      calculate the failed plus 1 as failed
+    if the c2 is not 0
+      calculate the failed plus 1 as failed
+    do "rl.hash" with the p1 as h1
+    do "rl.hash" with the p2 as h2
+    do "join of" with "stage " and the ns as line
+    do "join of" with the line and " " as line
+    do "join of" with the line and the target as line
+    do "join of" with the line and " neno " as line
+    do "join of" with the line and the h1 as line
+    do "join of" with the line and " neno-build " as line
+    do "join of" with the line and the h2 as line
+    do "join of" with the line and " " as line
+    do "join of" with the line and the secs as line
+    do "join of" with the line and " s" as line
+    do "rl.say" with the line as z
+    calculate the t plus 1 as t
+  do "rl.unlock" with the source and the before1 as z
+  do "rl.unlock" with the tool and the before2 as z
+  give back the failed
+
+# the environment of a stage whose runner is the stage before: its own build tool and engine, stage 0 for the link step, the home folder that holds the readings
+define "rl.vars" taking home, buildtool, engine, stage0
+  do "join of" with "NENO_HOME=" and the home as v
+  remember the length of the buildtool as btl
+  if the btl is more than 0
+    do "join of" with the v and "\nNENO_BUILD_TOOL=" as v
+    do "join of" with the v and the buildtool as v
+  do "join of" with the v and "\nNENO_ENGINE=" as v
+  do "join of" with the v and the engine as v
+  do "join of" with the v and "\nNENO_NO_UPDATE_CHECK=1" as v
+  give back the v
+
+# the three builds of one file name compared: gives 1 when all the given stages are the same bytes
+define "rl.same" taking out, target, name, stages
+  do "join of" with the out and "/1/" as a
+  do "join of" with the a and the target as a
+  do "join of" with the a and "/" as a
+  do "join of" with the a and the name as a
+  do "join of" with the out and "/2/" as b
+  do "join of" with the b and the target as b
+  do "join of" with the b and "/" as b
+  do "join of" with the b and the name as b
+  do "join of" with the out and "/3/" as c
+  do "join of" with the c and the target as c
+  do "join of" with the c and "/" as c
+  do "join of" with the c and the name as c
+  do "rl.hash" with the a as ha
+  do "rl.hash" with the b as hb
+  if the ha is "missing", give back 0
+  if the ha is not the hb, give back 0
+  if the stages is 2, give back 1
+  do "rl.hash" with the c as hc
+  if the ha is not the hc, give back 0
+  give back 1
+
+define "rl.arg" taking k
+  do "args.get" with the k as a
+  give back the a
+
+# the engine program of a target in the folder given with --engines: DIR/engine-TARGET (the engine program is a program of the target it runs on, so each bundle holds its own)
+define "rl.engine of" taking folder and target
+  do "join of" with the folder and "/engine-" as e
+  do "join of" with the e and the target as e
+  give back the e
+
+# the release folder of a target: bin/neno, bin/neno-build, bin/neno-engine (copied, then made runnable: an input engine file may lack the run right)
+define "rl.pack" taking out, target, engine, stages
+  do "lift.decimal" with the stages as ns
+  do "join of" with the out and "/" as from
+  do "join of" with the from and the ns as from
+  do "join of" with the from and "/" as from
+  do "join of" with the from and the target as from
+  do "join of" with the out and "/release/" as to
+  do "join of" with the to and the target as to
+  do "join of" with the to and "/bin" as to
+  do "join of" with the to and "/x" as marker
+  do "files.make folders" with the marker as made
+  do "join of" with the from and "/neno" as f1
+  do "join of" with the to and "/neno" as t1
+  do "join of" with the from and "/neno-build" as f2
+  do "join of" with the to and "/neno-build" as t2
+  do "join of" with the to and "/neno-engine" as t3
+  do "join of" with "-p\n" and the f1 as l1
+  do "join of" with the l1 and "\n" as l1
+  do "join of" with the l1 and the t1 as l1
+  do "join of" with "-p\n" and the f2 as l2
+  do "join of" with the l2 and "\n" as l2
+  do "join of" with the l2 and the t2 as l2
+  do "join of" with "-p\n" and the engine as l3
+  do "join of" with the l3 and "\n" as l3
+  do "join of" with the l3 and the t3 as l3
+  do "proc.spawn" with "/bin/cp", the l1, 0 and 1 as p1
+  do "proc.wait" with the p1 as c1
+  do "proc.spawn" with "/bin/cp", the l2, 0 and 1 as p2
+  do "proc.wait" with the p2 as c2
+  do "proc.spawn" with "/bin/cp", the l3, 0 and 1 as p3
+  do "proc.wait" with the p3 as c3
+  do "join of" with "755\n" and the t1 as l4
+  do "join of" with the l4 and "\n" as l4
+  do "join of" with the l4 and the t2 as l4
+  do "join of" with the l4 and "\n" as l4
+  do "join of" with the l4 and the t3 as l4
+  do "proc.spawn" with "/bin/chmod", the l4, 0 and 1 as p4
+  do "proc.wait" with the p4 as c4
+  calculate the c1 plus the c2 as c
+  calculate the c plus the c3 as c
+  give back the c
+
+when the program starts
+  make a buffer of 0 bytes as out
+  make a buffer of 0 bytes as stage0
+  make a buffer of 0 bytes as model
+  make a buffer of 0 bytes as plugins
+  make a buffer of 0 bytes as engine
+  make a buffer of 0 bytes as engines
+  make a buffer of 0 bytes as host
+  make a buffer of 0 bytes as targets
+  make a buffer of 0 bytes as readings
+  make a buffer of 0 bytes as source
+  make a buffer of 0 bytes as tool
+  remember 3 as stages
+  remember 1 as k
+  repeat while the k is less than 100
+    do "rl.arg" with the k as a
+    if the a is missing
+      remember 100 as k
+    otherwise
+      calculate the k plus 1 as k1
+      do "rl.arg" with the k1 as v
+      if the a is "--out"
+        remember the v as out
+      if the a is "--stage0"
+        remember the v as stage0
+      if the a is "--model"
+        remember the v as model
+      if the a is "--plugins"
+        remember the v as plugins
+      if the a is "--engine"
+        remember the v as engine
+      if the a is "--engines"
+        remember the v as engines
+      if the a is "--host"
+        remember the v as host
+      if the a is "--readings"
+        remember the v as readings
+      if the a is "--source"
+        remember the v as source
+      if the a is "--tool"
+        remember the v as tool
+      if the a is "--keep"
+        do "abi.number" with the v as stages
+      if the a is "--target"
+        do "join of" with the targets and the v as targets
+        do "join of" with the targets and "\n" as targets
+      calculate the k plus 2 as k
+  remember the length of the targets as tl
+  if the tl is 0
+    do "rl.say" with "usage: build --out DIR --stage0 PATH --model M.nmw --plugins DIR --engine PATH [--engines DIR] --host TARGET --target TARGET [--target TARGET ...] [--source neno.neno] [--tool plugins/build.neno] [--readings FILE] [--keep 2|3]" as z
+    ask the system for call 94 with 2 as ended
+  calculate the tl minus 1 as tl2
+  do "part of" with the targets, 0 and the tl2 as targets
+  remember the length of the engines as enl
+  remember the length of the engine as el
+  if the enl is more than 0
+    if the el is 0
+      do "rl.engine of" with the engines and the host as engine
+  remember the length of the source as sl
+  if the sl is 0
+    remember "neno.neno" as source
+  remember the length of the tool as ol
+  if the ol is 0
+    remember "plugins/build.neno" as tool
+  do "join of" with the out and "/cold" as cold
+  do "join of" with the out and "/warm" as warm
+  do "join of" with the cold and "/cache/x" as marker
+  do "files.make folders" with the marker as made
+  do "join of" with the warm and "/cache/x" as marker
+  do "files.make folders" with the marker as made
+  remember 0 as failed
+  do "rl.vars" with the warm, "", the engine and the stage0 as v1
+  do "rl.stage" with 1, the stage0, the v1, the out, the targets, the source, the tool, the model and the plugins as f1
+  calculate the failed plus the f1 as failed
+  do "join of" with the out and "/1/" as r1
+  do "join of" with the r1 and the host as r1
+  do "join of" with the r1 and "/neno" as run1
+  do "join of" with the r1 and "/neno-build" as bt1
+  do "rl.vars" with the cold, the bt1, the engine and the stage0 as v2
+  do "rl.stage" with 2, the run1, the v2, the out, the targets, the source, the tool, the model and the plugins as f2
+  calculate the failed plus the f2 as failed
+  do "cache.read file" with the model as image
+  do "cache.fnv of" with the image as ident
+  do "join of" with "/cache/lines-" and the ident as spotname
+  do "join of" with the spotname and ".bin" as spotname
+  do "join of" with the cold and the spotname as coldfile
+  do "join of" with the warm and the spotname as warmfile
+  do "cache.read file" with the coldfile as table
+  if the table is missing
+    do "rl.say" with "the cold stage left no readings" as z
+    calculate the failed plus 1 as failed
+  otherwise
+    do "cache.write file" with the warmfile and the table as w
+    remember the length of the readings as rdl
+    if the rdl is more than 0
+      do "cache.write file" with the readings and the table as w2
+  if the stages is 3
+    do "join of" with the out and "/2/" as r2
+    do "join of" with the r2 and the host as r2
+    do "join of" with the r2 and "/neno" as run2
+    do "join of" with the r2 and "/neno-build" as bt2
+    do "rl.vars" with the warm, the bt2, the engine and the stage0 as v3
+    do "rl.stage" with 3, the run2, the v3, the out, the targets, the source, the tool, the model and the plugins as f3
+    calculate the failed plus the f3 as failed
+  do "rl.count" with the targets as count
+  remember 0 as t
+  repeat while the t is less than the count
+    do "rl.nth" with the targets and the t as target
+    do "rl.same" with the out, the target, "neno" and the stages as s1
+    do "rl.same" with the out, the target, "neno-build" and the stages as s2
+    remember 0 as equal
+    if the s1 is 1
+      if the s2 is 1
+        remember 1 as equal
+    do "join of" with "fixed point " and the target as line
+    if the equal is 1
+      do "join of" with the line and ": equal" as line
+      remember the engine as pack
+      if the enl is more than 0
+        do "rl.engine of" with the engines and the target as pack
+      do "rl.pack" with the out, the target, the pack and the stages as pc
+      if the pc is not 0
+        calculate the failed plus 1 as failed
+    otherwise
+      do "join of" with the line and ": DIFFERENT" as line
+      calculate the failed plus 1 as failed
+    do "rl.say" with the line as z
+    calculate the t plus 1 as t
+  ask the system for call 94 with the failed as ended

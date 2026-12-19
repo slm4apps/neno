@@ -1,0 +1,62 @@
+# Test of the abi plugin against the earlier Rust shell's abi_table.rs (155 ops; the table text abi.txt is made from it).
+# The wanted values are the rows of the Rust table: d_port 1 0 0 is op 0, for_each 2 1 0 is op 29, fail_with 0 0 1 is op 153, v_dot_sum 2 0 3 is op 154.
+use the abi plugin
+
+define "same" taking name, got and want
+  if the got is the want
+    join "ok " and the name as line
+    log the line
+  otherwise
+    join "bad " and the name as line
+    log the line
+    log the got
+    log the want
+  give back 1
+
+when the program starts
+  do "cache.read file" with "abi.txt" as t
+  do "abi.lines" with the t as n
+  do "same" with "155 ops", the n and 155 as r
+  do "abi.name" with the t and 0 as v
+  do "same" with "op 0 name", the v and "d_port" as r
+  do "abi.nstr" with the t and 0 as v
+  do "same" with "op 0 strings", the v and 1 as r
+  do "abi.name" with the t and 1 as v
+  do "same" with "op 1 name", the v and "d_route" as r
+  do "abi.nstr" with the t and 1 as v
+  do "same" with "op 1 strings", the v and 2 as r
+  do "abi.nchild" with the t and 1 as v
+  do "same" with "op 1 children", the v and 1 as r
+  do "abi.name" with the t and 29 as v
+  do "same" with "op 29 name", the v and "for_each" as r
+  do "abi.nchild" with the t and 29 as v
+  do "same" with "op 29 children", the v and 1 as r
+  do "abi.name" with the t and 153 as v
+  do "same" with "op 153 name", the v and "fail_with" as r
+  do "abi.pops" with the t and 153 as v
+  do "same" with "op 153 pops", the v and 1 as r
+  do "abi.name" with the t and 154 as v
+  do "same" with "op 154 name", the v and "v_dot_sum" as r
+  do "abi.pops" with the t and 154 as v
+  do "same" with "op 154 pops", the v and 3 as r
+  do "abi.name" with the t and 155 as v
+  if the v is missing
+    log "ok no op 155"
+  otherwise
+    log "bad no op 155"
+  do "abi.index" with the t and "for_each" as v
+  do "same" with "index of for_each", the v and 29 as r
+  do "abi.index" with the t and "v_dot_sum" as v
+  do "same" with "index of the last op", the v and 154 as r
+  do "abi.index" with the t and "no_such_op" as v
+  if the v is missing
+    log "ok no such op"
+  otherwise
+    log "bad no such op"
+  do "abi.number" with "4096" as v
+  do "same" with "a decimal word", the v and 4096 as r
+  do "abi.number" with "4x" as v
+  if the v is missing
+    log "ok a word with a letter is no number"
+  otherwise
+    log "bad a word with a letter is no number"

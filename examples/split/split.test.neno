@@ -1,0 +1,84 @@
+use the test plugin
+use the split plugin
+
+when the program starts
+  do "split.count" with "" as n
+  do "test.same" with "empty list", the n and 0 as z
+  do "split.count" with "Ann, Bob,Cy" as n
+  do "test.same" with "three items", the n and 3 as z
+  do "split.item" with "Ann, Bob,Cy" and 0 as w
+  do "test.same" with "item 0", the w and "Ann" as z
+  do "split.item" with "Ann, Bob,Cy" and 1 as w
+  do "test.same" with "item 1", the w and "Bob" as z
+  do "split.item" with "Ann, Bob,  Cy  " and 2 as w
+  do "test.same" with "item 2", the w and "Cy" as z
+  do "split.item" with "Ann, Bob,Cy" and 3 as w
+  do "test.same" with "item 3", the w and "" as z
+  do "split.cents" with "123.45" as c
+  do "test.same" with "cents", the c and 12345 as z
+  do "split.cents" with "10.005" as c
+  do "test.same" with "half cent rounds up", the c and 1001 as z
+  do "split.cents" with "7" as c
+  do "test.same" with "whole dollars", the c and 700 as z
+  do "split.tipcents" with 12345 and "15" as t
+  do "test.same" with "tip 15 percent", the t and 1852 as z
+  do "split.tipcents" with 10000 and "12.5" as t
+  do "test.same" with "tip 12.5 percent", the t and 1250 as z
+  do "split.tipcents" with 10000 and 0 as t
+  do "test.same" with "no tip", the t and 0 as z
+  do "split.money" with 1234 as m
+  do "test.same" with "money", the m and "12.34" as z
+  do "split.money" with 1205 as m
+  do "test.same" with "money zero", the m and "12.05" as z
+  do "split.money" with 7 as m
+  do "test.same" with "money cents", the m and "0.07" as z
+  do "split.amounts" with 10000, "A,B,C" and "" as a
+  do "test.same" with "100 in three", the a and "3334,3333,3333" as z
+  do "split.amounts" with 10001, "A,B,C" and "" as a
+  do "test.same" with "10001 in three", the a and "3334,3334,3333" as z
+  do "split.amounts" with 10000, "A,B,C" and "1,2,3" as a
+  do "test.same" with "shares 1 2 3", the a and "1667,3333,5000" as z
+  do "split.amounts" with 5, "A,B,C" and "" as a
+  do "test.same" with "five cents in three", the a and "2,2,1" as z
+  do "split.moneys" with "3334,3333,3333" as m
+  do "test.same" with "moneys", the m and "33.34,33.33,33.33" as z
+  do "split.sum" with "3334,3333,3333" as t
+  do "test.same" with "sum", the t and 10000 as z
+  do "split.check" with "84.50", "15", "Ann, Bob" and "" as c
+  do "test.same" with "good request", the c and "" as z
+  do "split.check" with "84.50", "15", "Ann, Bob" and "1, 2" as c
+  do "test.same" with "good shares", the c and "" as z
+  do "split.check" with "abc", "15", "Ann, Bob" and "" as c
+  do "test.same" with "bad total", the c and "the total must be an amount such as 84.50" as z
+  do "split.check" with "0", "15", "Ann, Bob" and "" as c
+  do "test.same" with "zero total", the c and "the total must be more than 0" as z
+  do "split.check" with "10", "150", "Ann, Bob" and "" as c
+  do "test.same" with "huge tip", the c and "the tip cannot be more than 100 percent" as z
+  do "split.check" with "10", "15", "" and "" as c
+  do "test.same" with "nobody", the c and "add at least one person" as z
+  do "split.check" with "10", "15", "Ann,,Bob" and "" as c
+  do "test.same" with "empty name", the c and "every person needs a name" as z
+  do "split.check" with "10", "15", "Ann, Bob" and "1" as c
+  do "test.same" with "short shares", the c and "give one share for each person, or none" as z
+  do "split.check" with "10", "15", "Ann, Bob" and "1, x" as c
+  do "test.same" with "bad share", the c and "a share is a whole amount from 1 to 999" as z
+  remember 0 as wrong
+  for each g from 1 to 300
+    do "split.amounts" with the g, "A,B,C" and "" as a
+    do "split.sum" with the a as t
+    if the t is not the g
+      calculate the wrong plus 1 as wrong
+    do "split.amounts" with the g, "A,B,C,D,E,F,G" and "" as a
+    do "split.sum" with the a as t
+    if the t is not the g
+      calculate the wrong plus 1 as wrong
+    do "split.amounts" with the g, "A,B,C,D,E" and "1,2,3,4,5" as a
+    do "split.sum" with the a as t
+    if the t is not the g
+      calculate the wrong plus 1 as wrong
+    do "split.amounts" with the g, "A,B" and "7,999" as a
+    do "split.sum" with the a as t
+    if the t is not the g
+      calculate the wrong plus 1 as wrong
+  do "test.same" with "every split adds up to its total", the wrong and 0 as z
+  do "test.done" as x

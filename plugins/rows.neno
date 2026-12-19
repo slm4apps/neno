@@ -1,0 +1,446 @@
+# rows: the row helpers of the C runtime for a list of rows held as JSON text, written in Neno on top of the byte at, the length of, make a buffer, put the byte, copy bytes,
+# the part of, the position of and calculate (no C routine is needed for them in 0.2). A list is `[{...},{...}]`; the rows are read the way the C words read them (m5.inc
+# split_rows: a `{` starts a row, any other byte between rows is skipped; a row's field is read like `the field named`, see json "json.field").
+# The JSON reading helpers are the ones of json ("json.*"): this plugin says `use the json plugin`, so a program using rows gets them once (and may use both plugins).
+#   "rows.where is" / "rows.where less" / "rows.where more" / "rows.where has" with the rows, a field name and a value = the rows that pass, as `[row,row]`
+#     (find all ... whose F is V / is less than V / is more than V / contains V; m3.inc select_rows, sqlfn_cmp). less and more: both sides plain decimals, else no match.
+#     has: the field text contains the value (an empty value matches any row that has the field). is: the field text equals the value byte for byte. A row whose field is missing
+#     or null never passes. A missing value gives `[]`. The rows keep their order and their own text.
+#   "rows.sort" / "rows.sort desc" with the rows and a field name = `sort the LIST by F [descending]` (m5.inc sort_impl): a row whose key is a plain decimal sorts before any
+#     other row, numbers by value, other keys (a missing field counts as the empty text) by their bytes, equal keys keep their order (also when descending). The unset gives the unset.
+#   "rows.page" with the rows, a page number and a count per page = `show page P of LIST with N per page` (op_paginate): a page that is not a number or is below 1 is page 1, a
+#     fraction is cut, a count below 1 is 1. "first N rows" = "rows.page" with the rows, 1 and N.
+# The result of every phrase is a new text; a text that holds no list (or only odd bytes) gives `[]`; the unset gives the unset.
+
+use the json plugin
+
+define "rk.put32" taking buf, spot and v
+  calculate the v and bits 255 as b0
+  put the byte the b0 at the spot of buf
+  calculate the v shifted right by 8 as t
+  calculate the t and bits 255 as b1
+  calculate the spot plus 1 as s1
+  put the byte the b1 at the s1 of buf
+  calculate the v shifted right by 16 as t
+  calculate the t and bits 255 as b2
+  calculate the spot plus 2 as s2
+  put the byte the b2 at the s2 of buf
+  calculate the v shifted right by 24 as t
+  calculate the t and bits 255 as b3
+  calculate the spot plus 3 as s3
+  put the byte the b3 at the s3 of buf
+  give back 1
+
+define "rk.get32" taking buf and spot
+  remember the byte at the spot of buf as b0
+  calculate the spot plus 1 as s1
+  remember the byte at the s1 of buf as b1
+  calculate the spot plus 2 as s2
+  remember the byte at the s2 of buf as b2
+  calculate the spot plus 3 as s3
+  remember the byte at the s3 of buf as b3
+  calculate the b3 shifted left by 8 as v
+  calculate the v plus the b2 as v
+  calculate the v shifted left by 8 as v
+  calculate the v plus the b1 as v
+  calculate the v shifted left by 8 as v
+  calculate the v plus the b0 as v
+  give back the v
+
+# the number of the digits from start on (0 when the byte there is not a digit)
+define "rk.digits" taking s and start
+  remember the length of the s as len
+  remember the start as j
+  repeat while the j is less than the len
+    remember the byte at the j of s as c
+    if the c is less than 48 or the c is more than 57
+      calculate the j minus the start as n
+      give back the n
+    calculate the j plus 1 as j
+  calculate the j minus the start as n
+  give back the n
+
+# a plain decimal like the C numeric(): [-]digits[.digits]
+define "rk.isnum" taking s
+  remember the length of the s as len
+  if the len is 0, give back 0
+  remember 0 as i
+  if the byte at 0 of s is 45
+    remember 1 as i
+  do "rk.digits" with the s and the i as d1
+  if the d1 is 0, give back 0
+  calculate the i plus the d1 as j
+  if the j is the len, give back 1
+  if the byte at the j of s is not 46, give back 0
+  calculate the j plus 1 as j
+  do "rk.digits" with the s and the j as d2
+  if the d2 is 0, give back 0
+  calculate the j plus the d2 as j
+  if the j is the len, give back 1
+  give back 0
+
+# the rows of a list: a buffer with the number of rows in its fst 4 bytes and, for row r, the start and the end in the bytes 20(r+1) and 20(r+1)+4 (20 bytes a row; the rest is room for the sort)
+define "rk.split" taking doc
+  remember the length of the doc as len
+  calculate the len shifted right by 1 as cap
+  calculate the cap plus 2 as cap
+  calculate the cap times 20 as size
+  make a buffer of the size bytes as tab
+  remember 0 as n
+  do "json.skip" with the doc and 0 as p
+  remember 0 as going
+  if the p is less than the len
+    if the byte at the p of doc is 91
+      calculate the p plus 1 as p
+      do "json.skip" with the doc and the p as p
+      remember 1 as going
+  repeat while the going is 1
+    if the p is at least the len
+      remember 0 as going
+    otherwise
+      remember the byte at the p of doc as c
+      if the c is 93
+        remember 0 as going
+      otherwise
+        if the c is not 123
+          calculate the p plus 1 as p
+        otherwise
+          do "json.close" with the doc, the p and 0 as e
+          if the e is missing
+            remember 0 as going
+          otherwise
+            calculate the n plus 1 as n
+            calculate the n times 20 as base
+            do "rk.put32" with the tab, the base and the p as r
+            calculate the base plus 4 as b4
+            do "rk.put32" with the tab, the b4 and the e as r
+            do "json.skip" with the doc and the e as p
+            if the p is less than the len
+              if the byte at the p of doc is 44
+                calculate the p plus 1 as p
+                do "json.skip" with the doc and the p as p
+  do "rk.put32" with the tab, 0 and the n as r
+  give back the tab
+
+# the rows ord[fst] .. ord[stop - 1] (row numbers, 4 bytes each, counting from 0) as `[row,row]`
+define "rk.emit" taking doc, tab, ord, fst and stop
+  remember the length of the doc as len
+  calculate the stop minus the fst as cnt
+  calculate the len plus the cnt as size
+  calculate the size plus 4 as size
+  make a buffer of the size bytes as out
+  put the byte 91 at 0 of out
+  remember 1 as k
+  remember the fst as m
+  repeat while the m is less than the stop
+    if the m is more than the fst
+      put the byte 44 at the k of out
+      calculate the k plus 1 as k
+    calculate the m times 4 as o
+    do "rk.get32" with the ord and the o as r
+    calculate the r plus 1 as slot
+    calculate the slot times 20 as base
+    do "rk.get32" with the tab and the base as rs
+    calculate the base plus 4 as b4
+    do "rk.get32" with the tab and the b4 as re
+    calculate the re minus the rs as rl
+    copy the rl bytes from the rs of doc to the k of out
+    calculate the k plus the rl as k
+    calculate the m plus 1 as m
+  put the byte 93 at the k of out
+  calculate the k plus 1 as k
+  remember the part of the out from 0 to the k as result
+  give back the result
+
+# mode 0 is, 1 less, 2 more, 3 has
+define "rk.where" taking doc, fname, want and mode
+  if the doc is missing, give back the unset
+  if the fname is missing, give back "[]"
+  if the want is missing, give back "[]"
+  do "rk.split" with the doc as tab
+  do "rk.get32" with the tab and 0 as n
+  calculate the n plus 1 as osz
+  calculate the osz times 4 as osz
+  make a buffer of the osz bytes as ord
+  remember 0 as cnt
+  remember 0 as r
+  repeat while the r is less than the n
+    calculate the r plus 1 as slot
+    calculate the slot times 20 as base
+    do "rk.get32" with the tab and the base as rs
+    calculate the base plus 4 as b4
+    do "rk.get32" with the tab and the b4 as re
+    remember the part of the doc from the rs to the re as row
+    do "json.field" with the row and the fname as key
+    remember 0 as hit
+    if the key is missing
+      remember 0 as hit
+    otherwise
+      if the mode is 0
+        do "json.same" with the key and the want as hit
+      if the mode is 3
+        remember the length of the want as wl
+        if the wl is 0
+          remember 1 as hit
+        otherwise
+          remember the position of the want in the key from 0 as pos
+          remember 1 as hit
+          if the pos is missing
+            remember 0 as hit
+      if the mode is 1 or the mode is 2
+        do "rk.isnum" with the key as kn
+        do "rk.isnum" with the want as wn
+        if the kn is 1 and the wn is 1
+          if the mode is 1 and the key is less than the want
+            remember 1 as hit
+          if the mode is 2 and the key is more than the want
+            remember 1 as hit
+    if the hit is 1
+      calculate the cnt times 4 as o
+      do "rk.put32" with the ord, the o and the r as z
+      calculate the cnt plus 1 as cnt
+    calculate the r plus 1 as r
+  do "rk.emit" with the doc, the tab, the ord, 0 and the cnt as result
+  give back the result
+
+# the order of two keys (-1, 0 or 1) as the C cmp_rows gives it before the tie rule; desc 1 turns it round. Row slot: key start +8, key length +12, is a number +16.
+define "rk.cmp" taking tab, keys, ra, rb and desc
+  calculate the ra plus 1 as sa
+  calculate the sa times 20 as ba
+  calculate the rb plus 1 as sb
+  calculate the sb times 20 as bb
+  calculate the ba plus 8 as t
+  do "rk.get32" with the tab and the t as oa
+  calculate the ba plus 12 as t
+  do "rk.get32" with the tab and the t as la
+  calculate the ba plus 16 as t
+  do "rk.get32" with the tab and the t as na
+  calculate the bb plus 8 as t
+  do "rk.get32" with the tab and the t as ob
+  calculate the bb plus 12 as t
+  do "rk.get32" with the tab and the t as lb
+  calculate the bb plus 16 as t
+  do "rk.get32" with the tab and the t as nb
+  remember 0 as r
+  if the na is 1 and the nb is 1
+    calculate the oa plus the la as ea
+    remember the part of the keys from the oa to the ea as ta
+    calculate the ob plus the lb as eb
+    remember the part of the keys from the ob to the eb as tb
+    if the ta is less than the tb
+      calculate 0 minus 1 as r
+    if the ta is more than the tb
+      remember 1 as r
+  otherwise
+    if the na is 1
+      calculate 0 minus 1 as r
+    otherwise
+      if the nb is 1
+        remember 1 as r
+      otherwise
+        remember the la as common
+        if the lb is less than the common
+          remember the lb as common
+        remember 0 as m
+        repeat while the m is less than the common
+          calculate the oa plus the m as pa
+          calculate the ob plus the m as pb
+          remember the byte at the pa of keys as xa
+          remember the byte at the pb of keys as xb
+          if the xa is not the xb
+            if the xa is less than the xb
+              calculate 0 minus 1 as r
+            otherwise
+              remember 1 as r
+            remember the common as m
+          otherwise
+            calculate the m plus 1 as m
+        if the r is 0
+          if the la is less than the lb
+            calculate 0 minus 1 as r
+          if the la is more than the lb
+            remember 1 as r
+  if the desc is 1
+    calculate 0 minus the r as r
+  give back the r
+
+# one merge pass: runs of width rows from src are merged into dst (stable: on a tie the row of the left run goes fst)
+define "rk.pass" taking tab, keys, src, dst, n, width and desc
+  remember 0 as lo
+  repeat while the lo is less than the n
+    calculate the lo plus the width as mid
+    if the mid is more than the n
+      remember the n as mid
+    calculate the mid plus the width as hi
+    if the hi is more than the n
+      remember the n as hi
+    remember the lo as i
+    remember the mid as j
+    remember the lo as k
+    repeat while the k is less than the hi
+      remember 0 as left
+      if the j is at least the hi
+        remember 1 as left
+      otherwise
+        if the i is less than the mid
+          calculate the j times 4 as oj
+          do "rk.get32" with the src and the oj as rj
+          calculate the i times 4 as oi
+          do "rk.get32" with the src and the oi as ri
+          do "rk.cmp" with the tab, the keys, the rj, the ri and the desc as c
+          if the c is at least 0
+            remember 1 as left
+      calculate the k times 4 as ok
+      if the left is 1
+        calculate the i times 4 as oi
+        do "rk.get32" with the src and the oi as ri
+        do "rk.put32" with the dst, the ok and the ri as z
+        calculate the i plus 1 as i
+      otherwise
+        calculate the j times 4 as oj
+        do "rk.get32" with the src and the oj as rj
+        do "rk.put32" with the dst, the ok and the rj as z
+        calculate the j plus 1 as j
+      calculate the k plus 1 as k
+    remember the hi as lo
+  give back 1
+
+define "rk.sort" taking doc, fname and desc
+  if the doc is missing, give back the unset
+  if the fname is missing, give back the unset
+  remember the length of the doc as len
+  do "rk.split" with the doc as tab
+  do "rk.get32" with the tab and 0 as n
+  calculate the len plus 1 as ksz
+  make a buffer of the ksz bytes as keys
+  remember 0 as kp
+  remember 0 as r
+  repeat while the r is less than the n
+    calculate the r plus 1 as slot
+    calculate the slot times 20 as base
+    do "rk.get32" with the tab and the base as rs
+    calculate the base plus 4 as b4
+    do "rk.get32" with the tab and the b4 as re
+    remember the part of the doc from the rs to the re as row
+    do "json.field" with the row and the fname as key
+    remember 0 as kl
+    remember 0 as kn
+    if the key is missing
+      remember 0 as kl
+    otherwise
+      remember the length of the key as kl
+      do "rk.isnum" with the key as kn
+      copy the kl bytes from 0 of key to the kp of keys
+    calculate the base plus 8 as t
+    do "rk.put32" with the tab, the t and the kp as z
+    calculate the base plus 12 as t
+    do "rk.put32" with the tab, the t and the kl as z
+    calculate the base plus 16 as t
+    do "rk.put32" with the tab, the t and the kn as z
+    calculate the kp plus the kl as kp
+    calculate the r plus 1 as r
+  calculate the n plus 1 as osz
+  calculate the osz times 4 as osz
+  make a buffer of the osz bytes as oa
+  make a buffer of the osz bytes as ob
+  remember 0 as r
+  repeat while the r is less than the n
+    calculate the r times 4 as o
+    do "rk.put32" with the oa, the o and the r as z
+    calculate the r plus 1 as r
+  remember 1 as width
+  remember 0 as inb
+  repeat while the width is less than the n
+    if the inb is 0
+      do "rk.pass" with the tab, the keys, the oa, the ob, the n, the width and the desc as z
+      remember 1 as inb
+    otherwise
+      do "rk.pass" with the tab, the keys, the ob, the oa, the n, the width and the desc as z
+      remember 0 as inb
+    calculate the width times 2 as width
+  if the inb is 1
+    do "rk.emit" with the doc, the tab, the ob, 0 and the n as result
+    give back the result
+  do "rk.emit" with the doc, the tab, the oa, 0 and the n as result
+  give back the result
+
+# the whole number a page or count text starts with (the digits before a point), at most 15 digits: more is 999999999999999
+define "rk.whole" taking s
+  do "rk.digits" with the s and 0 as d
+  if the d is more than 15, give back 999999999999999
+  remember 0 as v
+  remember 0 as i
+  repeat while the i is less than the d
+    remember the byte at the i of s as c
+    calculate the v times 10 as v
+    calculate the v plus the c as v
+    calculate the v minus 48 as v
+    calculate the i plus 1 as i
+  give back the v
+
+define "rk.page" taking doc, pg and per
+  if the doc is missing, give back the unset
+  remember 1 as page
+  remember 1 as size
+  if the pg is missing
+    remember 1 as page
+  otherwise
+    do "rk.isnum" with the pg as pn
+    if the pn is 1
+      if the byte at 0 of pg is not 45
+        do "rk.whole" with the pg as w
+        if the w is more than 1
+          remember the w as page
+  if the per is missing
+    remember 1 as size
+  otherwise
+    do "rk.whole" with the per as w
+    if the w is more than 1
+      remember the w as size
+  do "rk.split" with the doc as tab
+  do "rk.get32" with the tab and 0 as n
+  calculate the page minus 1 as fst
+  calculate the fst times the size as fst
+  calculate the fst plus the size as stop
+  if the stop is more than the n
+    remember the n as stop
+  if the fst is at least the stop
+    remember the stop as fst
+  calculate the n plus 1 as osz
+  calculate the osz times 4 as osz
+  make a buffer of the osz bytes as ord
+  remember 0 as r
+  repeat while the r is less than the n
+    calculate the r times 4 as o
+    do "rk.put32" with the ord, the o and the r as z
+    calculate the r plus 1 as r
+  do "rk.emit" with the doc, the tab, the ord, the fst and the stop as result
+  give back the result
+
+define "rows.where is" taking rows, fname and want
+  do "rk.where" with the rows, the fname, the want and 0 as result
+  give back the result
+
+define "rows.where less" taking rows, fname and want
+  do "rk.where" with the rows, the fname, the want and 1 as result
+  give back the result
+
+define "rows.where more" taking rows, fname and want
+  do "rk.where" with the rows, the fname, the want and 2 as result
+  give back the result
+
+define "rows.where has" taking rows, fname and want
+  do "rk.where" with the rows, the fname, the want and 3 as result
+  give back the result
+
+define "rows.sort" taking rows and fname
+  do "rk.sort" with the rows, the fname and 0 as result
+  give back the result
+
+define "rows.sort desc" taking rows and fname
+  do "rk.sort" with the rows, the fname and 1 as result
+  give back the result
+
+define "rows.page" taking rows, pg and per
+  do "rk.page" with the rows, the pg and the per as result
+  give back the result

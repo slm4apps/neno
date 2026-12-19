@@ -1,0 +1,54 @@
+# neno-sandbox [-t SECONDS] BINARY [ARGS...]: the command line of the sandbox plugin (plugins/sandbox.neno), written in Neno. It replaces the bash script neno-sandbox and limited.pl.
+# Same words and end codes: 124 on timeout, the program's own code otherwise, 2 for a wrong command line. The Seatbelt profile neno.sb is looked for in the folder of this program.
+use the sandbox plugin
+use the args plugin
+use the bytes plugin
+
+# the folder of the program's own file name (up to the last slash), "." when there is none
+define "folder of" taking fname
+  remember the length of the fname as len
+  remember 0 as cut
+  remember 0 as found
+  if the len is more than 0
+    calculate the len minus 1 as lastb
+    for each i from 0 to the lastb
+      if the byte at the i of fname is 47
+        remember the i as cut
+        remember 1 as found
+  if the found is 0, give back "."
+  do "part of" with the fname, 0 and the cut as dir
+  give back the dir
+
+when the program starts
+  do "args.count" with 0 as argc
+  remember 30 as secs
+  remember 1 as next
+  do "args.get" with 1 as a1
+  if the a1 is "-t"
+    do "args.get" with 2 as given
+    do "whole index" with the given as parsed
+    if the parsed is missing
+      remember 0 as bad
+    otherwise
+      remember the parsed as secs
+    remember 3 as next
+  calculate the next plus 1 as need
+  if the argc is less than the need
+    do "sandbox.say" with "usage: neno-sandbox [-t SECONDS] BINARY [ARGS...]" as z
+    do "proc.exit" with 2 as z2
+  do "args.get" with the next as binary
+  remember "" as rest
+  calculate the next plus 1 as at
+  repeat while the at is less than the argc
+    do "args.get" with the at as one
+    if the length of the rest is 0
+      remember the one as rest
+    otherwise
+      do "join of" with the rest and "\n" as r1
+      do "join of" with the r1 and the one as rest
+    calculate the at plus 1 as at
+  do "args.get" with 0 as me
+  do "folder of" with the me as here
+  do "join of" with the here and "/neno.sb" as profile
+  do "sandbox.run" with the binary, the rest, the secs, the profile and 1 as code
+  do "proc.exit" with the code as z3

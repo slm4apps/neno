@@ -1,0 +1,5 @@
+# the program file writer: reads a linked program on its input and writes the finished file (before signing) on its output; the test is tools/tests/progfile/progfile_test.py
+use the progfile plugin
+
+when the program starts
+  do "pf.run" with 0 as z

@@ -1,0 +1,174 @@
+# FOUND FAULT (19 Dec 2026, shortener example): `find ... whose code is C` (GET /go/:code) read every row of the table, so the read rate fell as the table grew.
+# Fixed in the store plugin: a lookup of a unique text field goes through the hash index (store_uh). This test: 400 lookups with 5,000 rows in the table must not take
+# more than twice as long as 400 lookups with 10 rows, and the answers (one row, none, the list form, after a change, a remove and a reopen) are the right ones.
+use the test plugin
+use the store plugin
+use the json plugin
+use the system plugin
+
+make a buffer of 16 bytes as tsb
+
+# the microseconds of the real clock (gettimeofday: seconds then microseconds, 8 bytes each)
+define "now us"
+  ask the system for call 169 with the tsb and 0 as rc
+  remember 0 as secs
+  remember 7 as k
+  repeat while the k is at least 0
+    calculate the secs times 256 as secs
+    remember the byte at the k of tsb as b
+    calculate the secs plus the b as secs
+    calculate the k minus 1 as k
+  remember 0 as us
+  remember 15 as k
+  repeat while the k is at least 8
+    calculate the us times 256 as us
+    remember the byte at the k of tsb as b
+    calculate the us plus the b as us
+    calculate the k minus 1 as k
+  calculate the secs times 1000000 as t
+  calculate the t plus the us as t
+  give back the t
+
+# a text with the quote marks written as '
+define "mk" taking src
+  remember the length of the src as len
+  make a buffer of the len bytes as out
+  calculate the len minus 1 as last
+  for each i from 0 to the last
+    remember the byte at the i of src as c
+    if the c is 39
+      remember 34 as c
+    put the byte the c at the i of out
+  give back the out
+
+# a link with its code in the body, so that one add is one write
+define "fill" taking from and to
+  remember the from as n
+  repeat while the n is less than the to
+    join "c" and the n as code
+    join "{'url':'http://example.com/page','code':'" and the code as p1
+    join the p1 and "'}" as p2
+    do "mk" with the p2 as jbody
+    do "store.add" with "links" and the jbody as row
+    calculate the n plus 1 as n
+  give back the n
+
+# the microseconds of 400 lookups of the ten codes that start at base (the last rows of the table: a scan would read all the rows before them)
+define "lookups" taking base
+  do "now us" as t0
+  remember 0 as i
+  repeat while the i is less than 400
+    calculate the i remainder 10 as k
+    calculate the base plus the k as kk
+    join "c" and the kk as code
+    do "store.find" with "links", "code" and the code as found
+    calculate the i plus 1 as i
+  do "now us" as t1
+  calculate the t1 minus the t0 as dt
+  give back the dt
+
+# the same through the list form (find all ... whose code is ...)
+define "list lookups" taking base
+  do "now us" as t0
+  remember 0 as i
+  repeat while the i is less than 400
+    calculate the i remainder 10 as k
+    calculate the base plus the k as kk
+    join "c" and the kk as code
+    do "store.find all is" with "links", "code" and the code as found
+    calculate the i plus 1 as i
+  do "now us" as t1
+  calculate the t1 minus the t0 as dt
+  give back the dt
+
+when the program starts
+  do "store.open" with "t_read_time.log" and "links:code#t#u,url,hits#n,created#d" as opened
+  do "test.same" with "store opens", the opened and 1 as x
+  do "fill" with 0 and 10 as n10
+  do "store.count" with "links" as cnt1
+  do "test.same" with "10 links made", the cnt1 and 10 as x
+  do "lookups" with 0 as dtzero
+  do "list lookups" with 0 as ltzero
+
+  do "fill" with 10 and 5000 as n5000
+  do "store.count" with "links" as cnt2
+  do "test.same" with "5000 links in the table", the cnt2 and 5000 as x
+  do "lookups" with 4990 as dtfull
+  do "list lookups" with 4990 as ltfull
+
+  log "microseconds for 400 lookups: with 10 rows"
+  log the dtzero
+  log "microseconds for 400 lookups: with 5000 rows"
+  log the dtfull
+  log "microseconds for 400 list lookups: with 10 rows"
+  log the ltzero
+  log "microseconds for 400 list lookups: with 5000 rows"
+  log the ltfull
+  calculate the dtzero times 2 as limit
+  remember 1 as fast
+  if the dtfull is more than the limit
+    remember 0 as fast
+  do "test.same" with "a lookup by code with 5000 rows is at most 2 times slower than with 10 rows", the fast and 1 as x
+  calculate the ltzero times 2 as limit2
+  remember 1 as fast2
+  if the ltfull is more than the limit2
+    remember 0 as fast2
+  do "test.same" with "a list lookup by code with 5000 rows is at most 2 times slower than with 10 rows", the fast2 and 1 as x
+
+  # the answers
+  do "store.find" with "links", "code" and "c4321" as f1
+  do "json.field" with the f1 and "code" as fc1
+  do "test.same" with "a row far down is found by its code", the fc1 and "c4321" as x
+  do "json.field" with the f1 and "id" as fid1
+  do "test.same" with "and it is the right row (ids start at 1)", the fid1 and 4322 as x
+  do "store.find" with "links", "code" and "nope" as f2
+  do "test.missing" with "a code that is not there gives nothing", the f2 as x
+  do "store.find" with "links", "code" and "C4321" as f3
+  do "test.missing" with "codes are compared exactly (case)", the f3 as x
+  do "store.find all is" with "links", "code" and "c77" as l1
+  do "json.count" with the l1 as lc1
+  do "test.same" with "the list form holds one row", the lc1 and 1 as x
+  do "store.find all is" with "links", "code" and "nope" as l2
+  do "test.same" with "the list form of a code that is not there is []", the l2 and "[]" as x
+  do "store.find where" with "links", "is", "code" and "c78" as l3
+  do "json.count" with the l3 as lc3
+  do "test.same" with "find where is gives one row", the lc3 and 1 as x
+  do "store.find" with "links", "url" and "http://example.com/page" as f4
+  do "json.field" with the f4 and "code" as fc4
+  do "test.same" with "a field that is not unique still gives the first row", the fc4 and "c0" as x
+
+  # a changed code is found under the new value only
+  do "store.set" with "links", 4322, "code" and "moved1" as moved
+  do "store.find" with "links", "code" and "c4321" as f5
+  do "test.missing" with "the old code is not found after a change", the f5 as x
+  do "store.find" with "links", "code" and "moved1" as f6
+  do "json.field" with the f6 and "id" as fid6
+  do "test.same" with "the new code finds the row", the fid6 and 4322 as x
+  do "store.find all is" with "links", "code" and "c4321" as l5
+  do "test.same" with "the list form of the old code is []", the l5 and "[]" as x
+
+  # a removed row is not found, and the code made free is found again on the new row
+  do "store.remove" with "links" and 4322 as gone
+  do "store.find" with "links", "code" and "moved1" as f7
+  do "test.missing" with "a removed row is not found", the f7 as x
+  do "mk" with "{'url':'http://example.com/again','code':'moved1'}" as againbody
+  do "store.add" with "links" and the againbody as again
+  do "store.find" with "links", "code" and "moved1" as f8
+  do "json.field" with the f8 and "url" as url8
+  do "test.same" with "the code made free finds the new row", the url8 and "http://example.com/again" as x
+
+  # reopened
+  do "store.close" as closed
+  do "store.open" with "t_read_time.log" and "links:code#t#u,url,hits#n,created#d" as reopened
+  do "test.same" with "the store opens again", the reopened and 1 as x
+  do "store.find" with "links", "code" and "c4999" as f9
+  do "json.field" with the f9 and "id" as fid9
+  do "test.same" with "a code is found after reopening", the fid9 and 5000 as x
+  do "store.find" with "links", "code" and "c4321" as f10
+  do "test.missing" with "a changed code stays gone after reopening", the f10 as x
+  do "store.find" with "links", "code" and "moved1" as f11
+  do "json.field" with the f11 and "url" as url11
+  do "test.same" with "the re-used code finds the new row after reopening", the url11 and "http://example.com/again" as x
+
+  do "store.close" as closedagain
+  do "test.done" as x

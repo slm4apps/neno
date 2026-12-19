@@ -1,0 +1,392 @@
+# testcmd: `neno test [FILE or FOLDER]`, written in Neno: it is the earlier Rust shell's testcmd.rs. It finds the `*.test.neno` files, builds and runs each one the way `neno run` does (run plugin), and counts.
+# A check prints `ok NAME`, or `bad NAME` and then `  got ...` and `  want ...` (plugins/test.neno does this), and the last line of a test is `test.done`. A test without the test plugin is compared with NAME.expect beside it, line by line.
+# Phrases: "testcmd.find" folder (the test files, one per line, sorted; the file itself when it is a file; the unset when there is none such), "testcmd.kit" source (1 when it uses the test plugin),
+# "testcmd.judge" log, code, timeout, kit and want gives back the failures as the lines of a report (each failure indented by seven spaces, the lines of one failure under it); "testcmd.passed" and "testcmd.failed" the counts of that judge;
+# timeout is 0, or the seconds of the time limit that ran out; want is the text of the .expect file, or the unset. "testcmd.report" fname, passed, failed and lines gives the report text of one file,
+# "testcmd.run" path, tool, tail and flags runs every test and gives the exit code (the run plugin does the building and the running).
+# Known difference to the Rust shell: the files of a folder are sorted by their bytes ("a.b/x" before "a/y"), the Rust shell sorts by folder parts ("a/y" before "a.b/x").
+use the run plugin
+use the files plugin
+use the bytes plugin
+use the args plugin
+
+make a buffer of 16 bytes as tc_st
+
+# whole numbers up to 16777215 in tc_st at slot (4 bytes each): 0 passed, 1 failed
+define "testcmd.num" taking slot
+  calculate the slot times 4 as pos
+  remember the byte at the pos of tc_st as b0
+  calculate the pos plus 1 as p1
+  remember the byte at the p1 of tc_st as b1
+  calculate the pos plus 2 as p2
+  remember the byte at the p2 of tc_st as b2
+  calculate the b2 times 256 as v
+  calculate the v plus the b1 as v
+  calculate the v times 256 as v
+  calculate the v plus the b0 as v
+  give back the v
+
+define "testcmd.setnum" taking slot and value
+  calculate the slot times 4 as pos
+  calculate the value and bits 255 as b0
+  put the byte the b0 at the pos of tc_st
+  calculate the value shifted right by 8 as rest
+  calculate the rest and bits 255 as b1
+  calculate the pos plus 1 as p1
+  put the byte the b1 at the p1 of tc_st
+  calculate the rest shifted right by 8 as rest
+  calculate the rest and bits 255 as b2
+  calculate the pos plus 2 as p2
+  put the byte the b2 at the p2 of tc_st
+  give back the value
+
+define "testcmd.passed" taking unused
+  do "testcmd.num" with 0 as v
+  give back the v
+
+define "testcmd.failed" taking unused
+  do "testcmd.num" with 1 as v
+  give back the v
+
+# the text with a line feed at its end when it has none, and no carriage return before a line feed
+define "testcmd.tidy" taking text
+  remember the length of the text as len
+  if the len is 0, give back ""
+  calculate the len plus 1 as room
+  make a buffer of the room bytes as out
+  remember 0 as used
+  calculate the len minus 1 as lastb
+  for each i from 0 to the lastb
+    remember the byte at the i of text as c
+    remember 1 as keep
+    if the c is 13
+      calculate the i plus 1 as nexti
+      if the nexti is less than the len
+        if the byte at the nexti of text is 10
+          remember 0 as keep
+    if the keep is 1
+      put the byte the c at the used of out
+      calculate the used plus 1 as used
+  calculate the used minus 1 as lastu
+  remember the byte at the lastu of out as tail
+  if the tail is not 10
+    put the byte 10 at the used of out
+    calculate the used plus 1 as used
+  do "part of" with the out, 0 and the used as whole
+  give back the whole
+
+# the text of the failure with every line feed followed by seven spaces, after seven spaces at its start and a line feed at its end
+define "testcmd.indent" taking text
+  remember the length of the text as len
+  do "join of" with "       " and "" as acc
+  remember 0 as from
+  if the len is more than 0
+    calculate the len minus 1 as lastb
+    for each i from 0 to the lastb
+      if the byte at the i of text is 10
+        do "part of" with the text, the from and the i as piece
+        do "join of" with the acc and the piece as acc
+        do "join of" with the acc and "\n       " as acc
+        calculate the i plus 1 as from
+  do "part of" with the text, the from and the len as piece
+  do "join of" with the acc and the piece as acc
+  do "join of" with the acc and "\n" as acc
+  give back the acc
+
+# adds one failure to the lines of the report and counts it
+define "testcmd.add" taking acc and failure
+  do "testcmd.indent" with the failure as lines
+  do "join of" with the acc and the lines as acc
+  do "testcmd.num" with 1 as n
+  calculate the n plus 1 as n
+  do "testcmd.setnum" with 1 and the n as z
+  give back the acc
+
+define "testcmd.pass" taking unused
+  do "testcmd.num" with 0 as n
+  calculate the n plus 1 as n
+  do "testcmd.setnum" with 0 and the n as z
+  give back the n
+
+# 1 when the source has the line `use the test plugin` (spaces and tabs at the end of a line do not count)
+define "testcmd.kit" taking source
+  do "testcmd.tidy" with the source as text
+  do "files.lines" with the text as count
+  if the count is 0, give back 0
+  calculate the count minus 1 as lastl
+  for each k from 0 to the lastl
+    do "files.line" with the text and the k as one
+    remember the length of the one as len
+    remember 1 as trimming
+    repeat while the trimming is 1
+      if the len is 0
+        remember 0 as trimming
+      otherwise
+        calculate the len minus 1 as lastc
+        remember the byte at the lastc of one as c
+        if the c is 32
+          remember the lastc as len
+        otherwise
+          if the c is 9
+            remember the lastc as len
+          otherwise
+            remember 0 as trimming
+    do "part of" with the one, 0 and the len as trimmed
+    if the trimmed is "use the test plugin", give back 1
+  give back 0
+
+# 1 when the line starts with the text
+define "testcmd.starts" taking line and lead
+  remember the length of the lead as n
+  remember the length of the line as len
+  if the len is less than the n, give back 0
+  do "part of" with the line, 0 and the n as head
+  if the head is the lead, give back 1
+  give back 0
+
+# the failures (as lines of the report) of one test run; the counts are in "testcmd.passed" and "testcmd.failed"
+define "testcmd.judge" taking log, code, timeout, kit and want
+  do "testcmd.setnum" with 0 and 0 as z0
+  do "testcmd.setnum" with 1 and 0 as z1
+  do "testcmd.tidy" with the log as text
+  do "files.lines" with the text as count
+  remember "" as acc
+  if the kit is 0
+    if the want is missing
+      do "testcmd.add" with the acc and "it has no checks: use the test plugin, or put the wanted output in a .expect file beside it" as acc
+    otherwise
+      do "testcmd.tidy" with the want as wtext
+      do "files.lines" with the wtext as wcount
+      remember the count as top
+      if the wcount is more than the count
+        remember the wcount as top
+      if the top is more than 0
+        calculate the top minus 1 as lastt
+        for each i from 0 to the lastt
+          remember the unset as got
+          remember the unset as wanted
+          if the i is less than the count
+            do "files.line" with the text and the i as got
+          if the i is less than the wcount
+            do "files.line" with the wtext and the i as wanted
+          remember 0 as same
+          if the got is missing
+            remember 0 as same
+          otherwise
+            if the wanted is missing
+              remember 0 as same
+            otherwise
+              if the got is the wanted
+                remember 1 as same
+          if the same is 1
+            do "testcmd.pass" with 0 as z2
+          otherwise
+            calculate the i plus 1 as shown
+            join "line " and the shown as f1
+            remember "<no line>" as gshow
+            remember "<no line>" as wshow
+            if the got is missing
+              remember 0 as nothing
+            otherwise
+              remember the got as gshow
+            if the wanted is missing
+              remember 0 as nothing
+            otherwise
+              remember the wanted as wshow
+            do "join of" with the f1 and "\n  got " as f2
+            do "join of" with the f2 and the gshow as f3
+            do "join of" with the f3 and "\n  want " as f4
+            do "join of" with the f4 and the wshow as f5
+            do "testcmd.add" with the acc and the f5 as acc
+      if the wcount is 0
+        do "testcmd.add" with the acc and "the .expect file is empty" as acc
+  if the kit is 1
+    if the count is more than 0
+      calculate the count minus 1 as lastl
+      for each i from 0 to the lastl
+        do "files.line" with the text and the i as one
+        do "testcmd.starts" with the one and "ok " as isok
+        if the isok is 1
+          do "testcmd.pass" with 0 as z3
+        otherwise
+          do "testcmd.starts" with the one and "bad " as isbad
+          if the isbad is 1
+            remember the length of the one as olen
+            do "part of" with the one, 4 and the olen as failure
+            remember 1 as going
+            calculate the i plus 1 as j
+            remember 0 as taken
+            repeat while the going is 1
+              if the taken is 2
+                remember 0 as going
+              otherwise
+                if the j is less than the count
+                  do "files.line" with the text and the j as more
+                  do "testcmd.starts" with the more and "  " as indented
+                  if the indented is 1
+                    do "join of" with the failure and "\n" as failure
+                    do "join of" with the failure and the more as failure
+                    calculate the j plus 1 as j
+                    calculate the taken plus 1 as taken
+                  otherwise
+                    remember 0 as going
+                otherwise
+                  remember 0 as going
+            do "testcmd.add" with the acc and the failure as acc
+    do "testcmd.num" with 0 as ok
+    do "testcmd.num" with 1 as bad
+    calculate the ok plus the bad as made
+    if the made is 0
+      do "testcmd.add" with the acc and "it made no checks" as acc
+    if the timeout is 0
+      if the code is 0
+        remember 0 as last
+        if the count is more than 0
+          calculate the count minus 1 as lastl
+          do "files.line" with the text and the lastl as lastline
+          if the lastline is "test.done"
+            remember 1 as last
+        if the last is 0
+          do "testcmd.add" with the acc and "it stopped before its end: the last line is not test.done" as acc
+  if the timeout is more than 0
+    join "it did not end within " and the timeout as f1
+    do "join of" with the f1 and " s" as f2
+    do "testcmd.add" with the acc and the f2 as acc
+  otherwise
+    if the code is not 0
+      join "the program ended with exit code " and the code as f3
+      do "testcmd.add" with the acc and the f3 as acc
+  give back the acc
+
+# the report of one test file: the header line and the failures under it (the lines of "testcmd.judge")
+define "testcmd.report" taking fname, passed, failed and lines
+  remember "ok  " as mark
+  if the failed is more than 0
+    remember "FAIL" as mark
+  do "join of" with the mark and " " as r1
+  do "join of" with the r1 and the fname as r1
+  join ": " and the passed as p1
+  do "join of" with the r1 and the p1 as r2
+  join " passed, " and the failed as p2
+  do "join of" with the r2 and the p2 as r3
+  do "join of" with the r3 and " failed\n" as r4
+  do "join of" with the r4 and the lines as r5
+  give back the r5
+
+# the test files of the path: the path itself when it is a file, else every *.test.neno below the folder, sorted; hidden folders, `target` and links are skipped. The unset when the path is not there.
+define "testcmd.find" taking folder
+  do "files.kind" with the folder as kind
+  if the kind is 1
+    do "join of" with the folder and "\n" as one
+    give back the one
+  if the kind is not 2, give back the unset
+  do "files.walk" with the folder as walked
+  if the walked is missing, give back ""
+  remember the length of the folder as flen
+  remember the folder as base
+  if the flen is more than 1
+    calculate the flen minus 1 as lastf
+    if the byte at the lastf of folder is 47
+      do "part of" with the folder, 0 and the lastf as base
+  do "files.lines" with the walked as count
+  remember "" as found
+  if the count is more than 0
+    calculate the count minus 1 as lastl
+    for each k from 0 to the lastl
+      do "files.line" with the walked and the k as rel
+      do "testcmd.starts" with the rel and "target/" as intarget
+      do "position of" with "/target/", the rel and 0 as mid
+      if the mid is missing
+        remember 0 as inside
+      otherwise
+        remember 1 as inside
+      remember the length of the rel as rlen
+      remember 0 as suffix
+      if the rlen is more than 10
+        calculate the rlen minus 10 as cutat
+        do "part of" with the rel, the cutat and the rlen as tailpart
+        if the tailpart is ".test.neno"
+          remember 1 as suffix
+      if the suffix is 1
+        if the intarget is 0
+          if the inside is 0
+            do "files.join" with the base and the rel as full
+            do "join of" with the found and the full as found
+            do "join of" with the found and "\n" as found
+  give back the found
+
+# `neno test`: the code the command ends with. tool and tail start the build (see the run plugin), flags are the five lines of the run plugin
+define "testcmd.run" taking given, tool, tail and flags
+  do "testcmd.find" with the given as list
+  if the list is missing
+    join "neno: " and the given as m1
+    do "join of" with the m1 and " was not found\n" as m2
+    remember the length of the m2 as n2
+    ask the system for call 64 with 2, the m2 and the n2 as put
+    give back 2
+  do "files.lines" with the list as count
+  if the count is 0
+    join "no test files (*.test.neno) in " and the given as say
+    log the say
+    give back 1
+  remember 0 as passed
+  remember 0 as failed
+  remember 0 as bad
+  calculate the count minus 1 as lastl
+  for each k from 0 to the lastl
+    do "files.line" with the list and the k as fname
+    do "files.read" with the fname as source
+    remember "" as lines
+    remember 0 as made
+    remember 0 as nfail
+    if the source is missing
+      remember 0 as nothing
+      do "testcmd.setnum" with 0 and 0 as z1
+      do "testcmd.setnum" with 1 and 0 as z2
+      do "testcmd.add" with "" and "it was not built: the file could not be read" as lines
+    otherwise
+      do "run.test" with the fname, the tool, the tail and the flags as log
+      if the log is missing
+        do "run.last note" with 0 as why
+        do "join of" with "it was not built: " and the why as f1
+        do "testcmd.setnum" with 0 and 0 as z3
+        do "testcmd.setnum" with 1 and 0 as z4
+        do "testcmd.add" with "" and the f1 as lines
+      otherwise
+        do "run.last code" with 0 as code
+        do "run.last timeout" with 0 as tmo
+        remember 0 as limit
+        if the tmo is 1
+          do "files.line" with the flags and 0 as secstext
+          do "whole index" with the secstext as limit
+        do "testcmd.kit" with the source as kit
+        remember the unset as want
+        remember the length of the fname as flen
+        if the flen is more than 10
+          calculate the flen minus 10 as cutat
+          do "part of" with the fname, 0 and the cutat as stem
+          do "join of" with the stem and ".expect" as wantfile
+          do "files.read" with the wantfile as want
+        do "testcmd.judge" with the log, the code, the limit, the kit and the want as lines
+    do "testcmd.passed" with 0 as np
+    do "testcmd.failed" with 0 as nf
+    do "testcmd.report" with the fname, the np, the nf and the lines as text
+    remember the length of the text as tlen
+    calculate the tlen minus 1 as lastt
+    do "part of" with the text, 0 and the lastt as shown
+    log the shown
+    calculate the passed plus the np as passed
+    calculate the failed plus the nf as failed
+    if the nf is more than 0
+      calculate the bad plus 1 as bad
+  join "" and the count as c1
+  do "join of" with the c1 and " files, " as c2
+  join "" and the passed as c3
+  do "join of" with the c2 and the c3 as c4
+  do "join of" with the c4 and " passed, " as c5
+  join "" and the failed as c6
+  do "join of" with the c5 and the c6 as c7
+  do "join of" with the c7 and " failed" as c8
+  log the c8
+  if the bad is 0, give back 0
+  give back 1

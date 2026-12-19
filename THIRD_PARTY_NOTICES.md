@@ -1,9 +1,8 @@
 # Third party notices
 
-Neno itself is under the Apache License 2.0 (see LICENSE), and the C runtime in `runtime/` is under MIT-0 (see
-`runtime/LICENSE`). This file lists the third party work that is part of what we ship, with the licence texts.
+Neno itself is under the Apache License 2.0 (see LICENSE). The C runtime of the 0.1.x track (not in this repository any more) was under MIT-0. This file lists the third party work that is part of what we ship, with the licence texts.
 
-The Neno shell has no third party Rust crates (`shell/Cargo.toml` has no dependencies). The model file has no third party
+Neno is written in Neno: no third party code is compiled into it. The model file has no third party
 text or weights in it. The pet and icon pictures in the examples are small inline SVG drawings written for this project,
 and the pages use the system font stacks, so there are no font or icon files to credit.
 

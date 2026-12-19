@@ -1,0 +1,82 @@
+[
+  {
+    "name": "Snip",
+    "line": "URL shortener",
+    "by": "slm4apps",
+    "platforms": [
+      "Linux"
+    ],
+    "repo": "https://github.com/slm4apps/neno",
+    "demo": "/neno/demos/snip/"
+  },
+  {
+    "name": "Daily",
+    "line": "To do list",
+    "by": "slm4apps",
+    "platforms": [
+      "Linux"
+    ],
+    "repo": "https://github.com/slm4apps/neno",
+    "demo": "/neno/demos/daily/"
+  },
+  {
+    "name": "Paws",
+    "line": "Pet store",
+    "by": "slm4apps",
+    "platforms": [
+      "Linux"
+    ],
+    "repo": "https://github.com/slm4apps/neno",
+    "demo": "/neno/demos/paws/"
+  },
+  {
+    "name": "Wall",
+    "line": "Guestbook, runs in your browser",
+    "by": "slm4apps",
+    "platforms": [
+      "Linux"
+    ],
+    "repo": "https://github.com/slm4apps/neno",
+    "demo": "/neno/demos/guestbook/"
+  },
+  {
+    "name": "Jot",
+    "line": "Notes with login, runs in your browser",
+    "by": "slm4apps",
+    "platforms": [
+      "Linux"
+    ],
+    "repo": "https://github.com/slm4apps/neno",
+    "demo": "/neno/demos/jot/"
+  },
+  {
+    "name": "Chess",
+    "line": "Chess against an engine written in Neno",
+    "by": "slm4apps",
+    "platforms": [
+      "Linux"
+    ],
+    "repo": "https://github.com/slm4apps/neno",
+    "demo": "/neno/demos/chess/"
+  },
+  {
+    "name": "Split",
+    "line": "Bill splitter with exact cents, runs in your browser",
+    "by": "slm4apps",
+    "platforms": [
+      "Linux"
+    ],
+    "repo": "https://github.com/slm4apps/neno",
+    "demo": "/neno/demos/split/"
+  },
+  {
+    "name": "Poll",
+    "line": "Live voting, runs in your browser",
+    "by": "slm4apps",
+    "platforms": [
+      "Linux"
+    ],
+    "repo": "https://github.com/slm4apps/neno",
+    "demo": "/neno/demos/poll/"
+  }
+]

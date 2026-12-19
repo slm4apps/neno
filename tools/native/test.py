@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""`neno test` for the 0.2 path without the C runtime: the same rules and the same output as shell/src/testcmd.rs. Interim, until the neno
+"""`neno test` for the 0.2 path without the C runtime: the same rules and the same output as the earlier Rust shell's testcmd.rs. Interim, until the neno
 command itself builds the 0.2 way. Each test is linked with tools/native/link.py and run in the emulator (linux-arm64).
 Usage: python3 tools/native/test.py [FILE or FOLDER] [--time SECS]     exit 0 only if every test passes, 1 on a failure, 2 on a usage error.
-Plugins are taken from plugins/ beside the test, else from the test's own folder, else from plugins02/."""
+Plugins are taken from plugins/ beside the test, else from the test's own folder, else from plugins/."""
 import re, shutil, sys, tempfile
 from pathlib import Path
 HERE = Path(__file__).resolve().parent
@@ -23,7 +23,7 @@ def stage(source, beside, folder, seen):
         if name in seen:
             continue
         seen.add(name)
-        src = next((p for p in (beside / "plugins" / f"{name}.neno", beside / f"{name}.neno", ROOT / "plugins02" / f"{name}.neno") if p.is_file()), None)
+        src = next((p for p in (beside / "plugins" / f"{name}.neno", beside / f"{name}.neno", ROOT / "plugins" / f"{name}.neno") if p.is_file()), None)
         if src is None:
             raise RuntimeError(f"the {name} plugin was not found")
         shutil.copy(src, folder / f"{name}.neno")
@@ -51,7 +51,7 @@ def run(path, secs):
             blocks += refc.compile_source('define "run loop"\n  give back 1\n\nserve on port 8080\n\nwhen someone GETs /neno-test\n  reply with "x"\n')
         blocks += refc.compile_source((HERE / "values.neno").read_text())
         have = {b.unit.strings[0] for b in blocks if b.unit.ops[0] == "d_define"}
-        blocks += [b for b in refc.compile_source((ROOT / "plugins02" / "bytes.neno").read_text()) if b.unit.strings[0] not in have]
+        blocks += [b for b in refc.compile_source((ROOT / "plugins" / "bytes.neno").read_text()) if b.unit.strings[0] not in have]
         kind = lambda b: {"d_define": 0, "d_start": 2}.get(b.unit.ops[0], 1)
         L, blob = link.link(sorted(blocks, key=kind), test=False)
         if L.missing:

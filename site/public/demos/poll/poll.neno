@@ -1,0 +1,63 @@
+# Poll: live voting. The list work is the Neno plugin plugins/poll.neno.
+#   POST /api/polls             {"question": "Tea or coffee?", "options": "Tea|Coffee|Water", "owner": "a token of the browser"}
+#       2 to 6 options with a bar between them. Answers with the poll: code, question, options, counts, state.
+#       The owner token is kept to close the poll later and is never sent back.
+#   GET  /api/polls/:code       the poll, with a count for each option (a text such as "3,0,5") and its state (open or closed)
+#   POST /api/polls/:code/votes {"voter": "a token of the browser", "choice": 1}   choice 0 is the first option
+#       A browser (a voter token) votes once for a poll: a second vote answers 409. A closed poll answers 409.
+#   POST /api/polls/:code/close {"owner": "the token that made the poll"}   any other token answers 403
+serve on port 8087
+use the poll plugin
+
+there is a table polls with code as unique, question, options, counts, state
+there is a table owners with code, owner
+there is a table votes with key as unique, code, choice as a number
+
+when someone POSTs /api/polls
+  the body must have a question, an options and an owner
+  do "poll.check" with the question in the body and the options in the body as problem
+  if the problem is not "", reply 422 with the problem
+  if the length of the owner in the body is less than 8, reply 422 with "the owner token is too short"
+  do "poll.count" with the options in the body as n
+  do "poll.zeros" with the n as zeros
+  make a random code of 6 characters as code
+  add a row to owners with code as the code and owner as the owner in the body
+  add it to polls
+  set code of the new poll to the code
+  set counts of the new poll to the zeros
+  set state of the new poll to "open"
+  reply 201 with the new poll as JSON
+
+when someone GETs /api/polls/:code
+  find the poll in polls whose code is the code in the path
+  if there is none, reply 404 with "no such poll"
+  reply with the poll as JSON
+
+when someone POSTs /api/polls/:code/votes
+  the body must have a voter and a choice
+  find the poll in polls whose code is the code in the path
+  if there is none, reply 404 with "no such poll"
+  if the state of the poll is "closed", reply 409 with "this poll is closed"
+  if the length of the voter in the body is less than 8, reply 422 with "the voter token is too short"
+  do "poll.count" with the options of the poll as n
+  if the choice in the body is at least the n, reply 422 with "no such option"
+  join the code in the path and ":" as key
+  join the key and the voter in the body as key
+  find the vote in votes whose key is the key
+  if there is none
+    add it to votes
+    set key of the new vote to the key
+    set code of the new vote to the code in the path
+    do "poll.bump" with the counts of the poll and the choice in the body as tally
+    set counts of the poll to the tally
+    reply 201 with the poll as JSON
+  reply 409 with "you have already voted"
+
+when someone POSTs /api/polls/:code/close
+  the body must have an owner
+  find the poll in polls whose code is the code in the path
+  if there is none, reply 404 with "no such poll"
+  find the keeper in owners whose code is the code in the path and owner is the owner in the body
+  if there is none, reply 403 with "only the person who made the poll can close it"
+  set state of the poll to "closed"
+  reply with the poll as JSON

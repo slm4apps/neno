@@ -1,0 +1,52 @@
+# Model gap (b): a decimal written bare in a line, such as 2.5 (docs/language-guide.md: "Numbers can have decimals, such as 2.5").
+# The 0.2.0 model was never taught it (its data quotes every decimal). Expected to FAIL until the 0.2.2 data has bare decimals; the
+# answers stay the exact decimal texts that `divided by`, `plus` and `round` give.
+use the test plugin
+
+when the program starts
+  # case decimal-remember
+  remember 2.5 as d
+  do "test.same" with "remember a bare decimal", the d and "2.5" as x
+
+  # case decimal-small
+  remember 0.1 as d
+  do "test.same" with "a decimal below one", the d and "0.1" as x
+
+  # case decimal-plus-two-literals
+  calculate 1.5 plus 2.25 as r
+  do "test.same" with "bare decimals added", the r and "3.75" as x
+
+  # case decimal-plus-sum-exact
+  calculate 0.1 plus 0.2 as r
+  do "test.same" with "bare decimals add exactly", the r and "0.3" as x
+
+  # case decimal-times-held
+  remember 2.5 as price
+  calculate the price times 4 as total
+  do "test.same" with "held bare decimal times a whole number", the total and 10 as x
+
+  # case decimal-minus
+  remember 10 as budget
+  calculate the budget minus 0.75 as left_over
+  do "test.same" with "whole number minus a bare decimal", the left_over and "9.25" as x
+
+  # case decimal-compare
+  remember 3.5 as score
+  remember 0 as out
+  if the score is more than 2.5
+    remember 1 as out
+  do "test.same" with "compare with a bare decimal", the out and 1 as x
+
+  # case decimal-round
+  round 2.345 to 2 decimals as r
+  do "test.same" with "round a bare decimal", the r and "2.35" as x
+
+  # case decimal-in-do
+  do "test.same" with "a bare decimal as an argument", 4.5 and "4.5" as x
+
+  # case decimal-divide-then-plus
+  calculate 25 divided by 10 as q
+  calculate the q plus 1.5 as r
+  do "test.same" with "divided by then plus a bare decimal", the r and 4 as x
+
+  do "test.done" as x

@@ -41,7 +41,7 @@ def _plugins_dir():
     d = Path(tempfile.gettempdir()) / f"neno-native-check-{os.getuid()}"
     (d / "plugins").mkdir(parents=True, exist_ok=True)
     for n in STAGE:
-        _put(d / "plugins" / f"{n}.neno", (ROOT / "plugins02" / f"{n}.neno").read_bytes())
+        _put(d / "plugins" / f"{n}.neno", (ROOT / "plugins" / f"{n}.neno").read_bytes())
     _put(d / "runloop.neno", (HERE / "runloop.neno").read_bytes())
     return d
 
@@ -51,7 +51,11 @@ def needs_loop(units):
     global _loop_names
     if _loop_names is None:
         _loop_names = set(re.findall(r'^define "([a-z_0-9]+)"', (HERE / "runloop.neno").read_text(), re.M))
-    return any(o in _loop_names or o in link.HANDLER_OPS or o == "d_port" for u in units for o in u.ops)
+    def walk(u):      # the operations of a unit and of its children: a phrase body (define ... wait 1 seconds) holds its operations in a child unit
+        yield from u.ops
+        for c in u.children:
+            yield from walk(c)
+    return any(o in _loop_names or o in link.HANDLER_OPS or o == "d_port" for u in units for o in walk(u))
 
 
 def with_exit(units):
@@ -82,7 +86,7 @@ def build(units):
         blocks = loop + blocks
     blocks += refc.compile_source((HERE / "values.neno").read_text())
     have = {b.unit.strings[0] for b in blocks if b.unit.ops[0] == "d_define"}
-    blocks += [b for b in refc.compile_source((ROOT / "plugins02" / "bytes.neno").read_text()) if b.unit.strings[0] not in have]
+    blocks += [b for b in refc.compile_source((ROOT / "plugins" / "bytes.neno").read_text()) if b.unit.strings[0] not in have]
     starts = [b for b in blocks if b.unit.ops[0] == "d_start"]
     order = [b for b in blocks if b.unit.ops[0] == "d_define"] + [b for b in blocks if b.unit.ops[0] not in ("d_define", "d_start")] + starts
     try:

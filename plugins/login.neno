@@ -1,0 +1,366 @@
+# login: the password and token reading words of the C runtime (m6.inc op_read_token_as, op_hash_as with pbkdf2, op_c_matches, b64dec) as phrases in Neno
+# on top of crypto (sha256, hmac sha256, hex), bytes, text (plain number) and json (json.field). No C routine is needed for them in 0.2.
+# Phrases (a condition gives 1 or 0, a failure of a text word gives the unset):
+#   "base64url decode" with a text = the C b64dec: the 64 letters A-Z a-z 0-9 - _ and nothing else (no "=" padding, no "+" or "/", no space); six bits per letter, the bytes that fill up are written,
+#     left over bits are dropped (so a text of 1, 2 or 3 letters more than a multiple of 4 is read the same lenient way as the C). A bad letter gives the unset. The empty text gives an empty buffer.
+#   "read_token_as" with a token, the secret and the time in whole seconds = the C `read the token in T as person`: the subject text, or the unset. The C reads NENO_SECRET (first 64 bytes) and the real clock; here both are inputs.
+#   "pbkdf2_as" with a password, the salt as 32 hex digits and the rounds = the C hash_as with its random salt and NENO_PBKDF_ITERATIONS given: the text pbkdf2$ROUNDS$SALT$HASH (lower case hex). The unset for a missing
+#     password, a salt that is not 32 hex digits, rounds under 1 or over 1000000, or a password over 1024 bytes (the C answers that last one with a 422 reply instead).
+#   "c_matches" with a password and a stored hash = the C `X matches H` (1 or 0); "c_matches_rounds" gives the rounds of the dummy hash the C does for a missing, broken or over long input (NENO_PBKDF_ITERATIONS, 10000 by default).
+
+use the bytes plugin
+use the crypto plugin
+use the text plugin
+use the json plugin
+
+# value of one letter of the url safe alphabet (A-Z 0-25, a-z 26-51, 0-9 52-61, - 62, _ 63); 255 for any other byte. Same set as the C B64 table.
+define "pk.b64 value" taking c
+  if the c is more than 96
+    if the c is less than 123
+      calculate the c minus 71 as v
+      give back the v
+  if the c is more than 64
+    if the c is less than 91
+      calculate the c minus 65 as v
+      give back the v
+  if the c is more than 47
+    if the c is less than 58
+      calculate the c plus 4 as v
+      give back the v
+  if the c is 45, give back 62
+  if the c is 95, give back 63
+  give back 255
+
+define "base64url decode" taking text
+  if the text is missing, give back the unset
+  remember the length of the text as len
+  make a buffer of the len bytes as out
+  remember 1 as one
+  remember 0 as acc
+  remember 0 as nb
+  remember 0 as k
+  remember 0 as i
+  repeat while the i is less than the len
+    remember the byte at the i of text as c
+    do "pk.b64 value" with the c as v
+    if the v is more than 63, give back the unset
+    calculate the acc shifted left by 6 as acc
+    calculate the acc or bits the v as acc
+    calculate the nb plus 6 as nb
+    if the nb is at least 8
+      calculate the nb minus 8 as nb
+      calculate the acc shifted right by the nb as bt
+      calculate the bt and bits 255 as bt
+      put the byte the bt at the k of out
+      calculate the k plus 1 as k
+      calculate the one shifted left by the nb as m
+      calculate the m minus 1 as m
+      calculate the acc and bits the m as acc
+    calculate the i plus 1 as i
+  do "part of" with the out, 0 and the k as res
+  give back the res
+
+# C ct_equal: every one of the 32 bytes is looked at, whatever the first difference is. 1 when equal.
+define "pk.same 32" taking left and right
+  remember 0 as diff
+  for each i from 0 to 31
+    remember the byte at the i of left as x
+    remember the byte at the i of right as y
+    calculate the x xor bits the y as d
+    calculate the diff or bits the d as diff
+  if the diff is 0, give back 1
+  give back 0
+
+# the index of the first "." at or after begin; the length of the text when there is none
+define "pk.dot at" taking text and begin
+  remember the length of the text as len
+  remember the begin as i
+  repeat while the i is less than the len
+    if the byte at the i of text is 46, give back the i
+    calculate the i plus 1 as i
+  give back the len
+
+# C: the "exp" text must be a plain number (C numeric) and its value (a double) more than now. A negative number is never more than a time of 0 or more.
+# The whole part is compared with now; at the same whole part any digit but 0 after the point counts as more (the C double cannot tell a part under about 1e-7 from 0 near a time of 1.8e9: not copied).
+define "pk.after" taking expiry and now
+  do "plain number" with the expiry as pn
+  if the pn is 0, give back 0
+  if the byte at 0 of expiry is 45, give back 0
+  remember the length of the expiry as len
+  do "digit run" with the expiry and 0 as j
+  calculate the j minus 1 as jlast
+  remember 0 as v
+  remember 0 as sig
+  for each i from 0 to the jlast
+    remember the byte at the i of expiry as dc
+    calculate the dc minus 48 as d
+    if the v is more than 0
+      calculate the sig plus 1 as sig
+    otherwise
+      if the d is more than 0
+        calculate the sig plus 1 as sig
+    if the sig is more than 18, give back 1
+    calculate the v times 10 as v
+    calculate the v plus the d as v
+  if the v is more than the now, give back 1
+  if the v is less than the now, give back 0
+  if the j is at least the len, give back 0
+  calculate the j plus 1 as f
+  repeat while the f is less than the len
+    if the byte at the f of expiry is not 48, give back 1
+    calculate the f plus 1 as f
+  give back 0
+
+# C op_read_token_as with its inputs given. Every C rule in order: a missing token is the unset; the token must be HEAD.PAYLOAD.SIGNATURE with exactly two dots, HEAD the fixed text, the signature
+# text at most 44 letters; the signature must decode (url safe, no padding) to exactly 32 bytes equal (constant time) to the HMAC-SHA256 of "HEAD.PAYLOAD" under the first 64 bytes of the secret;
+# the payload must decode; its "sub" must be there (not null, not missing; an empty text is a subject); its "exp", when there is one, must be a plain number more than now.
+define "read_token_as" taking jwt, secret and now
+  if the jwt is missing, give back the unset
+  if the secret is missing, give back the unset
+  remember the length of the jwt as tl
+  do "pk.dot at" with the jwt and 0 as d1
+  if the d1 is at least the tl, give back the unset
+  if the d1 is not 36, give back the unset
+  calculate the d1 plus 1 as from1
+  do "pk.dot at" with the jwt and the from1 as d2
+  if the d2 is at least the tl, give back the unset
+  calculate the d2 plus 1 as from2
+  do "pk.dot at" with the jwt and the from2 as d3
+  if the d3 is less than the tl, give back the unset
+  do "part of" with the jwt, 0 and 36 as head
+  if the head is not "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9", give back the unset
+  calculate the tl minus the from2 as sl
+  if the sl is more than 44, give back the unset
+  remember the length of the secret as kl
+  if the kl is more than 64
+    do "part of" with the secret, 0 and 64 as secret
+  do "part of" with the jwt, 0 and the d2 as signing
+  do "hmac sha256 of" with the secret and the signing as mac
+  do "part of" with the jwt, the from2 and the tl as sigtext
+  do "base64url decode" with the sigtext as got
+  if the got is missing, give back the unset
+  remember the length of the got as gl
+  if the gl is not 32, give back the unset
+  do "pk.same 32" with the mac and the got as same
+  if the same is 0, give back the unset
+  do "part of" with the jwt, the from1 and the d2 as ptext
+  do "base64url decode" with the ptext as pj
+  if the pj is missing, give back the unset
+  do "json.field" with the pj and "sub" as sub
+  if the sub is missing, give back the unset
+  do "json.field" with the pj and "exp" as expiry
+  if the expiry is missing, give back the sub
+  do "pk.after" with the expiry and the now as later
+  if the later is 1, give back the sub
+  give back the unset
+
+# value of a hex digit (C hexv: 0-9 a-f A-F); 255 for any other byte
+define "pk.hex value" taking c
+  if the c is more than 47
+    if the c is less than 58
+      calculate the c minus 48 as v
+      give back the v
+  if the c is more than 96
+    if the c is less than 103
+      calculate the c minus 87 as v
+      give back the v
+  if the c is more than 64
+    if the c is less than 71
+      calculate the c minus 55 as v
+      give back the v
+  give back 255
+
+# C unhex: n bytes from 2 n hex digits of text starting at begin (the text must be long enough); the unset when a digit is not hex.
+define "pk.unhex" taking text, begin and count
+  remember the length of the text as len
+  calculate the count times 2 as digits
+  calculate the begin plus the digits as stop
+  if the stop is more than the len, give back the unset
+  make a buffer of the count bytes as out
+  if the count is 0, give back the out
+  calculate the count minus 1 as last
+  for each i from 0 to the last
+    calculate the i times 2 as j
+    calculate the begin plus the j as at1
+    remember the byte at the at1 of text as hc
+    calculate the at1 plus 1 as at2
+    remember the byte at the at2 of text as lc
+    do "pk.hex value" with the hc as high
+    do "pk.hex value" with the lc as low
+    if the high is more than 15, give back the unset
+    if the low is more than 15, give back the unset
+    calculate the high times 16 as bt
+    calculate the bt plus the low as bt
+    put the byte the bt at the i of out
+  give back the out
+
+# C pbkdf2 (HMAC-SHA256, 32 byte output, one block): U1 = HMAC(pw, salt || 00 00 00 01), U(i) = HMAC(pw, U(i-1)), the result is the xor of all U. A password over 64 bytes is hashed once first.
+define "pk.pbkdf2" taking password, salt and rounds
+  remember the length of the salt as sl
+  calculate the sl plus 4 as ml
+  make a buffer of the ml bytes as msg
+  if the sl is more than 0
+    copy the sl bytes from 0 of salt to 0 of msg
+  put the byte 0 at the sl of msg
+  calculate the sl plus 1 as s1
+  put the byte 0 at the s1 of msg
+  calculate the sl plus 2 as s2
+  put the byte 0 at the s2 of msg
+  calculate the sl plus 3 as s3
+  put the byte 1 at the s3 of msg
+  do "sha.table" with 0 as shak
+  make a buffer of 256 bytes as sched
+  do "hmac.keys" with the password, the shak and the sched as mk
+  do "hmac.with" with the mk, the msg, the shak and the sched as u
+  make a buffer of 32 bytes as out
+  copy 32 bytes from 0 of u to 0 of out
+  make a buffer of 128 bytes as work
+  make a buffer of 32 bytes as state
+  put the byte 128 at 32 of work
+  put the byte 3 at 62 of work
+  put the byte 128 at 96 of work
+  put the byte 3 at 126 of work
+  remember 1 as r
+  repeat while the r is less than the rounds
+    do "hmac.step" with the mk, the u, the work, the state, the shak and the sched as done
+    for each j from 0 to 31
+      remember the byte at the j of out as x
+      remember the byte at the j of u as y
+      calculate the x xor bits the y as z
+      put the byte the z at the j of out
+    calculate the r plus 1 as r
+  give back the out
+
+define "pbkdf2_as" taking password, salt and rounds
+  if the password is missing, give back the unset
+  if the salt is missing, give back the unset
+  if the rounds is missing, give back the unset
+  if the rounds is less than 1, give back the unset
+  if the rounds is more than 1000000, give back the unset
+  remember the length of the password as pl
+  if the pl is more than 1024, give back the unset
+  remember the length of the salt as sl
+  if the sl is not 32, give back the unset
+  do "pk.unhex" with the salt, 0 and 16 as saltbytes
+  if the saltbytes is missing, give back the unset
+  do "pk.pbkdf2" with the password, the saltbytes and the rounds as dk
+  do "hex of" with the saltbytes as salthex
+  do "hex of" with the dk as hashhex
+  do "join of" with "pbkdf2$" and the rounds as out
+  do "join of" with the out and "$" as out
+  do "join of" with the out and the salthex as out
+  do "join of" with the out and "$" as out
+  do "join of" with the out and the hashhex as out
+  give back the out
+
+define "pk.blank" taking c
+  if the c is 32, give back 1
+  if the c is more than 8
+    if the c is less than 14, give back 1
+  give back 0
+
+define "pk.dollar at" taking text and begin
+  remember the length of the text as len
+  remember the begin as i
+  repeat while the i is less than the len
+    if the byte at the i of text is 36, give back the i
+    calculate the i plus 1 as i
+  give back the len
+
+# the first index from begin to stop that is not a blank (the stop when all are)
+define "pk.skip blanks" taking text, begin and stop
+  remember the begin as i
+  repeat while the i is less than the stop
+    remember the byte at the i of text as c
+    do "pk.blank" with the c as bl
+    if the bl is 0, give back the i
+    calculate the i plus 1 as i
+  give back the stop
+
+# The rounds the C reads from a stored hash "pbkdf2$ROUNDS$..." (strtol after the 7 byte start: blanks, an optional + or -, digits, then the "$"): the number when it is 1 to 1000000,
+# else 0 (also for a minus sign, no digit, a number too big, a letter in it, no "$"). The "$" that ends the number is the first one after the start.
+define "pk.stored rounds" taking stored
+  remember the length of the stored as len
+  do "pk.dollar at" with the stored and 7 as e
+  if the e is at least the len, give back 0
+  do "pk.skip blanks" with the stored, 7 and the e as p
+  if the p is less than the e
+    if the byte at the p of stored is 45, give back 0
+    if the byte at the p of stored is 43
+      calculate the p plus 1 as p
+  remember the p as dstart
+  remember 0 as n
+  repeat while the p is less than the e
+    remember the byte at the p of stored as c
+    if the c is less than 48, give back 0
+    if the c is more than 57, give back 0
+    calculate the c minus 48 as d
+    calculate the n times 10 as n
+    calculate the n plus the d as n
+    if the n is more than 1000000
+      remember 1000001 as n
+    calculate the p plus 1 as p
+  if the p is the dstart, give back 0
+  if the n is less than 1, give back 0
+  if the n is more than 1000000, give back 0
+  give back the n
+
+# The stored text checked the way the C does: "pbkdf2$", rounds 1 to 1000000 (see "pk.stored rounds"), "$", 32 hex digits, "$", 64 hex digits and nothing after. Gives the 16 salt bytes then the
+# 32 hash bytes as one 48 byte buffer, or the unset.
+define "pk.parse stored" taking stored
+  remember the length of the stored as len
+  do "c_starts" with the stored and "pbkdf2$" as st
+  if the st is 0, give back the unset
+  do "pk.stored rounds" with the stored as n
+  if the n is 0, give back the unset
+  do "pk.dollar at" with the stored and 7 as e
+  calculate the e plus 1 as r1
+  calculate the len minus the r1 as rest
+  if the rest is not 97, give back the unset
+  calculate the e plus 33 as e33
+  if the byte at the e33 of stored is not 36, give back the unset
+  do "pk.unhex" with the stored, the r1 and 16 as sb
+  if the sb is missing, give back the unset
+  calculate the e plus 34 as w1
+  do "pk.unhex" with the stored, the w1 and 32 as wb
+  if the wb is missing, give back the unset
+  make a buffer of 48 bytes as parts
+  copy 16 bytes from 0 of sb to 0 of parts
+  copy 32 bytes from 0 of wb to 16 of parts
+  give back the parts
+
+# C op_c_matches. The C always does one hash (also for a missing password or a broken stored value, so the time does not tell which): here the rounds of that hash are an input (dummy), 10000 in "c_matches".
+define "c_matches_rounds" taking password, stored and dummy
+  remember "" as pw
+  remember 1 as pwmissing
+  if the password is missing
+    remember 1 as pwmissing
+  otherwise
+    remember the password as pw
+    remember 0 as pwmissing
+    remember the length of the password as pl
+    if the pl is more than 1024, give back 0
+  remember the dummy as rounds
+  make a buffer of 48 bytes as parts
+  remember 0 as good
+  if the stored is missing
+    remember 0 as good
+  otherwise
+    do "pk.parse stored" with the stored as pp
+    if the pp is missing
+      remember 0 as good
+    otherwise
+      remember 1 as good
+      remember the pp as parts
+      do "pk.stored rounds" with the stored as rounds
+  do "part of" with the parts, 0 and 16 as salt
+  do "part of" with the parts, 16 and 48 as want
+  do "pk.pbkdf2" with the pw, the salt and the rounds as dk
+  if the good is 0, give back 0
+  if the pwmissing is 1, give back 0
+  do "pk.same 32" with the dk and the want as same
+  give back the same
+
+define "c_matches" taking password and stored
+  do "c_matches_rounds" with the password, the stored and 10000 as r
+  give back the r

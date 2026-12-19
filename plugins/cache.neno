@@ -1,0 +1,475 @@
+# cache: the line cache of the shell (the earlier Rust shell's cache.rs) written in Neno, with the same keys and the same file format, so a cache written by the Rust shell is read here and the other way round.
+# No float maths is done: the confidence of a token is kept as the four bytes of its f32 and handed back as a number of 32 bits.
+# A 64 bit number (hash, model id, lock key) is a text of 16 lower case hex digits here: the numbers of this language do not wrap at 64 bit, so the FNV-1a multiply is done on two halves of 32 bits and gives the bits the Rust u64 wrapping_mul gives.
+#   "cache.fnv of" with a text = fnv64(&[text]); "cache.fnv start", "cache.fnv add" with a hash and a text = one more part (text, then the separator byte 255), so any list of parts can be hashed.
+#   "cache.hex16" with a number below 2^63 = its 16 hex digits; "cache.hex" with the 16 digits = no leading zeros (the {:x} of the lock file); "cache.parse hex" = the 16 digit text of up to 16 hex digits, or the unset (the from_str_radix of the lock reader).
+#   "cache.model file" with a model id = lines-ID.bin
+#   A table is the file image of the cache: entries [u32 n][key n bytes][u32 k][k u16 tokens][k f32 confidences], sorted by key bytes, one entry per key.
+#   "cache.load" with the bytes of a file = the table (whole entries only, a torn tail is dropped, a later entry of the same key wins, any order is sorted).
+#   "cache.find" with a table and a key = the offset of its entry, or the unset. "cache.toks of", "cache.tok", "cache.conf bits" read an entry at an offset. "cache.count" = the number of entries.
+#   "cache.put" with a table, a key, the tokens (2 bytes each) and the confidences (4 bytes each) = the table with the entry added; a key that is in already is left as it is (the Rust put).
+#   "cache.read file" with a path = the bytes, or the unset. "cache.write file" with a path and bytes = written to a temporary name and renamed (the Rust write_atomic).
+use the system plugin
+use the bytes plugin
+
+define "cache.get32" taking buf and spot
+  remember the byte at the spot of buf as b0
+  calculate the spot plus 1 as s1
+  remember the byte at the s1 of buf as b1
+  calculate the spot plus 2 as s2
+  remember the byte at the s2 of buf as b2
+  calculate the spot plus 3 as s3
+  remember the byte at the s3 of buf as b3
+  calculate the b3 shifted left by 8 as v
+  calculate the v plus the b2 as v
+  calculate the v shifted left by 8 as v
+  calculate the v plus the b1 as v
+  calculate the v shifted left by 8 as v
+  calculate the v plus the b0 as v
+  give back the v
+
+define "cache.put32" taking buf, spot and v
+  calculate the v and bits 255 as b0
+  put the byte the b0 at the spot of buf
+  calculate the v shifted right by 8 as t
+  calculate the t and bits 255 as b1
+  calculate the spot plus 1 as s1
+  put the byte the b1 at the s1 of buf
+  calculate the v shifted right by 16 as t
+  calculate the t and bits 255 as b2
+  calculate the spot plus 2 as s2
+  put the byte the b2 at the s2 of buf
+  calculate the v shifted right by 24 as t
+  calculate the t and bits 255 as b3
+  calculate the spot plus 3 as s3
+  put the byte the b3 at the s3 of buf
+  give back 1
+
+define "cache.get16" taking buf and spot
+  remember the byte at the spot of buf as b0
+  calculate the spot plus 1 as s1
+  remember the byte at the s1 of buf as b1
+  calculate the b1 shifted left by 8 as v
+  calculate the v plus the b0 as v
+  give back the v
+
+define "cache.put16" taking buf, spot and v
+  calculate the v and bits 255 as b0
+  put the byte the b0 at the spot of buf
+  calculate the v shifted right by 8 as t
+  calculate the t and bits 255 as b1
+  calculate the spot plus 1 as s1
+  put the byte the b1 at the s1 of buf
+  give back 1
+
+define "cache.digit" taking c
+  if the c is less than 48, give back the unset
+  if the c is less than 58
+    calculate the c minus 48 as v
+    give back the v
+  if the c is less than 65, give back the unset
+  if the c is less than 71
+    calculate the c minus 55 as v
+    give back the v
+  if the c is less than 97, give back the unset
+  if the c is less than 103
+    calculate the c minus 87 as v
+    give back the v
+  give back the unset
+
+# a hash or other 64 bit number is a text of 16 lower case hex digits here (numbers of this language are not 64 bit wrapping numbers, so FNV is done on two halves of 32 bits)
+define "cache.half" taking text and begin
+  remember 0 as v
+  for each i from 0 to 7
+    calculate the begin plus the i as spot
+    remember the byte at the spot of text as c
+    do "cache.digit" with the c as d
+    calculate the v times 16 as v
+    calculate the v plus the d as v
+  give back the v
+
+# one FNV-1a step on the state (high half at 0, low half at 4, 32 bits each): xor the byte, then multiply by 0x100000001b3 = 2^40 + 435 and keep the low 64 bits
+define "cache.fnv byte" taking state and b
+  do "cache.get32" with the state and 4 as lo
+  do "cache.get32" with the state and 0 as hi
+  calculate the lo xor bits the b as lo
+  calculate the lo times 435 as plo
+  calculate the hi times 435 as phi
+  calculate the lo and bits 16777215 as keep
+  calculate the keep shifted left by 8 as lift
+  calculate the plo shifted right by 32 as carry
+  calculate the lift plus the phi as nhi
+  calculate the nhi plus the carry as nhi
+  calculate the nhi and bits 4294967295 as nhi
+  calculate the plo and bits 4294967295 as nlo
+  do "cache.put32" with the state, 0 and the nhi as done
+  do "cache.put32" with the state, 4 and the nlo as done
+  give back 1
+
+define "cache.hex8" taking out, at and v
+  for each i from 0 to 7
+    calculate 7 minus the i as k
+    calculate the k times 4 as sh
+    calculate the v shifted right by the sh as t
+    calculate the t and bits 15 as d
+    calculate the d plus 48 as c
+    if the d is more than 9
+      calculate the d plus 87 as c
+    calculate the at plus the i as spot
+    put the byte the c at the spot of out
+  give back 1
+
+define "cache.hex pair" taking hi and lo
+  make a buffer of 16 bytes as out
+  do "cache.hex8" with the out, 0 and the hi as done
+  do "cache.hex8" with the out, 8 and the lo as done
+  give back the out
+
+# a number below 2^63 as 16 hex digits
+define "cache.hex16" taking v
+  calculate the v shifted right by 32 as hi
+  calculate the v and bits 4294967295 as lo
+  do "cache.hex pair" with the hi and the lo as out
+  give back the out
+
+define "cache.fnv start"
+  remember "cbf29ce484222325" as h
+  give back the h
+
+define "cache.fnv add" taking h and data
+  make a buffer of 8 bytes as state
+  do "cache.half" with the h and 0 as hi
+  do "cache.half" with the h and 8 as lo
+  do "cache.put32" with the state, 0 and the hi as done
+  do "cache.put32" with the state, 4 and the lo as done
+  remember the length of the data as len
+  remember 0 as i
+  repeat while the i is less than the len
+    remember the byte at the i of data as b
+    do "cache.fnv byte" with the state and the b as done
+    calculate the i plus 1 as i
+  do "cache.fnv byte" with the state and 255 as done
+  do "cache.get32" with the state and 0 as hi
+  do "cache.get32" with the state and 4 as lo
+  do "cache.hex pair" with the hi and the lo as out
+  give back the out
+
+define "cache.fnv of" taking data
+  do "cache.fnv start" as h
+  do "cache.fnv add" with the h and the data as x
+  give back the x
+
+# the 16 digits without leading zeros (at least one digit): the {:x} of the lock file
+define "cache.hex" taking full
+  remember 0 as skip
+  remember 1 as going
+  repeat while the going is 1
+    if the skip is 15
+      remember 0 as going
+    otherwise
+      if the byte at the skip of full is 48
+        calculate the skip plus 1 as skip
+      otherwise
+        remember 0 as going
+  calculate 16 minus the skip as n
+  make a buffer of the n bytes as out
+  copy the n bytes from the skip of full to 0 of out
+  give back the out
+
+# the 16 digit text of up to 16 hex digits (an optional + first, either case, any number of leading zeros), or the unset: the u64::from_str_radix(text, 16) of the Rust code
+define "cache.parse hex" taking text
+  remember the length of the text as len
+  if the len is 0, give back the unset
+  remember 0 as lead
+  if the byte at 0 of text is 43
+    remember 1 as lead
+  if the lead is the len, give back the unset
+  remember the lead as i
+  repeat while the i is less than the len
+    remember the byte at the i of text as c
+    do "cache.digit" with the c as d
+    if the d is missing, give back the unset
+    calculate the i plus 1 as i
+  remember the lead as s
+  remember 1 as going
+  repeat while the going is 1
+    if the s is the len
+      remember 0 as going
+    otherwise
+      if the byte at the s of text is 48
+        calculate the s plus 1 as s
+      otherwise
+        remember 0 as going
+  calculate the len minus the s as sig
+  if the sig is more than 16, give back the unset
+  make a buffer of 16 bytes as out
+  for each z from 0 to 15
+    put the byte 48 at the z of out
+  calculate 16 minus the sig as pad
+  remember 0 as k
+  repeat while the k is less than the sig
+    calculate the s plus the k as spot
+    remember the byte at the spot of text as c
+    if the c is more than 64
+      if the c is less than 71
+        calculate the c plus 32 as c
+    calculate the pad plus the k as at
+    put the byte the c at the at of out
+    calculate the k plus 1 as k
+  give back the out
+
+define "cache.model file" taking ident
+  do "join of" with "lines-" and the ident as left
+  do "join of" with the left and ".bin" as fname
+  give back the fname
+
+# copies n bytes (none when n is 0)
+define "cache.copy" taking src, spot, n, dst and place
+  if the n is more than 0
+    copy the n bytes from the spot of src to the place of dst
+  give back 1
+
+# the end of the entry at `at`, or the unset when the bytes there are not a whole entry (a torn tail)
+define "cache.entry end" taking tbl and at
+  remember the length of the tbl as len
+  calculate the at plus 4 as p
+  if the p is more than the len, give back the unset
+  do "cache.get32" with the tbl and the at as n
+  calculate the p plus the n as p
+  if the p is more than the len, give back the unset
+  calculate the p plus 4 as q
+  if the q is more than the len, give back the unset
+  do "cache.get32" with the tbl and the p as k
+  calculate the k times 6 as span
+  calculate the q plus the span as e
+  if the e is more than the len, give back the unset
+  give back the e
+
+define "cache.key at" taking tbl and at
+  do "cache.get32" with the tbl and the at as n
+  calculate the at plus 4 as from
+  make a buffer of the n bytes as key
+  do "cache.copy" with the tbl, the from, the n, the key and 0 as done
+  give back the key
+
+# 0 when the key of the entry at `at` is the same as `key`, 1 when it sorts before it, 2 when it sorts after it (byte by byte, a key that is the start of another sorts first)
+define "cache.compare" taking tbl, at and key
+  do "cache.get32" with the tbl and the at as n
+  remember the length of the key as m
+  calculate the at plus 4 as base
+  remember the n as least
+  if the m is less than the n
+    remember the m as least
+  remember 0 as i
+  repeat while the i is less than the least
+    calculate the base plus the i as spot
+    remember the byte at the spot of tbl as a
+    remember the byte at the i of key as b
+    if the a is less than the b, give back 1
+    if the a is more than the b, give back 2
+    calculate the i plus 1 as i
+  if the n is less than the m, give back 1
+  if the n is more than the m, give back 2
+  give back 0
+
+# the offset of the first entry whose key is not before `key` (the length of the table when there is none)
+define "cache.slot" taking tbl and key
+  remember the length of the tbl as len
+  remember 0 as at
+  repeat while the at is less than the len
+    do "cache.compare" with the tbl, the at and the key as c
+    if the c is not 1, give back the at
+    do "cache.entry end" with the tbl and the at as e
+    remember the e as at
+  give back the len
+
+define "cache.find" taking tbl and key
+  do "cache.slot" with the tbl and the key as at
+  remember the length of the tbl as len
+  if the at is the len, give back the unset
+  do "cache.compare" with the tbl, the at and the key as c
+  if the c is 0, give back the at
+  give back the unset
+
+define "cache.count" taking tbl
+  remember the length of the tbl as len
+  remember 0 as at
+  remember 0 as n
+  repeat while the at is less than the len
+    do "cache.entry end" with the tbl and the at as e
+    remember the e as at
+    calculate the n plus 1 as n
+  give back the n
+
+define "cache.toks of" taking tbl and at
+  do "cache.get32" with the tbl and the at as n
+  calculate the at plus 4 as p
+  calculate the p plus the n as p
+  do "cache.get32" with the tbl and the p as k
+  give back the k
+
+define "cache.tok" taking tbl, at and i
+  do "cache.get32" with the tbl and the at as n
+  calculate the at plus 8 as p
+  calculate the p plus the n as p
+  calculate the i times 2 as step
+  calculate the p plus the step as p
+  do "cache.get16" with the tbl and the p as v
+  give back the v
+
+define "cache.conf bits" taking tbl, at and i
+  do "cache.get32" with the tbl and the at as n
+  do "cache.toks of" with the tbl and the at as k
+  calculate the at plus 8 as p
+  calculate the p plus the n as p
+  calculate the k times 2 as skip
+  calculate the p plus the skip as p
+  calculate the i times 4 as step
+  calculate the p plus the step as p
+  do "cache.get32" with the tbl and the p as v
+  give back the v
+
+# the bytes of one whole entry
+define "cache.entry" taking key, toks and confs
+  remember the length of the key as n
+  remember the length of the toks as tl
+  remember the length of the confs as cl
+  calculate the tl divided by 2 as k
+  calculate the n plus 8 as size
+  calculate the size plus the tl as size
+  calculate the size plus the cl as size
+  make a buffer of the size bytes as out
+  do "cache.put32" with the out, 0 and the n as done
+  do "cache.copy" with the key, 0, the n, the out and 4 as done
+  calculate the n plus 4 as p
+  do "cache.put32" with the out, the p and the k as done
+  calculate the p plus 4 as p
+  do "cache.copy" with the toks, 0, the tl, the out and the p as done
+  calculate the p plus the tl as p
+  do "cache.copy" with the confs, 0, the cl, the out and the p as done
+  give back the out
+
+# the table with `entry` (the bytes of one whole entry, for `key`) put in its place; when the key is there already the old entry is kept, or replaced when `replace` is 1
+define "cache.insert" taking tbl, key, entry and replace
+  remember the length of the tbl as len
+  remember the length of the entry as el
+  do "cache.slot" with the tbl and the key as at
+  remember the at as rest
+  if the at is less than the len
+    do "cache.compare" with the tbl, the at and the key as c
+    if the c is 0
+      if the replace is 0, give back the tbl
+      do "cache.entry end" with the tbl and the at as rest
+  calculate the len minus the rest as tail
+  calculate the at plus the el as p
+  calculate the p plus the tail as size
+  make a buffer of the size bytes as out
+  do "cache.copy" with the tbl, 0, the at, the out and 0 as done
+  do "cache.copy" with the entry, 0, the el, the out and the at as done
+  do "cache.copy" with the tbl, the rest, the tail, the out and the p as done
+  give back the out
+
+define "cache.put" taking tbl, key, toks and confs
+  do "cache.entry" with the key, the toks and the confs as entry
+  do "cache.insert" with the tbl, the key, the entry and 0 as out
+  give back the out
+
+define "cache.load" taking raw
+  remember the length of the raw as len
+  remember 0 as at
+  remember 1 as sorted
+  remember 1 as going
+  make a buffer of 0 bytes as prev
+  remember 0 as havep
+  repeat while the going is 1
+    do "cache.entry end" with the raw and the at as e
+    if the e is missing
+      remember 0 as going
+    otherwise
+      do "cache.key at" with the raw and the at as key
+      if the havep is 1
+        do "cache.compare" with the raw, the at and the prev as c
+        if the c is not 2
+          remember 0 as sorted
+      remember the key as prev
+      remember 1 as havep
+      remember the e as at
+  remember the at as good
+  make a buffer of the good bytes as tbl
+  do "cache.copy" with the raw, 0, the good, the tbl and 0 as done
+  if the sorted is 1, give back the tbl
+  make a buffer of 0 bytes as out
+  remember 0 as at
+  repeat while the at is less than the good
+    do "cache.entry end" with the raw and the at as e
+    do "cache.key at" with the raw and the at as key
+    calculate the e minus the at as el
+    make a buffer of the el bytes as entry
+    do "cache.copy" with the raw, the at, the el, the entry and 0 as done
+    do "cache.insert" with the out, the key, the entry and 1 as out
+    remember the e as at
+  give back the out
+
+# the directory number that means "the current folder" for the file calls: -100 on Linux; the Mac uses -2 and answers a bad number with -9, so it is tried once (the per target table of the files plugin, item D3, replaces this)
+define "cache.cwd"
+  calculate 0 minus 100 as here
+  do "sys.cstring" with "." as zdot
+  ask the system for call 56 with the here, the zdot, 0 and 0 as fd
+  if the fd is less than 0
+    calculate 0 minus 2 as here
+    give back the here
+  ask the system for call 57 with the fd as closed
+  give back the here
+
+define "cache.read file" taking fpath
+  do "sys.cstring" with the fpath as zname
+  do "cache.cwd" as here
+  ask the system for call 56 with the here, the zname, 0 and 0 as fd
+  if the fd is less than 0, give back the unset
+  make a buffer of 0 bytes as data
+  make a buffer of 65536 bytes as chunk
+  remember 0 as done
+  remember 1 as going
+  repeat while the going is 1
+    ask the system for call 63 with the fd, the chunk and 65536 as n
+    if the n is less than 0
+      ask the system for call 57 with the fd as closed
+      give back the unset
+    if the n is 0
+      remember 0 as going
+    if the n is more than 0
+      calculate the done plus the n as total
+      make a buffer of the total bytes as grown
+      copy the done bytes from 0 of data to 0 of grown
+      copy the n bytes from 0 of chunk to the done of grown
+      remember the grown as data
+      remember the total as done
+  ask the system for call 57 with the fd as closed
+  give back the data
+
+# written to PATH.tmpHASH (the FNV of the bytes: no process number or random call exists on every target), then renamed over PATH, so a reader never sees half a file and two builds at once are safe; gives back 0 when it worked
+define "cache.write file" taking fpath and data
+  do "cache.fnv of" with the data as digits
+  do "join of" with the fpath and ".tmp" as left
+  do "join of" with the left and the digits as tmpname
+  do "sys.cstring" with the tmpname as ztmp
+  do "sys.cstring" with the fpath as zname
+  do "cache.cwd" as here
+  ask the system for call 56 with the here, the ztmp, 577 and 420 as fd
+  if the fd is less than 0, give back the fd
+  remember the length of the data as count
+  remember 0 as done
+  repeat while the done is less than the count
+    remember the part of the data from the done to the count as rest
+    calculate the count minus the done as want
+    ask the system for call 64 with the fd, the rest and the want as n
+    if the n is less than 1
+      ask the system for call 57 with the fd as closed
+      ask the system for call 35 with the here, the ztmp and 0 as gone
+      give back the n
+    calculate the done plus the n as done
+  ask the system for call 57 with the fd as closed
+  ask the system for call 38 with the here, the ztmp, the here and the zname as r
+  if the r is less than 0
+    ask the system for call 35 with the here, the ztmp and 0 as gone
+  give back the r

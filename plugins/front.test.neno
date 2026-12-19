@@ -1,0 +1,108 @@
+# Test of the front plugin (the option reading of the earlier Rust shell's main.rs `opts`, the help text, the names of files, the flags of run): the same words and values as the Rust shell.
+# The whole command line, with the exit codes and both output streams, is compared with the Rust shell by tests/cli/front.sh.
+use the test plugin
+use the front plugin
+
+when the program starts
+  do "front.opts" with "app.neno" as note
+  do "test.missing" with "a file alone is right", the note as x
+  do "front.get" with "file" as v
+  do "test.same" with "the file is kept", the v and "app.neno" as x
+  do "front.get" with "yes" as v
+  do "test.missing" with "no switch is not set", the v as x
+
+  do "front.opts" with "--yes\napp.neno\n--direct\n--log" as note
+  do "test.missing" with "switches around a file", the note as x
+  do "front.get" with "yes" as v
+  do "test.same" with "--yes is set", the v and "1" as x
+  do "front.get" with "direct" as v
+  do "test.same" with "--direct is set", the v and "1" as x
+  do "front.get" with "log" as v
+  do "test.same" with "--log is set", the v and "1" as x
+  do "front.get" with "file" as v
+  do "test.same" with "the file is still the file", the v and "app.neno" as x
+
+  do "front.opts" with "" as note
+  do "test.same" with "no file", the note and "no source file given" as x
+  do "front.opts" with "a.neno\nb.neno" as note
+  do "test.same" with "two files", the note and "only one source file" as x
+  do "front.opts" with "a.neno\n--bogus" as note
+  do "test.same" with "an unknown option", the note and "unknown option --bogus" as x
+  do "front.opts" with "a.neno\n--jobs" as note
+  do "test.same" with "--jobs without a value", the note and "--jobs needs a number of cores" as x
+  do "front.opts" with "a.neno\n-j\n0" as note
+  do "test.same" with "--jobs 0", the note and "--jobs needs a number of cores, 1 or more" as x
+  do "front.opts" with "a.neno\n-j\n3" as note
+  do "test.missing" with "-j 3 is right", the note as x
+  do "front.get" with "jobs" as v
+  do "test.same" with "jobs is kept", the v and "3" as x
+  do "front.opts" with "a.neno\n--plugins" as note
+  do "test.same" with "--plugins without a folder", the note and "--plugins needs a folder" as x
+  do "front.opts" with "a.neno\n--target" as note
+  do "test.same" with "--target without a value", the note and "--target needs a value" as x
+  do "front.opts" with "a.neno\n--target\nfoo" as note
+  do "test.same" with "an unknown target", the note and "unknown target foo: use native, linux-arm64, linux-x86, macos-arm64 or android-arm64" as x
+  do "front.opts" with "a.neno\n--target\nandroid-arm64" as note
+  do "test.missing" with "android-arm64 is right", the note as x
+  do "front.get" with "target" as v
+  do "test.same" with "android-arm64 is the linux-arm64 program", the v and "linux-arm64" as x
+  do "front.opts" with "a.neno\n--target\nnative" as note
+  do "front.get" with "target" as v
+  do "test.same" with "native is no target", the v and "" as x
+  do "front.opts" with "a.neno\n--time\nabc" as note
+  do "test.same" with "--time needs a number", the note and "--time needs a number of seconds (0 means forever)" as x
+  do "front.opts" with "a.neno\n--time\n0" as note
+  do "front.get" with "forever" as v
+  do "test.same" with "--time 0 is forever", the v and "1" as x
+  do "front.opts" with "a.neno\n--time\n9" as note
+  do "front.get" with "forever" as v
+  do "test.same" with "--time 9 is not forever", the v and "" as x
+  do "front.get" with "time" as v
+  do "test.same" with "the time is kept", the v and "9" as x
+  do "front.opts" with "a.neno\n-o\nout\n--model\nm.nmw" as note
+  do "front.get" with "out" as v
+  do "test.same" with "-o is kept", the v and "out" as x
+  do "front.get" with "model" as v
+  do "test.same" with "--model is kept", the v and "m.nmw" as x
+
+  do "front.stem" with "examples/hello.neno" as v
+  do "test.same" with "the stem of a path", the v and "hello" as x
+  do "front.stem" with "app" as v
+  do "test.same" with "the stem of a name without a dot", the v and "app" as x
+  do "front.stem" with ".hidden" as v
+  do "test.same" with "a dot at the start is not an extension", the v and ".hidden" as x
+  do "front.stem" with "a.b.neno" as v
+  do "test.same" with "the last dot counts", the v and "a.b" as x
+  do "front.stem" with "dir/" as v
+  do "test.same" with "an empty last part is app", the v and "app" as x
+
+  do "front.count" with "a\nb\nc" as n
+  do "test.same" with "three arguments", the n and 3 as x
+  do "front.count" with "" as n
+  do "test.same" with "no arguments", the n and 0 as x
+  do "front.nth" with "a\nb\nc" and 2 as v
+  do "test.same" with "the last argument", the v and "c" as x
+  do "front.nth" with "a\nb\nc" and 3 as v
+  do "test.missing" with "no fourth argument", the v as x
+  do "front.has" with "a\n--help\nc" and "--help" as n
+  do "test.same" with "a word in the list", the n and 1 as x
+  do "front.has" with "a\nc" and "-h" as n
+  do "test.same" with "a word not in the list", the n and 0 as x
+
+  do "front.opts" with "x.neno\n--time\n5\n--watch\n--log" as note
+  do "front.flags" with 0 as v
+  do "test.same" with "the flags of run", the v and "5\n0\n0\n1\n1\n" as x
+  do "front.flags" with 1 as v
+  do "test.same" with "the flags of dev are watch and forever", the v and "5\n1\n0\n1\n1\n" as x
+  do "front.opts" with "x.neno" as note
+  do "front.flags" with 0 as v
+  do "test.same" with "the flags by default: 60 seconds", the v and "60\n0\n0\n0\n0\n" as x
+
+  do "front.usage" with 0 as text
+  do "front.count" with the text as n
+  do "test.same" with "the help text has 36 lines", the n and 36 as x
+  do "front.nth" with the text and 0 as v
+  do "test.same" with "the help text starts with usage:", the v and "usage:" as x
+  do "front.nth" with the text and 35 as v
+  do "test.same" with "the help text ends with the install line", the v and "Install it once with ./install.sh --model W.nmw." as x
+  do "test.done" as x

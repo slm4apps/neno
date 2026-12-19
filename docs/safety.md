@@ -46,7 +46,7 @@ This is where the built program serves requests, usually on the internet.
   email as for a wrong password. Tokens are signed HS256 tokens. Salts, keys and random codes come from
   the system's random source.
 - The SHA-256, HMAC and PBKDF2 code passes published test vectors, and ships with its own tests
-  (`plugins02/crypto.test.neno`, `plugins02/login.test.neno`).
+  (`plugins/crypto.test.neno`, `plugins/login.test.neno`).
 - Put a proxy in front of the program (`docs/production.md`).
 - By default it listens on every network interface. `docs/production.md` shows how to change that
   and what else to set before you put one on the internet.
@@ -157,6 +157,6 @@ people's data, and fix it with a new check or a new model. A miscompile that is 
 - Tokens are signed HS256 tokens that last `NENO_TOKEN_DAYS` days (30 by default). Changing
   `NENO_SECRET` invalidates all of them.
 - For TLS, use a proxy (`docs/production.md`).
-- The program serves one connection at a time. A request that does not arrive within 30 seconds of its
+- The program serves many connections at once. A request that does not arrive within 30 seconds of its
   first byte gets 408 and the connection is closed (`docs/settings.md`). A proxy that reads the whole
   request before passing it on protects it from slow clients.

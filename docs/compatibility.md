@@ -5,7 +5,7 @@ Neno has two tracks.
 | Track | What it is | What changes in it |
 |---|---|---|
 | 0.1.x | The model writes the call pieces for every statement. A C runtime does the networking, JSON, storage (SQLite), passwords and settings, and building needs a C compiler. Builds on macOS with Apple silicon; programs for macOS arm64 and Android arm64. | Fixes only. |
-| 0.2 | The model writes the whole program: your lines and the routines under them. No C runtime, no C compiler, no SQLite. Builds on Linux arm64 and Linux x86-64; programs for both (the arm64 file also runs on Android). | The current line. |
+| 0.2 | The model writes the whole program: your lines and the routines under them. No C runtime, no C compiler, no SQLite. Builds on a Mac with Apple silicon, Linux arm64 and Linux x86-64 (0.2.0 on Linux only); programs for all three (the Linux arm64 file also runs on Android). | The current line. |
 
 `neno --version` prints six lines: the shell version, the edition, the language version, the ABI version, the newest model file marker the shell reads, and a compiler hash.
 
@@ -33,7 +33,7 @@ A fix in 0.2.x may change the shell or the model file. It never changes the lang
 | Do I have to rebuild? | Yes. A program built by 0.1 never runs against 0.2 pieces and the reverse (the ABI version differs). |
 | My data? | 0.1 keeps data in SQLite. 0.2 keeps rows in an append-only file of its own (`NENO_DB`, default `store.log`) and does not read a SQLite file. To move rows over, read them from the old program with a route that replies as JSON and add them to the new one with a route that takes a body. |
 | Numbers with decimals? | 0.2 holds numbers as whole numbers of the smallest unit and is exact, with `divided by`, `remainder` and `round V to N decimals as NAME`. A calculation can differ from 0.1, which used floating point. |
-| Which machines? | 0.2 builds and runs on Linux arm64 and Linux x86-64. 0.1 builds on macOS with Apple silicon. |
+| Which machines? | 0.2.1 builds and runs on a Mac with Apple silicon, Linux arm64 and Linux x86-64. 0.2.0 ran on Linux only. 0.1 builds on macOS with Apple silicon. |
 | Settings? | The settings of a 0.2 program are listed in `docs/settings.md`. A setting that 0.1 had and is not there does nothing in 0.2. |
 | Plugins? | Plugins are written in Neno and put in with `use the NAME plugin`. A program with no `use` line needs nothing new. |
 | Can I run both? | Yes. They are separate installs with separate model files. Set `NENO_HOME` to keep them in separate folders, and pin the version you want (tags and installer pins are per version). |

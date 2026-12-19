@@ -1,0 +1,658 @@
+# update: `neno update`, `neno versions` and the once a day notice, written in Neno: the downloading part of the earlier Rust shell's versions.rs.
+# Downloads are done by `curl` (else `wget`), started as a program as the Rust shell does, https only unless a test server is named (NENO_RELEASE_BASE, NENO_MODEL_URL); a bundle is unpacked by `tar`.
+# Every file is checked against the SHA256SUMS of its release before anything is installed. Nothing is left half installed: the bundle is unpacked in a folder of its own and moved into place at the end.
+# Phrases: "update.fetch" url, dest and quick (0 on success, else 1), "update.fetch text" url and quick (the text or the unset), "update.which" name (the full name of a program found in PATH, or the unset),
+# "update.list" (`neno versions`), "update.run" args (`neno update`, the arguments one per line), "update.check now" (the hidden `neno update-check`), "update.notice" (after a build: the line about a newer release).
+use the versions plugin
+use the files plugin
+use the args plugin
+use the bytes plugin
+use the proc plugin
+use the crypto plugin
+
+# the full name of the program found in the folders of PATH, or the unset
+define "update.which" taking name
+  do "args.env value" with "PATH" as dirs
+  if the dirs is missing, give back the unset
+  remember the length of the dirs as len
+  remember 0 as from
+  remember 0 as i
+  repeat while the i is less than the len
+    remember the byte at the i of dirs as c
+    if the c is 58
+      do "part of" with the dirs, the from and the i as one
+      do "update.try" with the one and the name as found
+      if the found is missing
+        remember 0 as nothing
+      otherwise
+        give back the found
+      calculate the i plus 1 as from
+    calculate the i plus 1 as i
+  do "part of" with the dirs, the from and the len as one
+  do "update.try" with the one and the name as found
+  give back the found
+
+define "update.try" taking dir and name
+  if the length of the dir is 0, give back the unset
+  do "files.join" with the dir and the name as full
+  do "files.kind" with the full as kind
+  if the kind is 1, give back the full
+  if the kind is 3, give back the full
+  give back the unset
+
+# 1 when a name is set in the environment to something (a test server is named)
+define "update.test server" taking unused
+  do "args.env value" with "NENO_RELEASE_BASE" as a
+  if the a is missing
+    remember 0 as one
+  otherwise
+    if the length of the a is more than 0, give back 1
+  do "args.env value" with "NENO_MODEL_URL" as b
+  if the b is missing, give back 0
+  if the length of the b is more than 0, give back 1
+  give back 0
+
+# runs the program with the arguments, no input and no output; its end code, or 127 when it could not be started
+define "update.quiet" taking prog and args
+  do "sys.here" with 0 as here
+  do "sys.cstring" with "/dev/null" as znull
+  ask the system for call 56 with the here, the znull, 2 and 0 as nullfd
+  if the nullfd is less than 1
+    remember 0 as nullfd
+  do "proc.errto" with the nullfd as z0
+  do "proc.spawn" with the prog, the args, the nullfd and the nullfd as pid
+  do "proc.errto" with 0 as z1
+  if the nullfd is more than 0
+    do "proc.close" with the nullfd as z2
+  if the pid is less than 1, give back 127
+  do "proc.wait" with the pid as code
+  give back the code
+
+# curl (else wget) fetches the url into the file dest: 0 when it worked, 1 when the download failed, 2 when neither program is there. quick is 1 for the update check (one try, a few seconds)
+define "update.fetch" taking url, dest and quick
+  do "update.test server" with 0 as testing
+  remember "=https" as proto
+  if the testing is 1
+    remember "=https,http" as proto
+  remember "600" as secs
+  remember "2" as retry
+  remember "20" as conn
+  if the quick is 1
+    remember "4" as secs
+    remember "0" as retry
+    remember "3" as conn
+  do "update.which" with "curl" as curl
+  if the curl is missing
+    remember 0 as nocurl
+  otherwise
+    do "join of" with "-fsSL\n--proto\n" and the proto as a
+    do "join of" with the a and "\n--tlsv1.2\n--retry\n" as a
+    do "join of" with the a and the retry as a
+    do "join of" with the a and "\n--connect-timeout\n" as a
+    do "join of" with the a and the conn as a
+    do "join of" with the a and "\n--max-time\n" as a
+    do "join of" with the a and the secs as a
+    do "join of" with the a and "\n-o\n" as a
+    do "join of" with the a and the dest as a
+    do "join of" with the a and "\n" as a
+    do "join of" with the a and the url as a
+    do "update.quiet" with the curl and the a as code
+    if the code is 0, give back 0
+    give back 1
+  do "update.which" with "wget" as wget
+  if the wget is missing, give back 2
+  remember "-q\n--tries=3\n--timeout=60" as a
+  if the quick is 1
+    remember "-q\n--tries=1\n--timeout=3" as a
+  if the proto is "=https"
+    do "join of" with the a and "\n--https-only\n--secure-protocol=TLSv1_2" as a
+  do "join of" with the a and "\n-O\n" as a
+  do "join of" with the a and the dest as a
+  do "join of" with the a and "\n" as a
+  do "join of" with the a and the url as a
+  do "update.quiet" with the wget and the a as code
+  if the code is 0, give back 0
+  give back 1
+
+# the text at the url, or the unset
+define "update.fetch text" taking url and quick
+  do "files.private" with "neno-fetch" as dir
+  if the dir is missing, give back the unset
+  do "join of" with the dir and "/f" as dest
+  do "update.fetch" with the url, the dest and the quick as code
+  remember the unset as text
+  if the code is 0
+    do "files.read" with the dest as text
+  do "files.remove tree" with the dir as z
+  give back the text
+
+define "update.say" taking text
+  log the text
+  give back 0
+
+# the folder of the files of a release; NENO_RELEASE_BASE (a test) holds the files of every version
+define "update.base" taking ver
+  do "args.env value" with "NENO_RELEASE_BASE" as b
+  if the b is missing
+    remember 0 as custom
+  otherwise
+    remember the length of the b as blen
+    if the blen is more than 0
+      do "update.chop" with the b as plain
+      give back the plain
+  do "join of" with "https://github.com/slm4apps/neno/releases/download/v" and the ver as base
+  give back the base
+
+# the text without the slashes at its end
+define "update.chop" taking text
+  remember the length of the text as len
+  remember 1 as going
+  repeat while the going is 1
+    if the len is 0
+      calculate 0 plus 0 as going
+    otherwise
+      calculate the len minus 1 as lastb
+      if the byte at the lastb of text is 47
+        remember the lastb as len
+      otherwise
+        calculate 0 plus 0 as going
+  do "part of" with the text, 0 and the len as plain
+  give back the plain
+
+define "update.model url" taking ver
+  do "args.env value" with "NENO_MODEL_URL" as u
+  if the u is missing
+    remember 0 as custom
+  otherwise
+    if the length of the u is more than 0, give back the u
+  do "join of" with "https://huggingface.co/slm4apps/Neno/resolve/v" and the ver as url
+  do "join of" with the url and "/neno.nmw" as url
+  give back the url
+
+define "update.index url" taking unused
+  do "args.env value" with "NENO_RELEASE_BASE" as b
+  if the b is missing
+    remember 0 as custom
+  otherwise
+    if the length of the b is more than 0
+      do "update.chop" with the b as plain
+      do "join of" with the plain and "/releases.atom" as url
+      give back the url
+  give back "https://github.com/slm4apps/neno/releases.atom"
+
+define "update.changelog url" taking ver
+  do "args.env value" with "NENO_RELEASE_BASE" as b
+  if the b is missing
+    remember 0 as custom
+  otherwise
+    if the length of the b is more than 0
+      do "update.chop" with the b as plain
+      do "join of" with the plain and "/changelog-" as url
+      do "join of" with the url and the ver as url
+      do "join of" with the url and ".md" as url
+      give back the url
+  do "join of" with "https://raw.githubusercontent.com/slm4apps/neno/v" and the ver as url
+  do "join of" with the url and "/CHANGELOG.md" as url
+  give back the url
+
+# the system the release is for: linux-arm64, linux-x86_64 or macos-arm64; the unset on another
+define "update.host" taking unused
+  do "files.layout" with 0 as lay
+  if the lay is 1, give back "linux-arm64"
+  if the lay is 2, give back "linux-x86_64"
+  if the lay is 3, give back "macos-arm64"
+  give back the unset
+
+# the versions the releases list names (oldest first, one per line), or the unset when it could not be reached
+define "update.available" taking quick
+  do "update.index url" with 0 as url
+  do "update.fetch text" with the url and the quick as feed
+  if the feed is missing, give back the unset
+  do "versions.in" with the feed as found
+  give back the found
+
+# the sha256 of the file as 64 hex digits, or the unset
+define "update.sha" taking fname
+  do "files.read" with the fname as raw
+  if the raw is missing, give back the unset
+  do "sha256 of" with the raw as sum
+  do "hex of" with the sum as hex
+  give back the hex
+
+# `neno versions`
+define "update.list" taking unused
+  do "versions.home" with 0 as home
+  if the home is missing
+    do "versions.err" with "cannot find the home folder: set NENO_HOME" as z
+    give back 2
+  do "versions.installed" with the home as have
+  do "versions.active" with the home as act
+  log "installed:"
+  do "files.lines" with the have as count
+  if the count is 0
+    do "versions.mine" with 0 as mine
+    do "join of" with "  (only the program you are running, " and the mine as say
+    do "join of" with the say and ", outside " as say
+    do "join of" with the say and the home as say
+    do "join of" with the say and ")" as say
+    log the say
+  if the count is more than 0
+    calculate the count minus 1 as lastn
+    for each k from 0 to the lastn
+      do "files.line" with the have and the k as one
+      do "join of" with "  " and the one as say
+      if the act is the one
+        do "join of" with the say and "  (active)" as say
+      log the say
+  do "update.available" with 0 as av
+  if the av is missing
+    log "available: the list of releases could not be reached (offline?)"
+    give back 0
+  log "available:"
+  do "files.lines" with the av as acount
+  if the acount is 0
+    log "  (none listed)"
+  if the acount is more than 0
+    calculate the acount minus 1 as lasta
+    for each k from 0 to the lasta
+      do "files.line" with the av and the k as one
+      do "join of" with "  " and the one as say
+      do "versions.has" with the have and the one as isin
+      if the isin is 1
+        do "join of" with the say and "  (installed)" as say
+      log the say
+  give back 0
+
+# downloads, checks and unpacks the version into versions/VER; gives the note of what went wrong, else the unset. The work folder is removed at the end.
+define "update.install" taking home and ver
+  do "update.host" with 0 as host
+  if the host is missing, give back "this system has no Neno release"
+  do "versions.pid" with 0 as me
+  join "" and the me as digits
+  do "join of" with the home and "/.install-" as tmp
+  do "join of" with the tmp and the digits as tmp
+  do "files.remove tree" with the tmp as z0
+  do "files.make folders" with the tmp as made
+  if the made is less than 0
+    do "join of" with the tmp and ": could not make the folder" as note
+    give back the note
+  do "update.install in" with the home, the ver, the host and the tmp as note
+  do "files.remove tree" with the tmp as z1
+  give back the note
+
+define "update.install in" taking home, ver, host and tmp
+  do "update.base" with the ver as base
+  do "join of" with "neno: downloading Neno " and the ver as say
+  do "join of" with the say and " ..." as say
+  log the say
+  do "join of" with the base and "/SHA256SUMS" as sumsurl
+  do "update.fetch text" with the sumsurl and 0 as sums
+  if the sums is missing
+    do "join of" with "could not download " and the sumsurl as note
+    do "join of" with the note and ": is there a release " as note
+    do "join of" with the note and the ver as note
+    do "join of" with the note and "?" as note
+    give back the note
+  do "join of" with "neno-" and the ver as name
+  do "join of" with the name and "-" as name
+  do "join of" with the name and the host as name
+  do "join of" with the name and ".tar.gz" as name
+  do "versions.sum of" with the sums and the name as want
+  if the want is missing
+    do "join of" with the name and " is not listed in the SHA256SUMS of release " as note
+    do "join of" with the note and the ver as note
+    do "join of" with the note and ", so nothing was installed" as note
+    give back the note
+  do "join of" with the tmp and "/" as tarball
+  do "join of" with the tarball and the name as tarball
+  do "join of" with the base and "/" as url
+  do "join of" with the url and the name as url
+  do "update.fetch" with the url, the tarball and 0 as code
+  if the code is 2, give back "curl (or wget) is needed to download Neno"
+  if the code is 1
+    do "join of" with "could not download " and the url as note
+    give back the note
+  do "update.sha" with the tarball as got
+  if the got is missing, give back "could not read the download"
+  if the got is the want
+    remember 0 as fine
+  otherwise
+    do "join of" with "the download does not match SHA256SUMS, so nothing was installed: " and the name as note
+    do "join of" with the note and "\n  expected sha256 " as note
+    do "join of" with the note and the want as note
+    do "join of" with the note and "\n  found    sha256 " as note
+    do "join of" with the note and the got as note
+    give back the note
+  log "neno: bundle checked: sha256 matches SHA256SUMS"
+  do "join of" with the tmp and "/stage" as stage
+  do "files.make folders" with the stage as made
+  do "update.which" with "tar" as tarprog
+  if the tarprog is missing, give back "tar is needed to unpack Neno"
+  do "join of" with "-xzf\n" and the tarball as targs
+  do "join of" with the targs and "\n-C\n" as targs
+  do "join of" with the targs and the stage as targs
+  do "update.quiet" with the tarprog and the targs as tcode
+  do "join of" with the stage and "/bin/neno" as exe
+  do "join of" with the stage and "/tools/sandbox/neno-sandbox" as sbx
+  do "files.kind" with the exe as k1
+  do "files.kind" with the sbx as k2
+  remember 1 as complete
+  if the tcode is not 0
+    remember 0 as complete
+  if the k1 is not 1
+    remember 0 as complete
+  if the k2 is not 1
+    remember 0 as complete
+  if the complete is 0
+    do "join of" with "could not unpack " and the name as note
+    do "join of" with the note and ", or the bundle is not complete" as note
+    give back the note
+  do "versions.sum of" with the sums and "neno.nmw" as wantmodel
+  if the wantmodel is missing
+    do "join of" with "neno.nmw (the model) is not listed in the SHA256SUMS of release " and the ver as note
+    do "join of" with the note and ", so nothing was installed" as note
+    give back the note
+  do "join of" with the stage and "/models" as mdir
+  do "files.make folders" with the mdir as made
+  do "join of" with the mdir and "/default.nmw" as dest
+  do "versions.installed" with the home as have
+  do "files.lines" with the have as count
+  remember 0 as copied
+  if the count is more than 0
+    calculate the count minus 1 as lastn
+    for each k from 0 to the lastn
+      if the copied is 0
+        do "files.line" with the have and the k as one
+        do "join of" with the home and "/versions/" as src
+        do "join of" with the src and the one as src
+        do "join of" with the src and "/models/default.nmw" as src
+        do "update.sha" with the src as sha
+        if the sha is missing
+          remember 0 as skip
+        otherwise
+          if the sha is the wantmodel
+            do "files.read" with the src as raw
+            remember the length of the raw as rlen
+            do "files.write atomic" with the dest, the raw and the rlen as wrote
+            if the wrote is less than 0
+              give back "could not copy the model"
+            remember 1 as copied
+  if the copied is 1
+    log "neno: model: the same file as an installed version, copied"
+  otherwise
+    log "neno: downloading the model ..."
+    do "update.model url" with the ver as murl
+    do "update.fetch" with the murl, the dest and 0 as mcode
+    if the mcode is 2, give back "curl (or wget) is needed to download Neno"
+    if the mcode is 1
+      do "join of" with "could not download " and the murl as note
+      give back the note
+    do "update.sha" with the dest as msha
+    if the msha is missing, give back "could not read the model download"
+    if the msha is the wantmodel
+      remember 0 as fine
+    otherwise
+      do "join of" with "the model does not match SHA256SUMS, so nothing was installed\n  expected sha256 " and the wantmodel as note
+      do "join of" with the note and "\n  found    sha256 " as note
+      do "join of" with the note and the msha as note
+      give back the note
+    log "neno: model checked: sha256 matches SHA256SUMS"
+  do "join of" with the home and "/versions" as vdir
+  do "files.make folders" with the vdir as made
+  do "join of" with the vdir and "/" as place
+  do "join of" with the place and the ver as place
+  do "files.rename" with the stage and the place as moved
+  if the moved is less than 0
+    do "join of" with "could not place Neno " and the ver as note
+    give back the note
+  give back the unset
+
+# `neno update [--to X.Y.Z]`: the arguments are one per line
+define "update.run" taking args
+  remember the unset as to
+  remember the length of the args as alen
+  if the alen is more than 0
+    do "update.nth" with the args and 0 as a0
+    do "update.nth" with the args and 1 as a1
+    do "update.nth" with the args and 2 as a2
+    if the a0 is "--to"
+      if the a1 is missing
+        remember 0 as bad
+      otherwise
+        if the a2 is missing
+          remember the a1 as to
+    if the to is missing
+      do "versions.err" with "usage: neno update [--to X.Y.Z]" as z
+      give back 2
+    do "versions.valid note" with the to as vnote
+    if the vnote is missing
+      remember 0 as fine
+    otherwise
+      do "versions.err" with the vnote as z
+      give back 2
+  do "versions.home" with 0 as home
+  if the home is missing
+    do "versions.err" with "cannot find the home folder: set NENO_HOME" as z
+    give back 2
+  do "files.make folders" with the home as made
+  do "versions.active" with the home as cur
+  remember the to as ver
+  if the to is missing
+    do "update.available" with 0 as av
+    if the av is missing
+      do "versions.err" with "the list of releases could not be reached (offline?)" as z
+      give back 2
+    do "files.lines" with the av as acount
+    if the acount is 0
+      do "versions.err" with "no release is listed" as z
+      give back 2
+    calculate the acount minus 1 as lasta
+    do "files.line" with the av and the lasta as latest
+    do "versions.parse" with the latest as ln
+    if the cur is missing
+      remember 0 as cn
+    otherwise
+      do "versions.parse" with the cur as cn
+    if the cn is missing
+      remember 0 as cn
+    if the cn is less than the ln
+      remember the latest as ver
+    otherwise
+      do "join of" with "neno: Neno " and the cur as say
+      do "join of" with the say and " is the latest release" as say
+      log the say
+      give back 0
+  if the cur is the ver
+    do "join of" with "neno: Neno " and the ver as say
+    do "join of" with the say and " is already the active version" as say
+    log the say
+    give back 0
+  do "versions.installed" with the home as have
+  do "versions.has" with the have and the ver as isin
+  if the isin is 1
+    do "join of" with "neno: Neno " and the ver as say
+    do "join of" with the say and " is already installed" as say
+    log the say
+  otherwise
+    do "update.install" with the home and the ver as note
+    if the note is missing
+      remember 0 as fine
+    otherwise
+      do "versions.err" with the note as z
+      give back 2
+  do "versions.switch" with the home and the ver as failed
+  if the failed is missing
+    remember 0 as fine
+  otherwise
+    do "versions.err" with the failed as z
+    give back 2
+  do "join of" with "neno: Neno " and the ver as say
+  do "join of" with the say and " installed and active" as say
+  if the cur is missing
+    remember 0 as fine
+  otherwise
+    do "join of" with the say and " (Neno " as say
+    do "join of" with the say and the cur as say
+    do "join of" with the say and " stays installed: `neno use " as say
+    do "join of" with the say and the cur as say
+    do "join of" with the say and "` goes back)" as say
+  log the say
+  do "update.changelog url" with the ver as curl
+  do "update.fetch text" with the curl and 0 as text
+  if the text is missing
+    remember 0 as fine
+  otherwise
+    do "versions.changed from" with the text and the ver as part_text
+    if the part_text is missing
+      remember 0 as fine
+    otherwise
+      do "join of" with "\n" and the part_text as say2
+      log the say2
+  give back 0
+
+# argument k of the list (one per line), or the unset
+define "update.nth" taking list and k
+  do "files.lines" with the list as count
+  remember the length of the list as len
+  if the len is 0, give back the unset
+  do "join of" with the list and "\n" as whole
+  do "files.line" with the whole and the k as one
+  give back the one
+
+# the seconds since 1970
+define "update.now" taking unused
+  make a buffer of 16 bytes as tv
+  ask the system for call 169 with the tv and 0 as r
+  do "files.get" with the tv, 0 and 8 as secs
+  give back the secs
+
+define "update.stamp file" taking unused
+  do "versions.home" with 0 as home
+  if the home is missing, give back the unset
+  do "join of" with the home and "/cache/update-check" as spot
+  give back the spot
+
+# the value of the key in the stamp file (`checked SECS`, `latest X.Y.Z`, `noticed SECS`), else the unset
+define "update.stamp get" taking key
+  do "update.stamp file" with 0 as spot
+  if the spot is missing, give back the unset
+  do "files.read" with the spot as text
+  if the text is missing, give back the unset
+  do "files.lines" with the text as count
+  if the count is 0, give back the unset
+  do "join of" with the key and " " as lead
+  remember the length of the lead as llen
+  remember the unset as found
+  calculate the count minus 1 as lastn
+  for each k from 0 to the lastn
+    do "files.line" with the text and the k as row
+    remember the length of the row as rlen
+    if the rlen is more than the llen
+      do "part of" with the row, 0 and the llen as head
+      if the head is the lead
+        do "part of" with the row, the llen and the rlen as value
+        remember the value as found
+  give back the found
+
+# the number in the stamp file under the key, 0 when it is not there or not a number
+define "update.stamp num" taking key
+  do "update.stamp get" with the key as text
+  if the text is missing, give back 0
+  do "whole index" with the text as n
+  if the n is missing, give back 0
+  give back the n
+
+define "update.stamp put" taking checked, latest and noticed
+  do "update.stamp file" with 0 as spot
+  if the spot is missing, give back 0
+  do "versions.up" with the spot as dir
+  do "files.make folders" with the dir as z
+  join "checked " and the checked as text
+  do "join of" with the text and "\n" as text
+  if the latest is missing
+    remember 0 as none
+  otherwise
+    do "join of" with the text and "latest " as text
+    do "join of" with the text and the latest as text
+    do "join of" with the text and "\n" as text
+  join "noticed " and the noticed as tail_text
+  do "join of" with the text and the tail_text as text
+  do "join of" with the text and "\n" as text
+  remember the length of the text as n
+  do "files.write atomic" with the spot, the text and the n as wrote
+  give back 1
+
+# `neno update-check` (hidden): asks the releases list once, with a few seconds' limit, and writes the stamp; offline it says nothing
+define "update.check now" taking unused
+  do "update.stamp get" with "latest" as old
+  do "update.stamp num" with "noticed" as noticed
+  remember the old as latest
+  do "update.available" with 1 as av
+  if the av is missing
+    remember 0 as none
+  otherwise
+    do "files.lines" with the av as count
+    if the count is more than 0
+      calculate the count minus 1 as lastn
+      do "files.line" with the av and the lastn as newest
+      remember the newest as latest
+  do "update.now" with 0 as t
+  do "update.stamp put" with the t, the latest and the noticed as z
+  give back 0
+
+# after a build: one line (on the error output) when the last check found a newer release, at most once a day, and a new check in the background when the last one is a day old. Off with NENO_NO_UPDATE_CHECK=1
+define "update.notice" taking unused
+  do "args.env value" with "NENO_NO_UPDATE_CHECK" as off
+  if the off is missing
+    remember 0 as fine
+  otherwise
+    if the length of the off is more than 0
+      if the off is "0"
+        remember 0 as fine
+      otherwise
+        give back 0
+  do "update.stamp num" with "checked" as checked
+  do "update.stamp get" with "latest" as latest
+  do "update.stamp num" with "noticed" as noticed
+  do "update.now" with 0 as t
+  do "versions.mine" with 0 as mine
+  do "versions.parse" with the mine as mn
+  if the latest is missing
+    remember 0 as none
+  otherwise
+    do "versions.parse" with the latest as ln
+    if the ln is missing
+      remember 0 as none
+    otherwise
+      if the ln is more than the mn
+        calculate the t minus the noticed as since
+        if the since is less than 86400
+          remember 0 as quiet
+        otherwise
+          do "join of" with "neno: Neno " and the latest as say
+          do "join of" with the say and " is available (this is " as say
+          do "join of" with the say and the mine as say
+          do "join of" with the say and "): run `neno update` (`NENO_NO_UPDATE_CHECK=1` turns this line off)\n" as say
+          remember the length of the say as sn
+          ask the system for call 64 with 2, the say and the sn as put
+          do "update.stamp put" with the checked, the latest and the t as z
+  calculate the t minus the checked as age
+  if the age is less than 86400
+    give back 0
+  do "update.stamp get" with "latest" as latest2
+  do "update.stamp num" with "noticed" as noticed2
+  do "update.stamp put" with the t, the latest2 and the noticed2 as z2
+  do "args.get" with 0 as me
+  do "files.realpath" with the me as real
+  if the real is missing, give back 0
+  do "sys.here" with 0 as here
+  do "sys.cstring" with "/dev/null" as znull
+  ask the system for call 56 with the here, the znull, 2 and 0 as nullfd
+  if the nullfd is less than 1
+    remember 0 as nullfd
+  do "proc.errto" with the nullfd as z3
+  do "proc.spawn" with the real, "update-check", the nullfd and the nullfd as pid
+  do "proc.errto" with 0 as z4
+  if the nullfd is more than 0
+    do "proc.close" with the nullfd as z5
+  give back 0

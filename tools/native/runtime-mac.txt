@@ -1,0 +1,1041 @@
+R mac 11
+U 1 1 1
+d_define
+x636c6f636b207573
+U 21 18 1
+sys_begin v_held sys_with v_num sys_with sys_end_as v_num remember_as v_num remember_as v_num v_num for_range v_held v_num times_as v_held v_held plus_as v_held give_back
+x313639
+x72745f6c6762
+x30
+x6e7a72
+x30
+x6e7a736563
+x30
+x6e7a6e73
+x30
+x33
+x6e7a69
+x6e7a736563
+x31303030303030
+x6e7a7573
+x6e7a7573
+x6e7a6e73
+x6e7a7573
+x6e7a7573
+U 24 24 0
+v_num v_held minus_as v_held v_num times_as v_held v_byte_at remember_as v_held v_held plus_as v_num v_held minus_as v_held v_num times_as v_held v_byte_at remember_as v_held v_held plus_as
+x33
+x6e7a69
+x6e7a6a
+x6e7a736563
+x323536
+x6e7a736563
+x6e7a6a
+x72745f6c6762
+x6e7a62
+x6e7a736563
+x6e7a62
+x6e7a736563
+x3131
+x6e7a69
+x6e7a6b
+x6e7a6e73
+x323536
+x6e7a6e73
+x6e7a6b
+x72745f6c6762
+x6e7a63
+x6e7a6e73
+x6e7a63
+x6e7a6e73
+U 3 3 1
+d_define d_param d_param
+x776169745f72656164
+x6664
+x73656373
+U 19 15 0
+v_held v_num put_byte v_num v_num put_byte v_held v_num times_as sys_begin v_held sys_with v_num sys_with v_held sys_with sys_end_as v_num give_back
+x6664
+x30
+x72745f706664
+x31
+x34
+x72745f706664
+x73656373
+x31303030
+x6e7a6d73
+x323330
+x72745f706664
+x31
+x6e7a6d73
+x72
+x31
+U 3 3 1
+d_define d_param d_param
+x776169745f7772697465
+x6664
+x73656373
+U 19 15 0
+v_held v_num put_byte v_num v_num put_byte v_held v_num times_as sys_begin v_held sys_with v_num sys_with v_held sys_with sys_end_as v_num give_back
+x6664
+x30
+x72745f706664
+x34
+x34
+x72745f706664
+x73656373
+x31303030
+x6e7a6d73
+x323330
+x72745f706664
+x31
+x6e7a6d73
+x72
+x31
+U 2 2 1
+d_define d_param
+x776169745f7365636f6e6473
+x73656373
+U 17 11 0
+v_held v_num put_byte sys_begin v_num sys_with v_num sys_with v_num sys_with v_num sys_with v_held sys_with sys_end_as v_num give_back
+x73656373
+x30
+x72745f7473
+x3933
+x30
+x30
+x30
+x30
+x72745f7473
+x72
+x31
+U 1 1 1
+d_define
+x636c6f636b207365636f6e6473
+U 15 11 2
+v_num make_buffer sys_begin v_held sys_with v_num sys_with sys_end_as v_num remember_as v_num remember_as repeat_while v_held give_back
+x3136
+x7473
+x313639
+x7473
+x30
+x7263
+x30
+x73656373
+x37
+x6b
+x73656373
+U 3 2 0
+v_held v_num c_at_least
+x6b
+x30
+U 12 12 0
+v_held v_num times_as v_held v_byte_at remember_as v_held v_held plus_as v_held v_num minus_as
+x73656373
+x323536
+x73656373
+x6b
+x7473
+x62
+x73656373
+x62
+x73656373
+x6b
+x31
+x6b
+U 2 2 1
+d_define d_param
+x73657276652e6e6f77
+x756e75736564
+U 38 35 0
+sys_begin v_held sys_with v_num sys_with sys_end_as v_num v_byte_at remember_as v_num v_byte_at remember_as v_num v_byte_at remember_as v_num v_byte_at remember_as v_held v_num shl_as v_held v_num shl_as v_held v_num shl_as v_held v_held plus_as v_held v_held plus_as v_held v_held plus_as v_held give_back
+x313639
+x73657276655f636c6b
+x30
+x72
+x30
+x73657276655f636c6b
+x6230
+x31
+x73657276655f636c6b
+x6231
+x32
+x73657276655f636c6b
+x6232
+x33
+x73657276655f636c6b
+x6233
+x6231
+x38
+x7331
+x6232
+x3136
+x7332
+x6233
+x3234
+x7333
+x6230
+x7331
+x76
+x76
+x7332
+x76
+x76
+x7333
+x76
+x76
+U 3 3 1
+d_define d_param d_param
+x73657276652e6c697374656e
+x686f7374
+x706f7274
+U 86 62 4
+v_num make_buffer v_num v_num put_byte v_num v_num put_byte v_held v_num shr_as v_held v_num and_bits_as v_held v_num put_byte v_held v_num put_byte do_begin v_held do_with v_held do_with do_end_as v_num v_num minus_as v_held v_num c_equal if_then sys_begin v_num sys_with v_num sys_with v_num sys_with sys_end_as v_held v_num c_less if_then v_num make_buffer v_num v_num put_byte sys_begin v_held sys_with v_num sys_with v_num sys_with v_held sys_with v_num sys_with sys_end_as sys_begin v_held sys_with v_held sys_with v_num sys_with sys_end_as v_held v_num c_less if_then sys_begin v_held sys_with v_num sys_with sys_end_as v_held v_num c_less if_then v_held give_back
+x3136
+x7361
+x3136
+x30
+x7361
+x32
+x31
+x7361
+x706f7274
+x38
+x7068
+x706f7274
+x323535
+x706c
+x7068
+x32
+x7361
+x706c
+x33
+x7361
+x73657276652e61646472657373
+x686f7374
+x7361
+x6f6b
+x30
+x3232
+x65696e76616c
+x6f6b
+x30
+x313938
+x32
+x31
+x30
+x73
+x73
+x30
+x34
+x6f6e65
+x31
+x30
+x6f6e65
+x323038
+x73
+x3635353335
+x34
+x6f6e65
+x34
+x736f
+x323030
+x73
+x7361
+x3136
+x62
+x62
+x30
+x323031
+x73
+x313238
+x6c
+x6c
+x30
+x73
+U 2 1 0
+v_held give_back
+x65696e76616c
+U 2 1 0
+v_held give_back
+x73
+U 6 4 0
+sys_begin v_held sys_with sys_end_as v_held give_back
+x3537
+x73
+x7a
+x62
+U 6 4 0
+sys_begin v_held sys_with sys_end_as v_held give_back
+x3537
+x73
+x7a
+x6c
+U 2 2 1
+d_define d_param
+x726561645f66696c655f6173
+x6670617468
+U 65 43 7
+v_held c_missing if_then do_begin v_held do_with do_end_as v_held v_num c_equal if_then do_begin v_str do_with do_end_as v_held remember_as v_held c_missing if_then otherwise_then do_begin v_held do_with do_end_as v_num v_num minus_as sys_begin v_held sys_with v_held sys_with v_num sys_with v_num sys_with sys_end_as v_held v_num c_less if_then do_begin v_str do_with v_num do_with v_num do_with do_end_as v_num make_buffer v_num make_buffer v_num remember_as v_num remember_as repeat_while sys_begin v_held sys_with sys_end_as v_held give_back
+x6670617468
+x7379732e6670617468206f6b
+x6670617468
+x6e7a6f6b
+x6e7a6f6b
+x30
+x656e76206f66
+x4e454e4f5f46494c4553
+x6e7a62617365
+x6670617468
+x6e7a66756c6c
+x6e7a62617365
+x7379732e63737472696e67
+x6e7a66756c6c
+x6e7a7a
+x30
+x32
+x6e7a68657265
+x3536
+x6e7a68657265
+x6e7a7a
+x30
+x30
+x6e7a6664
+x6e7a6664
+x30
+x656e7620636170706564
+x4e454e4f5f4d41585f425546464552
+x3637313038383634
+x32313437343833363438
+x6e7a6d617862
+x30
+x6e7a64617461
+x3635353336
+x6e7a6368756e6b
+x30
+x6e7a646f6e65
+x31
+x6e7a676f696e67
+x3537
+x6e7a6664
+x6e7a63
+x6e7a64617461
+U 6 5 0
+v_num remember_as v_num remember_as v_held give_back
+x31
+x72745f646f6e65
+x30
+x72745f726c656e
+x756e736574
+U 6 5 0
+v_num remember_as v_num remember_as v_held give_back
+x31
+x72745f646f6e65
+x30
+x72745f726c656e
+x756e736574
+U 3 3 0
+v_str v_held join_as
+x2e2f
+x6670617468
+x6e7a66756c6c
+U 5 2 2
+v_held v_str c_not_equal if_then otherwise_then
+x6e7a62617365
+x
+U 6 6 0
+v_held v_str join_as v_held v_held join_as
+x6e7a62617365
+x2f
+x6e7a66756c6c
+x6e7a66756c6c
+x6670617468
+x6e7a66756c6c
+U 3 3 0
+v_str v_held join_as
+x2e2f
+x6670617468
+x6e7a66756c6c
+U 2 1 0
+v_held give_back
+x756e736574
+U 3 2 0
+v_held v_num c_equal
+x6e7a676f696e67
+x31
+U 20 11 3
+sys_begin v_held sys_with v_held sys_with v_num sys_with sys_end_as v_held v_num c_less if_then v_held v_num c_equal if_then v_held v_num c_more if_then
+x3633
+x6e7a6664
+x6e7a6368756e6b
+x3635353336
+x6e7a6e
+x6e7a6e
+x30
+x6e7a6e
+x30
+x6e7a6e
+x30
+U 6 4 0
+sys_begin v_held sys_with sys_end_as v_held give_back
+x3537
+x6e7a6664
+x6e7a63
+x756e736574
+U 2 2 0
+v_num remember_as
+x30
+x6e7a676f696e67
+U 21 21 1
+v_held v_held plus_as v_held v_held c_more if_then v_held make_buffer v_held v_num v_num copy_bytes v_held v_num v_held copy_bytes v_held remember_as v_held remember_as
+x6e7a646f6e65
+x6e7a6e
+x6e7a746f74616c
+x6e7a746f74616c
+x6e7a6d617862
+x6e7a746f74616c
+x6e7a67726f776e
+x6e7a646f6e65
+x30
+x30
+x6e7a64617461
+x6e7a67726f776e
+x6e7a6e
+x30
+x6e7a646f6e65
+x6e7a6368756e6b
+x6e7a67726f776e
+x6e7a67726f776e
+x6e7a64617461
+x6e7a746f74616c
+x6e7a646f6e65
+U 6 4 0
+sys_begin v_held sys_with sys_end_as v_held give_back
+x3537
+x6e7a6664
+x6e7a63
+x756e736574
+U 4 4 1
+d_define d_param d_param d_param
+x7772697465206279746573
+x76616c7565
+x6670617468
+x6c696d6974
+U 76 48 11
+v_held v_num c_equal if_then v_held c_missing if_then do_begin v_held do_with do_end_as v_held v_num c_equal if_then v_held remember_as v_held c_missing if_then v_held v_str join_as v_held v_length remember_as v_held v_num c_at_least if_then do_begin v_str do_with do_end_as v_held remember_as v_held c_missing if_then otherwise_then do_begin v_held do_with do_end_as v_num v_num minus_as sys_begin v_held sys_with v_held sys_with v_num sys_with v_num sys_with sys_end_as v_held v_num c_less if_then v_num remember_as v_num remember_as repeat_while sys_begin v_held sys_with sys_end_as v_held v_num c_equal if_then v_num give_back
+x72745f646f6e65
+x31
+x6670617468
+x7379732e6670617468206f6b
+x6670617468
+x6e7a6f6b
+x6e7a6f6b
+x30
+x76616c7565
+x6e7a76
+x6e7a76
+x6e7a76
+x
+x6e7a76
+x6e7a76
+x6e7a6e
+x6c696d6974
+x30
+x656e76206f66
+x4e454e4f5f46494c4553
+x6e7a62617365
+x6670617468
+x6e7a66756c6c
+x6e7a62617365
+x7379732e63737472696e67
+x6e7a66756c6c
+x6e7a7a
+x30
+x32
+x6e7a68657265
+x3536
+x6e7a68657265
+x6e7a7a
+x31353337
+x343230
+x6e7a6664
+x6e7a6664
+x30
+x30
+x6e7a646f6e65
+x30
+x6e7a626164
+x3537
+x6e7a6664
+x6e7a63
+x6e7a626164
+x31
+x31
+U 2 1 0
+v_num give_back
+x31
+U 6 4 0
+do_begin v_str do_with do_end_as v_num give_back
+x66696c65206661696c
+x7772697465207468652066696c653a207468652070617468206d75737420626520696e73696465207468652066696c657320666f6c64657220286e6f206c656164696e67202f20616e64206e6f202e2e29
+x6e7a78
+x31
+U 6 4 0
+do_begin v_str do_with do_end_as v_num give_back
+x66696c65206661696c
+x7772697465207468652066696c653a207468652070617468206d75737420626520696e73696465207468652066696c657320666f6c64657220286e6f206c656164696e67202f20616e64206e6f202e2e29
+x6e7a78
+x31
+U 2 2 0
+v_str remember_as
+x
+x6e7a76
+U 6 4 1
+v_held v_held c_more if_then v_held remember_as
+x6c696d6974
+x6e7a6e
+x6c696d6974
+x6e7a6e
+U 6 4 0
+do_begin v_str do_with do_end_as v_num give_back
+x66696c65206661696c
+x777269746520746865206669727374204e2062797465733a204e206973206d6f7265207468616e20746865206c656e677468
+x6e7a78
+x31
+U 3 3 0
+v_str v_held join_as
+x2e2f
+x6670617468
+x6e7a66756c6c
+U 5 2 2
+v_held v_str c_not_equal if_then otherwise_then
+x6e7a62617365
+x
+U 6 6 0
+v_held v_str join_as v_held v_held join_as
+x6e7a62617365
+x2f
+x6e7a66756c6c
+x6e7a66756c6c
+x6670617468
+x6e7a66756c6c
+U 3 3 0
+v_str v_held join_as
+x2e2f
+x6670617468
+x6e7a66756c6c
+U 6 4 0
+do_begin v_str do_with do_end_as v_num give_back
+x66696c65206661696c
+x7772697465207468652066696c653a20697420636f756c64206e6f74206265207772697474656e
+x6e7a78
+x31
+U 3 2 0
+v_held v_held c_less
+x6e7a646f6e65
+x6e7a6e
+U 21 14 2
+v_held v_held v_held v_part remember_as v_held v_held minus_as sys_begin v_held sys_with v_held sys_with v_held sys_with sys_end_as v_held v_num c_less if_then otherwise_then
+x6e7a76
+x6e7a646f6e65
+x6e7a6e
+x6e7a72657374
+x6e7a6e
+x6e7a646f6e65
+x6e7a77616e74
+x3634
+x6e7a6664
+x6e7a72657374
+x6e7a77616e74
+x6e7a77
+x6e7a77
+x31
+U 4 4 0
+v_num remember_as v_held remember_as
+x31
+x6e7a626164
+x6e7a6e
+x6e7a646f6e65
+U 3 3 0
+v_held v_held plus_as
+x6e7a646f6e65
+x6e7a77
+x6e7a646f6e65
+U 4 3 0
+do_begin v_str do_with do_end_as
+x66696c65206661696c
+x7772697465207468652066696c653a20697420636f756c64206e6f74206265207772697474656e
+x6e7a78
+U 1 1 1
+d_define
+x656e76206c6f6164
+U 148 127 13
+v_held v_num c_equal if_then v_num remember_as v_num make_buffer v_num make_buffer v_num make_buffer v_num v_num put_byte v_num v_num put_byte sys_begin v_num sys_with sys_end_as v_held v_num and_bits_as v_held v_num put_byte v_held v_num shr_as v_held v_num and_bits_as v_held v_num put_byte v_held v_num shr_as v_held v_num and_bits_as v_held v_num put_byte v_held v_num shr_as v_held v_num and_bits_as v_held v_num put_byte v_num v_num put_byte sys_begin v_held sys_with v_num sys_with v_held sys_with v_held sys_with v_num sys_with v_num sys_with sys_end_as v_held v_num c_not_equal if_then v_num v_byte_at remember_as v_num v_byte_at remember_as v_num v_byte_at remember_as v_held v_num times_as v_held v_held plus_as v_held v_num times_as v_held v_held plus_as v_num v_byte_at remember_as v_num v_byte_at remember_as v_held v_num times_as v_held v_held plus_as v_num remember_as v_num remember_as repeat_while v_num remember_as repeat_while v_num remember_as repeat_while v_held remember_as v_num remember_as repeat_while v_held v_held c_more if_then v_held v_held minus_as v_held v_num c_less if_then v_held v_num c_more if_then v_held v_held v_num copy_bytes v_held remember_as v_num give_back
+x72745f656e76646f6e65
+x31
+x31
+x72745f656e76646f6e65
+x323632313434
+x6e7a726177
+x3132
+x6e7a6d6962
+x38
+x6e7a73697a65
+x31
+x30
+x6e7a6d6962
+x3439
+x34
+x6e7a6d6962
+x313732
+x30
+x6e7a706964
+x6e7a706964
+x323535
+x6e7a6230
+x6e7a6230
+x38
+x6e7a6d6962
+x6e7a706964
+x38
+x6e7a72657374
+x6e7a72657374
+x323535
+x6e7a6231
+x6e7a6231
+x39
+x6e7a6d6962
+x6e7a72657374
+x38
+x6e7a72657374
+x6e7a72657374
+x323535
+x6e7a6232
+x6e7a6232
+x3130
+x6e7a6d6962
+x6e7a72657374
+x38
+x6e7a72657374
+x6e7a72657374
+x323535
+x6e7a6233
+x6e7a6233
+x3131
+x6e7a6d6962
+x34
+x32
+x6e7a73697a65
+x323032
+x6e7a6d6962
+x33
+x6e7a726177
+x6e7a73697a65
+x30
+x30
+x6e7a72
+x6e7a72
+x30
+x30
+x6e7a73697a65
+x6e7a7330
+x31
+x6e7a73697a65
+x6e7a7331
+x32
+x6e7a73697a65
+x6e7a7332
+x6e7a7332
+x323536
+x6e7a6c656e
+x6e7a6c656e
+x6e7a7331
+x6e7a6c656e
+x6e7a6c656e
+x323536
+x6e7a6c656e
+x6e7a6c656e
+x6e7a7330
+x6e7a6c656e
+x30
+x6e7a726177
+x6e7a6130
+x31
+x6e7a726177
+x6e7a6131
+x6e7a6131
+x323536
+x6e7a61726763
+x6e7a61726763
+x6e7a6130
+x6e7a61726763
+x34
+x6e7a706f73
+x31
+x6e7a676f
+x31
+x6e7a676f
+x30
+x6e7a7365656e
+x6e7a706f73
+x6e7a7374617274
+x31
+x6e7a676f
+x6e7a706f73
+x6e7a6c656e
+x6e7a706f73
+x6e7a7374617274
+x6e7a6e
+x6e7a6e
+x31
+x6e7a6e
+x3136333834
+x6e7a6e
+x6e7a7374617274
+x30
+x6e7a726177
+x72745f656e7662
+x6e7a6e
+x72745f656e766c656e
+x31
+U 2 1 0
+v_num give_back
+x31
+U 2 1 0
+v_num give_back
+x30
+U 3 2 0
+v_held v_num c_equal
+x6e7a676f
+x31
+U 8 5 2
+v_held v_held minus_as v_held v_num c_less if_then otherwise_then
+x6e7a6c656e
+x6e7a706f73
+x6e7a726f6f6d
+x6e7a726f6f6d
+x31
+U 2 2 0
+v_num remember_as
+x30
+x6e7a676f
+U 6 3 2
+v_held v_byte_at v_num c_equal if_then otherwise_then
+x6e7a706f73
+x6e7a726177
+x30
+U 2 2 0
+v_num remember_as
+x30
+x6e7a676f
+U 3 3 0
+v_held v_num plus_as
+x6e7a706f73
+x31
+x6e7a706f73
+U 3 2 0
+v_held v_num c_equal
+x6e7a676f
+x31
+U 8 5 2
+v_held v_held minus_as v_held v_num c_less if_then otherwise_then
+x6e7a6c656e
+x6e7a706f73
+x6e7a726f6f6d
+x6e7a726f6f6d
+x31
+U 2 2 0
+v_num remember_as
+x30
+x6e7a676f
+U 6 3 2
+v_held v_byte_at v_num c_equal if_then otherwise_then
+x6e7a706f73
+x6e7a726177
+x30
+U 3 3 0
+v_held v_num plus_as
+x6e7a706f73
+x31
+x6e7a706f73
+U 2 2 0
+v_num remember_as
+x30
+x6e7a676f
+U 3 2 0
+v_held v_held c_less
+x6e7a7365656e
+x6e7a61726763
+U 12 10 0
+do_begin v_held do_with v_held do_with do_end_as v_held v_num plus_as v_held v_num plus_as
+x61726720656e64
+x6e7a726177
+x6e7a706f73
+x6e7a65
+x6e7a65
+x31
+x6e7a706f73
+x6e7a7365656e
+x31
+x6e7a7365656e
+U 3 2 0
+v_held v_num c_equal
+x6e7a676f
+x31
+U 8 5 2
+v_held v_held minus_as v_held v_num c_less if_then otherwise_then
+x6e7a6c656e
+x6e7a706f73
+x6e7a726f6f6d
+x6e7a726f6f6d
+x31
+U 2 2 0
+v_num remember_as
+x30
+x6e7a676f
+U 23 15 3
+do_begin v_held do_with v_held do_with do_end_as v_held v_num plus_as v_held v_held c_more if_then v_held v_held v_held v_part remember_as v_held v_str c_equal if_then otherwise_then
+x61726720656e64
+x6e7a726177
+x6e7a706f73
+x6e7a65
+x6e7a706f73
+x3136
+x6e7a703136
+x6e7a703136
+x6e7a6c656e
+x6e7a726177
+x6e7a706f73
+x6e7a703136
+x6e7a6864
+x6e7a6864
+x65786563757461626c655f706174683d
+U 2 2 0
+v_held remember_as
+x6e7a6c656e
+x6e7a703136
+U 2 2 0
+v_num remember_as
+x30
+x6e7a676f
+U 3 3 0
+v_held v_num plus_as
+x6e7a65
+x31
+x6e7a706f73
+U 2 2 0
+v_held remember_as
+x6e7a6c656e
+x6e7a706f73
+U 2 1 0
+v_num give_back
+x30
+U 2 2 0
+v_num remember_as
+x3136333834
+x6e7a6e
+U 1 1 1
+d_define
+x636d646c696e652074657874
+U 134 116 9
+v_num make_buffer v_num make_buffer v_num make_buffer v_num v_num put_byte v_num v_num put_byte sys_begin v_num sys_with sys_end_as v_held v_num and_bits_as v_held v_num put_byte v_held v_num shr_as v_held v_num and_bits_as v_held v_num put_byte v_held v_num shr_as v_held v_num and_bits_as v_held v_num put_byte v_held v_num shr_as v_held v_num and_bits_as v_held v_num put_byte v_num v_num put_byte sys_begin v_held sys_with v_num sys_with v_held sys_with v_held sys_with v_num sys_with v_num sys_with sys_end_as v_held v_num c_not_equal if_then v_num v_byte_at remember_as v_num v_byte_at remember_as v_num v_byte_at remember_as v_held v_num times_as v_held v_held plus_as v_held v_num times_as v_held v_held plus_as v_num v_byte_at remember_as v_num v_byte_at remember_as v_held v_num times_as v_held v_held plus_as v_num remember_as v_num remember_as repeat_while v_num remember_as repeat_while v_held remember_as v_num remember_as repeat_while v_held v_held c_more if_then v_held v_held minus_as v_held v_num c_less if_then v_held v_held v_held v_part remember_as v_held give_back
+x323632313434
+x6e7a726177
+x3132
+x6e7a6d6962
+x38
+x6e7a73697a65
+x31
+x30
+x6e7a6d6962
+x3439
+x34
+x6e7a6d6962
+x313732
+x30
+x6e7a706964
+x6e7a706964
+x323535
+x6e7a6230
+x6e7a6230
+x38
+x6e7a6d6962
+x6e7a706964
+x38
+x6e7a72657374
+x6e7a72657374
+x323535
+x6e7a6231
+x6e7a6231
+x39
+x6e7a6d6962
+x6e7a72657374
+x38
+x6e7a72657374
+x6e7a72657374
+x323535
+x6e7a6232
+x6e7a6232
+x3130
+x6e7a6d6962
+x6e7a72657374
+x38
+x6e7a72657374
+x6e7a72657374
+x323535
+x6e7a6233
+x6e7a6233
+x3131
+x6e7a6d6962
+x34
+x32
+x6e7a73697a65
+x323032
+x6e7a6d6962
+x33
+x6e7a726177
+x6e7a73697a65
+x30
+x30
+x6e7a72
+x6e7a72
+x30
+x30
+x6e7a73697a65
+x6e7a7330
+x31
+x6e7a73697a65
+x6e7a7331
+x32
+x6e7a73697a65
+x6e7a7332
+x6e7a7332
+x323536
+x6e7a6c656e
+x6e7a6c656e
+x6e7a7331
+x6e7a6c656e
+x6e7a6c656e
+x323536
+x6e7a6c656e
+x6e7a6c656e
+x6e7a7330
+x6e7a6c656e
+x30
+x6e7a726177
+x6e7a6130
+x31
+x6e7a726177
+x6e7a6131
+x6e7a6131
+x323536
+x6e7a61726763
+x6e7a61726763
+x6e7a6130
+x6e7a61726763
+x34
+x6e7a706f73
+x31
+x6e7a676f
+x31
+x6e7a676f
+x6e7a706f73
+x6e7a7374617274
+x30
+x6e7a7365656e
+x6e7a706f73
+x6e7a6c656e
+x6e7a706f73
+x6e7a7374617274
+x6e7a6e
+x6e7a6e
+x31
+x6e7a726177
+x6e7a7374617274
+x6e7a706f73
+x6e7a74
+x6e7a74
+U 2 1 0
+v_held give_back
+x756e736574
+U 3 2 0
+v_held v_num c_equal
+x6e7a676f
+x31
+U 8 5 2
+v_held v_held minus_as v_held v_num c_less if_then otherwise_then
+x6e7a6c656e
+x6e7a706f73
+x6e7a726f6f6d
+x6e7a726f6f6d
+x31
+U 2 2 0
+v_num remember_as
+x30
+x6e7a676f
+U 6 3 2
+v_held v_byte_at v_num c_equal if_then otherwise_then
+x6e7a706f73
+x6e7a726177
+x30
+U 2 2 0
+v_num remember_as
+x30
+x6e7a676f
+U 3 3 0
+v_held v_num plus_as
+x6e7a706f73
+x31
+x6e7a706f73
+U 3 2 0
+v_held v_num c_equal
+x6e7a676f
+x31
+U 8 5 2
+v_held v_held minus_as v_held v_num c_less if_then otherwise_then
+x6e7a6c656e
+x6e7a706f73
+x6e7a726f6f6d
+x6e7a726f6f6d
+x31
+U 2 2 0
+v_num remember_as
+x30
+x6e7a676f
+U 6 3 2
+v_held v_byte_at v_num c_equal if_then otherwise_then
+x6e7a706f73
+x6e7a726177
+x30
+U 3 3 0
+v_held v_num plus_as
+x6e7a706f73
+x31
+x6e7a706f73
+U 2 2 0
+v_num remember_as
+x30
+x6e7a676f
+U 3 2 0
+v_held v_held c_less
+x6e7a7365656e
+x6e7a61726763
+U 12 10 0
+do_begin v_held do_with v_held do_with do_end_as v_held v_num plus_as v_held v_num plus_as
+x61726720656e64
+x6e7a726177
+x6e7a706f73
+x6e7a65
+x6e7a65
+x31
+x6e7a706f73
+x6e7a7365656e
+x31
+x6e7a7365656e
+U 2 2 0
+v_held remember_as
+x6e7a6c656e
+x6e7a706f73
+U 2 1 0
+v_held give_back
+x756e736574

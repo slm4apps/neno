@@ -1,0 +1,372 @@
+# lockfile: the lock file FILE.neno.lock of the Rust shell (the earlier Rust shell's main.rs write_lock, the earlier Rust shell's versions.rs pin_of / with_pin / write_pin / restore_pin, the earlier Rust shell's plugins.rs plugin_lines and the "plugin changed" refusal) written in Neno.
+# Every phrase works on the text of the file, so a lock file written by the Rust shell is read here and one written here is read by the Rust shell.
+# The file: line 1 may be the pin `neno VERSION model SHA256`; then the accepted-line keys `MODELID LINEHASH` (lower case hex, no leading zeros, sorted by the two numbers); then the lines `plugin NAME SHA256` in the order they were first used.
+# A 64 bit number (model id, line hash) is a text of 16 lower case hex digits here, as in the cache plugin. Words are split at ASCII white space (the Rust code splits at any white space; the lock file has no other kind).
+#   "lock.pin version" / "lock.pin model" with the file text = the pin's version or model sha, or the unset when line 1 is not a pin (4 words: neno, a version X.Y.Z, model, a sha).
+#   "lock.with pin" with the text, a version and a model sha = the text with that pin as line 1 (an old pin line is replaced).
+#   "lock.pin move" with the text, the running version, the model sha and 1 for --repin = the new text, or the unset when the pin stays as it is (write_pin).
+#   "lock.restore pin" with the text and a pin line = the text with the pin line first again (restore_pin).
+#   "lock.plugin lines" with the text = the `plugin NAME SHA` lines, one per line. "lock.plugin sha" with the text and a name = the locked sha or the unset.
+#   "lock.plugin status" with the text, a name and the sha of the plugin file = 0 new, 1 locked and the same, 2 locked and changed. "lock.plugin changed" with the name, the path, the sha and the locked sha = the Rust refusal message.
+#   "lock.add plugin" with the text, a name and a sha = the text with `plugin NAME SHA` added at the end. "lock.sha of" with the bytes of a plugin file = their sha256 as hex.
+#   "lock.keys of" with the text = the accepted keys, sorted, once each (32 bytes a key: model id then line hash as 16 digits each). "lock.has key", "lock.add key", "lock.key count" work on that list.
+#   "lock.write" with the old text and the keys = the new text (write_lock: the old pin line, the keys, the old plugin lines). "lock.read file" = the text of a file, empty when there is none.
+use the bytes plugin
+use the crypto plugin
+use the cache plugin
+
+define "lock.space" taking c
+  if the c is 32, give back 1
+  if the c is more than 8
+    if the c is less than 14, give back 1
+  give back 0
+
+# the end of the line that starts at `at`: the place of the line feed, or the length of the text
+define "lock.line end" taking text and at
+  remember the length of the text as len
+  remember the at as i
+  repeat while the i is less than the len
+    if the byte at the i of text is 10, give back the i
+    calculate the i plus 1 as i
+  give back the len
+
+# the line from `at` to `stop` without a carriage return before the line feed
+define "lock.line" taking text, at and stop
+  remember the length of the text as len
+  remember the stop as last
+  if the stop is less than the len
+    if the stop is more than the at
+      calculate the stop minus 1 as before
+      if the byte at the before of text is 13
+        remember the before as last
+  do "part of" with the text, the at and the last as piece
+  give back the piece
+
+define "lock.word count" taking line
+  remember the length of the line as len
+  remember 0 as i
+  remember 0 as n
+  remember 0 as inside
+  repeat while the i is less than the len
+    remember the byte at the i of line as c
+    do "lock.space" with the c as sp
+    if the sp is 1
+      remember 0 as inside
+    otherwise
+      if the inside is 0
+        calculate the n plus 1 as n
+      remember 1 as inside
+    calculate the i plus 1 as i
+  give back the n
+
+# word number k (counting from 0) of the line, or the unset
+define "lock.word" taking line and k
+  remember the length of the line as len
+  remember 0 as i
+  remember 0 as n
+  remember 0 as inside
+  remember 0 as begin
+  calculate the k plus 1 as want
+  repeat while the i is less than the len
+    remember the byte at the i of line as c
+    do "lock.space" with the c as sp
+    if the sp is 1
+      if the inside is 1
+        if the n is the want
+          do "part of" with the line, the begin and the i as word
+          give back the word
+      remember 0 as inside
+    otherwise
+      if the inside is 0
+        calculate the n plus 1 as n
+        remember the i as begin
+      remember 1 as inside
+    calculate the i plus 1 as i
+  if the inside is 1
+    if the n is the want
+      do "part of" with the line, the begin and the len as word
+      give back the word
+  give back the unset
+
+define "lock.nl"
+  make a buffer of 1 bytes as out
+  put the byte 10 at 0 of out
+  give back the out
+
+define "lock.first line" taking text
+  do "lock.line end" with the text and 0 as stop
+  do "lock.line" with the text, 0 and the stop as piece
+  give back the piece
+
+# 1 when the text is X.Y.Z with whole numbers (Rust parse_ver; a part of more than 20 digits is not checked for overflow)
+define "lock.version ok" taking s
+  remember the length of the s as len
+  if the len is 0, give back 0
+  remember 0 as dots
+  remember 0 as run
+  remember 0 as i
+  repeat while the i is less than the len
+    remember the byte at the i of s as c
+    if the c is 46
+      if the run is 0, give back 0
+      calculate the dots plus 1 as dots
+      remember 0 as run
+    otherwise
+      if the c is less than 48, give back 0
+      if the c is more than 57, give back 0
+      calculate the run plus 1 as run
+    calculate the i plus 1 as i
+  if the run is 0, give back 0
+  if the dots is not 2, give back 0
+  give back 1
+
+define "lock.pin ok" taking text
+  do "lock.first line" with the text as head
+  do "lock.word count" with the head as n
+  if the n is not 4, give back 0
+  do "lock.word" with the head and 0 as w0
+  if the w0 is not "neno", give back 0
+  do "lock.word" with the head and 2 as w2
+  if the w2 is not "model", give back 0
+  do "lock.word" with the head and 1 as w1
+  do "lock.version ok" with the w1 as ok
+  give back the ok
+
+define "lock.pin version" taking text
+  do "lock.pin ok" with the text as ok
+  if the ok is 0, give back the unset
+  do "lock.first line" with the text as head
+  do "lock.word" with the head and 1 as w
+  give back the w
+
+define "lock.pin model" taking text
+  do "lock.pin ok" with the text as ok
+  if the ok is 0, give back the unset
+  do "lock.first line" with the text as head
+  do "lock.word" with the head and 3 as w
+  give back the w
+
+# the text without its pin line (the text itself when line 1 is not a pin)
+define "lock.after pin" taking text
+  do "lock.pin ok" with the text as ok
+  if the ok is 0, give back the text
+  do "lock.line end" with the text and 0 as stop
+  remember the length of the text as len
+  if the stop is the len
+    make a buffer of 0 bytes as none
+    give back the none
+  calculate the stop plus 1 as after
+  do "part of" with the text, the after and the len as rest
+  give back the rest
+
+define "lock.with pin" taking text, ver and sha
+  do "lock.after pin" with the text as rest
+  do "lock.nl" as nl
+  do "join of" with "neno " and the ver as a
+  do "join of" with the a and " model " as b
+  do "join of" with the b and the sha as c
+  do "join of" with the c and the nl as d
+  do "join of" with the d and the rest as out
+  give back the out
+
+define "lock.pin move" taking old, ver, sha and repin
+  do "lock.pin ok" with the old as ok
+  if the ok is 1
+    if the repin is 0, give back the unset
+    do "lock.pin version" with the old as v
+    do "lock.pin model" with the old as m
+    if the v is the ver
+      if the m is the sha, give back the unset
+  do "lock.with pin" with the old, the ver and the sha as out
+  give back the out
+
+define "lock.restore pin" taking old and pin
+  do "lock.first line" with the old as head
+  if the head is the pin, give back the old
+  do "lock.nl" as nl
+  do "join of" with the pin and the nl as pinline
+  do "lock.pin ok" with the pinline as ok
+  if the ok is 0, give back the old
+  do "lock.pin version" with the pinline as v
+  do "lock.pin model" with the pinline as m
+  do "lock.with pin" with the old, the v and the m as out
+  give back the out
+
+define "lock.plugin lines" taking text
+  remember the length of the text as len
+  do "lock.nl" as nl
+  make a buffer of 0 bytes as out
+  remember 0 as at
+  repeat while the at is less than the len
+    do "lock.line end" with the text and the at as stop
+    do "lock.line" with the text, the at and the stop as one
+    do "lock.word count" with the one as n
+    if the n is 3
+      do "lock.word" with the one and 0 as w0
+      if the w0 is "plugin"
+        do "join of" with the out and the one as more
+        do "join of" with the more and the nl as out
+    calculate the stop plus 1 as at
+  give back the out
+
+define "lock.plugin sha" taking text and pname
+  remember the length of the text as len
+  remember 0 as at
+  repeat while the at is less than the len
+    do "lock.line end" with the text and the at as stop
+    do "lock.line" with the text, the at and the stop as one
+    do "lock.word count" with the one as n
+    if the n is 3
+      do "lock.word" with the one and 0 as w0
+      do "lock.word" with the one and 1 as w1
+      if the w0 is "plugin"
+        if the w1 is the pname
+          do "lock.word" with the one and 2 as w2
+          give back the w2
+    calculate the stop plus 1 as at
+  give back the unset
+
+define "lock.plugin status" taking text, pname and sha
+  do "lock.plugin sha" with the text and the pname as locked
+  if the locked is missing, give back 0
+  if the locked is the sha, give back 1
+  give back 2
+
+define "lock.plugin changed" taking pname, ppath, sha and locked
+  do "join of" with "the " and the pname as a
+  do "join of" with the a and " plugin changed: " as b
+  do "join of" with the b and the ppath as c
+  do "join of" with the c and " has sha256 " as d
+  do "join of" with the d and the sha as e
+  do "join of" with the e and " but the lock file says " as f
+  do "join of" with the f and the locked as out
+  give back the out
+
+define "lock.add plugin" taking old, pname and sha
+  remember the length of the old as len
+  do "lock.nl" as nl
+  do "join of" with "plugin " and the pname as a
+  do "join of" with the a and " " as b
+  do "join of" with the b and the sha as c
+  do "join of" with the c and the nl as line
+  if the len is 0
+    give back the line
+  calculate the len minus 1 as last
+  if the byte at the last of old is 10
+    do "join of" with the old and the line as out
+    give back the out
+  do "join of" with the old and the nl as with
+  do "join of" with the with and the line as out
+  give back the out
+
+define "lock.sha of" taking data
+  do "sha256 of" with the data as d
+  do "hex of" with the d as h
+  give back the h
+
+define "lock.key compare" taking keys, at and key
+  for each i from 0 to 31
+    calculate the at plus the i as spot
+    remember the byte at the spot of keys as a
+    remember the byte at the i of key as b
+    if the a is less than the b, give back 1
+    if the a is more than the b, give back 2
+  give back 0
+
+define "lock.key count" taking keys
+  remember the length of the keys as len
+  calculate the len divided by 32 as n
+  give back the n
+
+define "lock.has key" taking keys, m and h
+  do "join of" with the m and the h as key
+  remember the length of the keys as len
+  remember 0 as at
+  repeat while the at is less than the len
+    do "lock.key compare" with the keys, the at and the key as c
+    if the c is 0, give back 1
+    calculate the at plus 32 as at
+  give back 0
+
+define "lock.add key" taking keys, m and h
+  do "join of" with the m and the h as key
+  remember the length of the keys as len
+  remember 0 as at
+  remember the len as slot
+  remember 1 as going
+  repeat while the going is 1
+    if the at is the len
+      remember 0 as going
+    otherwise
+      do "lock.key compare" with the keys, the at and the key as c
+      if the c is 0, give back the keys
+      if the c is 2
+        remember the at as slot
+        remember 0 as going
+      calculate the at plus 32 as at
+  calculate the len plus 32 as size
+  make a buffer of the size bytes as out
+  do "cache.copy" with the keys, 0, the slot, the out and 0 as done
+  do "cache.copy" with the key, 0, 32, the out and the slot as done
+  calculate the slot plus 32 as after
+  calculate the len minus the slot as tail
+  do "cache.copy" with the keys, the slot, the tail, the out and the after as done
+  give back the out
+
+# the keys with the key of one line added: `MODELID LINEHASH` (split at the first space, both parts hex numbers of up to 16 digits), or the keys as they were
+define "lock.take key" taking keys and one
+  do "position of" with " ", the one and 0 as sp
+  if the sp is missing, give back the keys
+  remember the length of the one as ol
+  calculate the sp plus 1 as after
+  do "part of" with the one, 0 and the sp as left
+  do "part of" with the one, the after and the ol as right
+  do "cache.parse hex" with the left as m
+  if the m is missing, give back the keys
+  do "cache.parse hex" with the right as h
+  if the h is missing, give back the keys
+  do "lock.add key" with the keys, the m and the h as out
+  give back the out
+
+define "lock.keys of" taking text
+  remember the length of the text as len
+  make a buffer of 0 bytes as keys
+  remember 0 as at
+  repeat while the at is less than the len
+    do "lock.line end" with the text and the at as stop
+    do "lock.line" with the text, the at and the stop as one
+    do "lock.take key" with the keys and the one as keys
+    calculate the stop plus 1 as at
+  give back the keys
+
+define "lock.write" taking old and keys
+  do "lock.nl" as nl
+  make a buffer of 0 bytes as out
+  do "lock.pin ok" with the old as ok
+  if the ok is 1
+    do "lock.first line" with the old as head
+    do "join of" with the head and the nl as out
+  remember the length of the keys as len
+  remember 0 as at
+  repeat while the at is less than the len
+    calculate the at plus 16 as mid
+    calculate the at plus 32 as stop
+    do "part of" with the keys, the at and the mid as m
+    do "part of" with the keys, the mid and the stop as h
+    do "cache.hex" with the m as mx
+    do "cache.hex" with the h as hx
+    do "join of" with the mx and " " as a
+    do "join of" with the a and the hx as b
+    do "join of" with the b and the nl as c
+    do "join of" with the out and the c as out
+    calculate the at plus 32 as at
+  do "lock.plugin lines" with the old as plugs
+  do "join of" with the out and the plugs as out
+  give back the out
+
+define "lock.read file" taking fpath
+  do "cache.read file" with the fpath as data
+  if the data is missing
+    make a buffer of 0 bytes as none
+    give back the none
+  give back the data

@@ -1,0 +1,36 @@
+# Test of the groupdata plugin (plan item G1): the group table of every target, read from assets/native.txt, has the number of groups and the length that the lines of the file give
+# (counted with awk from the G and O lines: 157 groups on each target, the two groups with an @ left out), and the first group is v_str with the 12 bytes of its code.
+# Run it in the folder of the repository with the file NENO_NATIVE (default assets/native.txt).
+use the test plugin
+use the groupdata plugin
+use the args plugin
+
+when the program starts
+  do "args.env value" with "NENO_NATIVE" as where
+  if the where is missing
+    remember "assets/native.txt" as where
+  do "cache.read file" with the where as text
+  do "test.true" with "native.txt can be read", 1 as x
+  do "gd.table" with the text and "linux-arm64" as n1
+  do "test.same" with "length on linux-arm64", the n1 and 19636 as x
+  remember the byte at 0 of gd_out as c0
+  remember the byte at 1 of gd_out as c1
+  calculate the c1 times 256 as c1
+  calculate the c0 plus the c1 as count
+  do "test.same" with "groups on linux-arm64", the count and 157 as x
+  remember the byte at 4 of gd_out as l0
+  do "test.same" with "length of the first name", the l0 and 5 as x
+  remember the byte at 8 of gd_out as ch
+  do "test.same" with "first letter of the first name", the ch and 118 as x
+  remember the byte at 13 of gd_out as cl
+  do "test.same" with "length of the first code", the cl and 12 as x
+  do "gd.table" with the text and "macos-arm64" as n2
+  do "test.same" with "length on macos-arm64", the n2 and 19644 as x
+  do "gd.table" with the text and "linux-x86" as n3
+  do "test.same" with "length on linux-x86", the n3 and 22837 as x
+  remember the byte at 0 of gd_out as d0
+  remember the byte at 1 of gd_out as d1
+  calculate the d1 times 256 as d1
+  calculate the d0 plus the d1 as dcount
+  do "test.same" with "groups on linux-x86", the dcount and 157 as x
+  do "test.done" as x

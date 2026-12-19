@@ -31,7 +31,7 @@ def phrases(text):
 def expand(text):
     """puts the plugins in, with the Mac form of the phrases that have one"""
     def plug(m):
-        p = ROOT / "plugins02" / f"{m[1]}.neno"; t = p.read_text(); mac = p.with_suffix(".macos.neno")
+        p = ROOT / "plugins" / f"{m[1]}.neno"; t = p.read_text(); mac = p.with_suffix(".macos.neno")
         if mac.exists():
             base = phrases(t)
             for name, body in phrases(mac.read_text()).items():
@@ -46,9 +46,8 @@ def seg(name, va, vsz, off, fsz, prot): return struct.pack("<II16sQQQQIIII", 0x1
 def up(n, a=PAGE): return (n + a - 1) // a * a
 
 
-# in the start stub, after sp is set to the start frame: x6 = 1 TB (the call overwrites x1); again: mmap(0, x6, no access, private + anonymous + noreserve, -1, 0), call 197; refused: 1/8 less, again (under 1 MB: brk 71);
-# then the start of the range goes to x24 and x25 of the start frame (nothing is open yet) and its end to the record of the main area (frame + 0x110). 1 TB is more than any Mac has; a larger range costs start time (measured 17 Dec: 64 TB 127 ms, 4 TB 9 ms, 1 TB 4 ms, 256 GB 2 ms).
-RESERVE = struct.pack("<17I", 0xd2c02006, 0xaa0603e1, 0xd2800000, 0xd2800002, 0x52820843, 0x92800004, 0xd2800005, 0xd28018b0, 0xd4001001, 0x540000a3, 0xcb460cc6, 0xd354fcc1, 0xb5fffea1, 0xd42008e0, 0xa90283e0, 0x8b060001, 0xf9008be1)
+# the start stub of the Mac file is tools/native/stub/arm-mac.s (make.py there writes stubs.py): x2 = envp from dyld, NENO_MAX_MEMORY (default 1 TB; 1 TB is more than any Mac has; a larger range costs start time, measured 17 Dec: 64 TB 127 ms, 4 TB 9 ms, 1 TB 4 ms), the range, the SIGTRAP handler.
+RESERVE = elfwrite.RESERVE["macos-arm64"]
 
 
 def make(L, blob):
@@ -57,12 +56,12 @@ def make(L, blob):
     lk = link.Linker(); lk.code = code
     for p, kind, si, enc in offs:
         if kind == "phrb": lk.patch_rel(at + p, enc, main)
-    code = lk.code; code += b"\0" * (-len(code) % 16); stub = len(code); code += bytes(up(12 + len(RESERVE), 16))
+    code = lk.code; code += b"\0" * (-len(code) % 16); stub = len(code); code += bytes(up(len(RESERVE), 16))
     text = up(PAGE + len(code)); data = BASE + text                     # code begins one page into the file; then: start frame, stack, values, frames, memory
     # the fake saved frame is read from the machine stack: it stands at the start of the data page, above the machine stack, as in the Linux file
     stk, data_va = data, data + STKSZ; vs = data_va + PAGE; fr = vs + VSSZ; mem = fr + FRSZ; rec = data_va + 0x100
     frame = [rec, fr, 0, 1, 0, mem, mem, 0, vs, fr, 0, 0, 0, 0]
-    code_va = BASE + PAGE; s = elfwrite.arm_stub(data_va - ((code_va + stub) & ~0xFFF), at + pad - stub - len(RESERVE)); code[stub:stub + 12 + len(RESERVE)] = s[:8] + RESERVE + s[8:]
+    code_va = BASE + PAGE; s = elfwrite.arm_stub(RESERVE, data_va - ((code_va + stub) & ~0xFFF), at + pad - stub); code[stub:stub + len(s)] = s
     page = struct.pack("<14Q", *frame); page += bytes(PAGE - len(page))
     segs = [("__PAGEZERO", 0, BASE, 0, 0, 0), ("__TEXT", BASE, text, 0, text, 5), ("__STACK", stk, STKSZ, 0, 0, 3), ("__DATA", data_va, PAGE, text, PAGE, 3), ("__MEMORY", vs, VSSZ + FRSZ, 0, 0, 3)]
     reb = bytearray([0x11])                                              # rebase list: pointers; each at (segment 3, offset)

@@ -1,0 +1,22 @@
+1. exit codes pass through
+3
+137
+139
+133
+hello there
+0
+2. a forced timeout leaves nothing behind
+124
+timeout came on time
+group gone
+scratch folder gone
+3. writes: the scratch folder yes, outside it only when there is a file guard
+scratch folder writable
+file guard as documented
+4. the net: this machine yes, outside only without a guard
+this machine reachable
+network guard as documented
+5. a server in the sandbox answers a client outside
+server answered hello from neno
+124
+nothing listens after the sandbox ended

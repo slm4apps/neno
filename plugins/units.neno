@@ -1,0 +1,428 @@
+# units: the work of the Rust shell on the units the model wrote for the lines (the earlier Rust shell's lines.rs, plan item J26, work item V3) in Neno. Same results, same wording.
+# A unit is the text the Rust shell writes (see validate.neno): the line `U NOPS NSTRINGS NCHILDREN`, the line of chunk names (`.` for none), one line per string (`x` and the bytes as hex, or `s` and the text), then the children in the same form.
+# The names the model writes in place of the user's texts and numbers are the byte 1 and the digits of the number (the byte 1 and `3` is the name of the third text of the line).
+# The chunk table (abi.txt and validate.txt) comes from `validate.load`.
+#   do "units.names" with the unit text as list                          the numbers of the names in the unit, in the order of its strings (own strings, then each child's), separated by one space
+#   do "units.check used" with the unit text and k as verdict           lines.rs check_names_used: every name 1 to k exactly once, in order; "" when it is so, else the words of the shell
+#   do "units.check once" with the unit text and k as verdict           lines.rs check_names_at_least_once: every name 1 to k at least once, in any order; "" or the words of the shell
+#   do "units.resolve" with the unit text and the literals as unit      lines.rs resolve: the real texts put where the names are (the literals: one line each, `x` hex or `s` text); a text of `x` lines, or `! ` and the words of the shell
+#   do "units.assemble" with the items and the tables as units          lines.rs assemble: the items are `D N` (the depth) and then the unit of a line; the top level units with the indented lines joined as their last child; or `! ` and the words of the shell
+use the validate plugin
+use the bytes plugin
+
+# the name number written in a string, or the unset when the string is not a name
+define "units.name" taking s
+  remember the length of the s as len
+  if the len is less than 2, give back the unset
+  if the byte at 0 of s is not 1, give back the unset
+  do "validate.digits" with the s and 1 as ok
+  if the ok is 0, give back the unset
+  remember 0 as value
+  remember 1 as i
+  repeat while the i is less than the len
+    remember the byte at the i of s as c
+    calculate the value times 10 as value
+    calculate the c minus 48 as digit
+    calculate the value plus the digit as value
+    calculate the i plus 1 as i
+  give back the value
+
+# the string on line number `rownum` of the text, as bytes
+define "units.string" taking text and rownum
+  do "validate.line" with the text and the rownum as line
+  remember the length of the line as len
+  if the len is 0, give back ""
+  do "part of" with the line, 1 and the len as tail
+  if the byte at 0 of line is 120
+    do "validate.unhex" with the tail as decoded
+    give back the decoded
+  give back the tail
+
+# the bytes as text of `x` and hex digits
+define "units.hex" taking s
+  remember the length of the s as len
+  calculate the len times 2 as size
+  make a buffer of the size bytes as out
+  remember 0 as i
+  repeat while the i is less than the len
+    remember the byte at the i of s as c
+    calculate the c shifted right by 4 as hi
+    calculate the c and bits 15 as lo
+    calculate the hi plus 48 as hc
+    if the hi is more than 9, calculate the hi plus 87 as hc
+    calculate the lo plus 48 as lc
+    if the lo is more than 9, calculate the lo plus 87 as lc
+    calculate the i times 2 as at
+    calculate the at plus 1 as at2
+    put the byte the hc at the at of out
+    put the byte the lc at the at2 of out
+    calculate the i plus 1 as i
+  join "x" and the out as line
+  give back the line
+
+# the numbers of the names in a unit, in the order of its strings, separated by one space
+define "units.names" taking text
+  remember "" as out
+  remember 0 as row
+  remember 1 as going
+  repeat while the going is 1
+    do "validate.line" with the text and the row as head
+    if the head is missing
+      remember 0 as going
+    otherwise
+      do "validate.word" with the head and 2 as w2
+      do "validate.number" with the w2 as nstr
+      remember 0 as k
+      repeat while the k is less than the nstr
+        calculate the row plus 2 as at
+        calculate the at plus the k as rownum
+        do "units.string" with the text and the rownum as s
+        do "units.name" with the s as n
+        if the n is missing
+          remember 0 as skip
+        otherwise
+          if the length of the out is more than 0, join the out and " " as out
+          join the out and the n as out
+        calculate the k plus 1 as k
+      calculate the row plus 2 as row
+      calculate the row plus the nstr as row
+  give back the out
+
+# a list of numbers separated by spaces as Rust shows a list: [1, 2, 3]
+define "units.bracket" taking list
+  remember the length of the list as len
+  remember "[" as out
+  remember 0 as i
+  repeat while the i is less than the len
+    remember the byte at the i of list as c
+    if the c is 32
+      join the out and ", " as out
+    otherwise
+      calculate the i plus 1 as after
+      do "part of" with the list, the i and the after as one
+      join the out and the one as out
+    calculate the i plus 1 as i
+  join the out and "]" as out
+  give back the out
+
+# 1 when the number n is one of the numbers of the list
+define "units.has" taking list and n
+  remember 0 as k
+  remember 0 as found
+  remember 1 as going
+  repeat while the going is 1
+    do "validate.word" with the list and the k as w
+    if the w is missing
+      remember 0 as going
+    otherwise
+      do "validate.number" with the w as v
+      if the v is the n, remember 1 as found
+      calculate the k plus 1 as k
+  give back the found
+
+# the numbers 1 to k separated by spaces
+define "units.want" taking k
+  remember "" as out
+  remember 1 as n
+  calculate the k plus 1 as limit
+  repeat while the n is less than the limit
+    if the length of the out is more than 0, join the out and " " as out
+    join the out and the n as out
+    calculate the n plus 1 as n
+  give back the out
+
+define "units.check used" taking text and k
+  do "units.names" with the text as seen
+  do "units.want" with the k as want
+  if the seen is the want, give back ""
+  do "units.bracket" with the seen as shown
+  join "the model did not use each of the " and the k as m1
+  join the m1 and " quoted texts and numbers of this line exactly once, in order (it used " as m2
+  join the m2 and the shown as m3
+  join the m3 and "); did you mean a shorter line, or the same line split in two?" as m4
+  give back the m4
+
+define "units.check once" taking text and k
+  do "units.names" with the text as seen
+  remember "" as missing
+  remember 1 as n
+  calculate the k plus 1 as limit
+  repeat while the n is less than the limit
+    do "units.has" with the seen and the n as has
+    if the has is 0
+      if the length of the missing is more than 0, join the missing and " " as missing
+      join the missing and the n as missing
+    calculate the n plus 1 as n
+  if the length of the missing is 0, give back ""
+  do "units.bracket" with the missing as shown
+  join "the model left out part of this line (its quoted texts or numbers " and the shown as m1
+  join the m1 and " are not used); did you mean a shorter line, or the same line split in two?" as m2
+  give back the m2
+
+# the number of lines of a text
+define "units.lines" taking text
+  remember the length of the text as len
+  remember 0 as count
+  remember 0 as at
+  repeat while the at is less than the len
+    if the byte at the at of text is 10, calculate the count plus 1 as count
+    calculate the at plus 1 as at
+  give back the count
+
+# the unit text with the real texts where the names are (see the top of the file)
+define "units.resolve" taking text and lits
+  do "units.lines" with the lits as have
+  remember "" as out
+  remember 0 as row
+  remember 1 as going
+  repeat while the going is 1
+    do "validate.line" with the text and the row as head
+    if the head is missing
+      remember 0 as going
+    otherwise
+      calculate the row plus 1 as orow
+      do "validate.line" with the text and the orow as ops
+      join the out and the head as out
+      join the out and "\n" as out
+      join the out and the ops as out
+      join the out and "\n" as out
+      do "validate.word" with the head and 2 as w2
+      do "validate.number" with the w2 as nstr
+      remember 0 as k
+      repeat while the k is less than the nstr
+        calculate the row plus 2 as at
+        calculate the at plus the k as rownum
+        do "units.string" with the text and the rownum as s
+        do "units.name" with the s as n
+        remember the s as real
+        if the n is missing
+          remember 0 as bad
+        otherwise
+          calculate the n minus 1 as slot
+          remember 0 as bad
+          if the n is 0, remember 1 as bad
+          if the n is more than the have, remember 1 as bad
+          if the bad is 1
+            join "! I could not understand this line (the model read a text, number or path number " and the n as m1
+            join the m1 and " in it, but the line has only " as m2
+            join the m2 and the have as m3
+            join the m3 and "); did you mean a text in quotes, a number or a path that starts with /?\n" as m4
+            give back the m4
+          do "units.string" with the lits and the slot as lit
+          remember the lit as real
+        do "units.hex" with the real as hexed
+        join the out and the hexed as out
+        join the out and "\n" as out
+        calculate the k plus 1 as k
+      calculate the row plus 2 as row
+      calculate the row plus the nstr as row
+  give back the out
+
+# the lines of a text from line number `row` on, `count` lines
+define "units.slice" taking text, row and count
+  remember the length of the text as len
+  do "validate.offset" with the text and the row as from
+  calculate the row plus the count as last
+  do "validate.offset" with the text and the last as until
+  if the from is more than the len, remember the len as from
+  if the until is more than the len, remember the len as until
+  do "part of" with the text, the from and the until as cut
+  give back the cut
+
+# the text from line number `row` to its end
+define "units.rest" taking text and row
+  remember the length of the text as len
+  do "validate.offset" with the text and the row as from
+  if the from is more than the len, remember the len as from
+  do "part of" with the text, the from and the len as cut
+  give back the cut
+
+# the children the chunks of a unit take, from the table
+define "units.need" taking text and tables
+  do "validate.line" with the text and 1 as ops
+  remember the length of the ops as oplen
+  if the ops is ".", remember 0 as oplen
+  remember 0 as at
+  remember 0 as sum
+  repeat while the at is less than the oplen
+    do "validate.word end" with the ops and the at as end
+    do "part of" with the ops, the at and the end as name
+    do "validate.chunk" with the tables, the name and 2 as ck
+    if the ck is missing
+      remember 0 as nothing
+    otherwise
+      calculate the sum plus the ck as sum
+    calculate the end plus 1 as at
+  give back the sum
+
+# the unit with one more child at the end of its children
+define "units.add child" taking text and child
+  do "validate.line" with the text and 0 as head
+  do "validate.word" with the head and 1 as w1
+  do "validate.word" with the head and 2 as w2
+  do "validate.word" with the head and 3 as w3
+  do "validate.number" with the w3 as nkids
+  calculate the nkids plus 1 as more
+  join "U " and the w1 as h1
+  join the h1 and " " as h2
+  join the h2 and the w2 as h3
+  join the h3 and " " as h4
+  join the h4 and the more as h5
+  join the h5 and "\n" as h6
+  do "units.rest" with the text and 1 as rest
+  join the h6 and the rest as whole
+  join the whole and the child as result
+  give back the result
+
+# the one unit made from the statement units of an indented group: their chunks, strings and children in order
+define "units.join" taking kids
+  do "units.lines" with the kids as total
+  remember 0 as nops
+  remember 0 as nstr
+  remember 0 as nkids
+  remember "" as opsline
+  remember "" as strs
+  remember "" as tree
+  remember 0 as row
+  repeat while the row is less than the total
+    do "validate.span" with the kids and the row as size
+    do "units.slice" with the kids, the row and the size as one
+    do "validate.line" with the one and 0 as head
+    do "validate.word" with the head and 1 as w1
+    do "validate.word" with the head and 2 as w2
+    do "validate.word" with the head and 3 as w3
+    do "validate.number" with the w1 as n1
+    do "validate.number" with the w2 as n2
+    do "validate.number" with the w3 as n3
+    calculate the nops plus the n1 as nops
+    calculate the nstr plus the n2 as nstr
+    calculate the nkids plus the n3 as nkids
+    do "validate.line" with the one and 1 as ops
+    if the ops is "."
+      remember 0 as nothing
+    otherwise
+      if the length of the opsline is more than 0, join the opsline and " " as opsline
+      join the opsline and the ops as opsline
+    do "units.slice" with the one, 2 and the n2 as own
+    join the strs and the own as strs
+    calculate the n2 plus 2 as after
+    do "units.rest" with the one and the after as inner
+    join the tree and the inner as tree
+    calculate the row plus the size as row
+  if the length of the opsline is 0, remember "." as opsline
+  join "U " and the nops as h1
+  join the h1 and " " as h2
+  join the h2 and the nstr as h3
+  join the h3 and " " as h4
+  join the h4 and the nkids as h5
+  join the h5 and "\n" as h6
+  join the h6 and the opsline as h7
+  join the h7 and "\n" as h8
+  join the h8 and the strs as h9
+  join the h9 and the tree as result
+  give back the result
+
+# whole numbers up to 16777215 in a buffer at slot (3 bytes each)
+define "units.put" taking buf, slot and value
+  calculate the slot times 3 as pos
+  for each j from 0 to 2
+    calculate the pos plus the j as q
+    calculate the value and bits 255 as b
+    put the byte the b at the q of buf
+    calculate the value shifted right by 8 as value
+  give back 0
+
+define "units.get" taking buf and slot
+  calculate the slot times 3 as pos
+  remember the byte at the pos of buf as b0
+  calculate the pos plus 1 as p1
+  remember the byte at the p1 of buf as b1
+  calculate the pos plus 2 as p2
+  remember the byte at the p2 of buf as b2
+  calculate the b1 times 256 as v1
+  calculate the b2 times 65536 as v2
+  calculate the b0 plus the v1 as v
+  calculate the v plus the v2 as v
+  give back the v
+
+# the places of the items: slot 0 holds how many there are, slot 1 the next one to take, slot 2 and on the line of each item's depth
+define "units.rows" taking items
+  do "units.lines" with the items as total
+  remember 0 as count
+  remember 0 as row
+  repeat while the row is less than the total
+    calculate the row plus 1 as urow
+    do "validate.span" with the items and the urow as size
+    calculate the urow plus the size as row
+    calculate the count plus 1 as count
+  calculate the count plus 2 as slots
+  calculate the slots times 3 as room
+  make a buffer of the room bytes as rows
+  calculate the room minus 1 as lastj
+  for each j from 0 to the lastj
+    put the byte 0 at the j of rows
+  do "units.put" with the rows, 0 and the count as z
+  remember 0 as k
+  remember 0 as row
+  repeat while the k is less than the count
+    calculate the k plus 2 as slot
+    do "units.put" with the rows, the slot and the row as z2
+    calculate the row plus 1 as urow
+    do "validate.span" with the items and the urow as size
+    calculate the urow plus the size as row
+    calculate the k plus 1 as k
+  give back the rows
+
+# the units of the items that have depth `depth`, each with the group of deeper items that follows it joined as its last child
+define "units.group" taking items, depth, rows and tables
+  do "units.get" with the rows and 0 as count
+  remember "" as out
+  remember 1 as going
+  repeat while the going is 1
+    do "units.get" with the rows and 1 as at
+    if the at is the count
+      remember 0 as going
+    otherwise
+      calculate the at plus 2 as slot
+      do "units.get" with the rows and the slot as row
+      do "validate.line" with the items and the row as dline
+      do "validate.word" with the dline and 1 as dw
+      do "validate.number" with the dw as d
+      if the d is not the depth
+        remember 0 as going
+      otherwise
+        calculate the row plus 1 as urow
+        do "validate.span" with the items and the urow as size
+        do "units.slice" with the items, the urow and the size as unit
+        calculate the at plus 1 as nextat
+        do "units.put" with the rows, 1 and the nextat as z
+        calculate the depth plus 1 as deeper
+        do "units.group" with the items, the deeper, the rows and the tables as kids
+        remember the length of the kids as klen
+        if the klen is more than 0
+          if the byte at 0 of kids is 33, give back the kids
+        do "units.need" with the unit and the tables as need
+        do "validate.line" with the unit and 0 as uhead
+        do "validate.word" with the uhead and 3 as w3
+        do "validate.number" with the w3 as have
+        calculate the have plus 1 as want
+        if the klen is more than 0
+          if the need is not the want, give back "! a line with an indented body does not take one\n"
+          do "units.join" with the kids as joined
+          do "units.add child" with the unit and the joined as unit
+        otherwise
+          if the need is the want
+            do "units.add child" with the unit and "U 0 0 0\n.\n" as unit
+        join the out and the unit as out
+  give back the out
+
+define "units.assemble" taking items and tables
+  do "units.rows" with the items as rows
+  do "units.group" with the items, 0, the rows and the tables as out
+  remember the length of the out as olen
+  if the olen is more than 0
+    if the byte at 0 of out is 33, give back the out
+  do "units.get" with the rows and 0 as count
+  do "units.get" with the rows and 1 as at
+  if the at is not the count, give back "! indentation jumps a level\n"
+  give back the out

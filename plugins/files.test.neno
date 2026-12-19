@@ -1,0 +1,187 @@
+# Test of the files plugin: the same lines on macOS, Linux arm64 and Linux x86. The words of the notes are the ones the Rust shell prints (the earlier Rust shell's main.rs collect_files, check_project_name, create_project).
+use the files plugin
+use the bytes plugin
+
+# the lines of a list, each as "  line"
+define "show lines" taking lines
+  do "files.lines" with the lines as count
+  log the count
+  if the count is more than 0
+    calculate the count minus 1 as last
+    for each i from 0 to the last
+      do "files.line" with the lines and the i as one
+      join "  " and the one as shown
+      log the shown
+  give back 0
+
+# the note of a served folder, or "allowed"
+define "serve says" taking base and folder
+  do "files.serve note" with the base and the folder as note
+  if the note is missing
+    log "allowed"
+  otherwise
+    log the note
+  give back 0
+
+when the program starts
+  do "files.private" with "neno-files" as work
+  if the work is missing
+    log "no private folder"
+  do "files.kind" with the work as wk
+  log the wk
+  do "files.perm" with the work as perm
+  log the perm
+  do "files.private" with "neno-files" as work2
+  do "files.kind" with the work2 as wk2
+  log the wk2
+  if the work is the work2
+    log "two private folders are the same"
+  otherwise
+    log "two private folders differ"
+  do "files.remove tree" with the work2 as r0
+  log the r0
+
+  do "files.join" with the work and "site" as site
+  do "files.join" with the work and "secret" as secret
+  do "files.join" with the site and "real" as real
+  do "files.join" with the real and "sub" as sub
+  do "files.make folders" with the sub as m1
+  log the m1
+  do "files.make folders" with the sub as m2
+  log the m2
+  do "files.make folders" with the secret as m3
+  log the m3
+  do "files.join" with the real and "a.txt" as atxt
+  do "files.write atomic" with the atxt, "fine" and 4 as w1
+  log the w1
+  do "files.join" with the sub and "b.txt" as btxt
+  do "files.write atomic" with the btxt, "deep" and 4 as w2
+  log the w2
+  do "files.join" with the real and ".hidden" as hidden
+  do "files.write atomic" with the hidden, "dot" and 3 as w3
+  do "files.join" with the secret and "key.txt" as key
+  do "files.write atomic" with the key, "private" and 7 as w4
+  do "files.join" with the real and "link" as lnk
+  do "files.symlink" with the atxt and the lnk as s1
+  log the s1
+  do "files.join" with the site and "public" as pub
+  do "files.symlink" with the secret and the pub as s2
+  log the s2
+  do "files.join" with the site and "dangling" as dang
+  do "files.symlink" with "/no/such/place" and the dang as s3
+  log the s3
+
+  do "files.kind" with the atxt as k1
+  log the k1
+  do "files.kind" with the sub as k2
+  log the k2
+  do "files.kind" with the lnk as k3
+  log the k3
+  do "files.kind" with the dang as k4
+  log the k4
+  do "files.exists" with the dang as e1
+  log the e1
+  do "files.join" with the real and "nothing" as nothing
+  do "files.kind" with the nothing as k5
+  log the k5
+  do "files.size" with the atxt as size
+  log the size
+  do "files.size" with the nothing as size2
+  if the size2 is missing
+    log "no size"
+  do "files.mtime" with the atxt as mt
+  do "files.mtime nanos" with the atxt as mn
+  if the mt is more than 1766000000
+    if the mn is less than 1000000000
+      log "mtime sane"
+  do "files.read link" with the lnk as target
+  if the target is the atxt
+    log "link points to a.txt"
+  do "files.read" with the atxt as back
+  log the back
+
+  log "list real"
+  do "files.list" with the real as ls
+  do "show lines" with the ls as z
+  log "walk real"
+  do "files.walk" with the real as wl
+  do "show lines" with the wl as z
+  log "served real"
+  do "files.served" with the site and "real" as urls
+  do "show lines" with the urls as z
+  log "served public"
+  do "files.served" with the site and "public" as urls2
+  do "show lines" with the urls2 as z
+
+  do "serve says" with the site and "real" as z
+  do "serve says" with the site and "public" as z
+  do "serve says" with the site and "../secret" as z
+  do "serve says" with the site and "real/../real" as z
+  do "serve says" with the site and "/etc" as z
+  do "serve says" with the site and "missing" as z
+  do "serve says" with the site and "real/..x" as z
+
+  do "files.realpath" with the pub as rp1
+  do "files.realpath" with the secret as rp2
+  if the rp1 is the rp2
+    log "realpath resolves the link"
+  do "files.realpath" with the nothing as rp3
+  if the rp3 is missing
+    log "realpath of nothing is missing"
+
+  do "files.rename" with the atxt and the nothing as r1
+  log the r1
+  do "files.kind" with the atxt as k6
+  log the k6
+  do "files.kind" with the nothing as k7
+  log the k7
+  do "files.rename" with the atxt and the nothing as r2
+  if the r2 is less than 0
+    log "rename of a missing name refused"
+
+  do "files.write atomic" with the btxt, "again" and 5 as w5
+  log the w5
+  do "files.read" with the btxt as back2
+  log the back2
+  do "files.join" with the work and "lines-1.bin" as bin
+  do "files.write atomic" with the bin, "x" and 1 as w6
+  do "files.list" with the work as top
+  log "work"
+  do "show lines" with the top as z
+
+  do "files.new folder" with the work and "demo-app" as n1
+  if the n1 is missing
+    log "created"
+  do "files.new folder" with the work and "demo-app" as n2
+  log the n2
+  do "files.new folder" with the work and "key" as n3
+  if the n3 is missing
+    log "created key"
+  do "files.write atomic" with the btxt, "keep" and 4 as w7
+  do "files.new folder" with the real and "sub" as n4
+  log the n4
+  do "files.read" with the btxt as back3
+  log the back3
+  do "files.new folder" with the work and "" as n5
+  log the n5
+  do "files.new folder" with the work and "a b" as n6
+  log the n6
+  do "files.new folder" with the work and "../x" as n7
+  log the n7
+  do "files.new folder" with the work and "a.b" as n8
+  log the n8
+  do "files.new folder" with the work and "a-b_C9" as n9
+  if the n9 is missing
+    log "good name"
+  do "files.new folder" with the work and "dangling" as n10
+  if the n10 is missing
+    log "created dangling"
+  do "files.new folder" with the site and "dangling" as n11
+  log the n11
+
+  do "files.remove tree" with the work as rr
+  log the rr
+  do "files.kind" with the work as gone
+  log the gone
+  do "files.remove tree" with the work as rr2
+  log the rr2

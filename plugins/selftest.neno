@@ -1,0 +1,279 @@
+# selftest: `neno selftest MODEL.nmw GOLDEN` written in Neno: the engine program (examples/engine/engine.neno, started once) reads every recorded
+# case of the golden file (made by tools/train/export.py: u32 cases, then per case u32 plen, plen u16 tokens, u32 olen, olen u16 tokens) and its answers are compared with PyTorch's, token by token.
+# The words printed are those of the Rust shell (main.rs `selftest`): `case N: MISMATCH at output token T (got G tokens, want W)` per wrong case, then
+# `OK/N cases identical to PyTorch; TOKENS tokens in S.SSs (R tokens/s, 1 CPU process, integers)`; the Rust line ends `1 CPU thread, f32`, the engine here is the integer one, so the last words say so.
+# The engine program is NENO_ENGINE, else bin/neno-engine in the home folder (front.neno decides). The golden answers end at the end mark (token 264), as the engine stops there.
+# Phrases: "selftest.run" model, golden and engine gives back the exit code (0 when every case is identical, 1 when one differs, 2 when a file cannot be used).
+use the cache plugin
+use the enginemodel plugin
+use the files plugin
+use the lift plugin
+use the modelio plugin
+use the proc plugin
+use the system plugin
+use the bytes plugin
+
+define "selftest.err" taking text
+  do "join of" with "neno: " and the text as line
+  do "join of" with the line and "\n" as line
+  remember the length of the line as n
+  ask the system for call 64 with 2, the line and the n as put
+  give back 2
+
+define "selftest.openr" taking fname
+  do "sys.cstring" with the fname as zname
+  do "cache.cwd" as here
+  ask the system for call 56 with the here, the zname, 0 and 0 as fd
+  give back the fd
+
+define "selftest.openw" taking fname
+  do "sys.cstring" with the fname as zname
+  do "cache.cwd" as here
+  do "sys.write flags" with 0 as wf
+  ask the system for call 56 with the here, the zname, the wf and 420 as fd
+  give back the fd
+
+# microseconds since 1970
+define "selftest.now" taking unused
+  make a buffer of 16 bytes as tv
+  ask the system for call 169 with the tv and 0 as r
+  do "files.get" with the tv, 0 and 8 as secs
+  do "files.get" with the tv, 8 and 4 as usec
+  calculate the secs times 1000000 as us
+  calculate the us plus the usec as us
+  give back the us
+
+# the number of tokens of the answer of a case that ends at the first end mark (264), mark included
+define "selftest.cut" taking gold, at and count
+  remember 0 as n
+  remember 0 as going
+  if the count is more than 0
+    remember 1 as going
+  repeat while the going is 1
+    calculate the n times 2 as o
+    calculate the at plus the o as o
+    do "cache.get16" with the gold and the o as tk
+    calculate the n plus 1 as n
+    if the tk is 264
+      remember 0 as going
+    if the n is at least the count
+      remember 0 as going
+  give back the n
+
+# the first output token where the two answers differ (the length of the shorter one when one is the start of the other)
+define "selftest.first" taking res, gat, got, gold, wat and want
+  remember the want as lowest
+  if the got is less than the want
+    remember the got as lowest
+  remember 0 as d
+  repeat while the d is less than the lowest
+    calculate the d times 2 as o1
+    calculate the gat plus the o1 as o2
+    calculate the wat plus the o1 as o3
+    do "cache.get16" with the res and the o2 as a
+    do "cache.get16" with the gold and the o3 as b
+    if the a is the b
+      calculate the d plus 1 as d
+    otherwise
+      give back the d
+  give back the lowest
+
+# seconds with two digits after the point, from hundredths
+define "selftest.hundredths" taking cs
+  do "modelio.quotient" with the cs and 100 as whole
+  calculate the whole times 100 as back
+  calculate the cs minus the back as frac
+  do "lift.decimal" with the whole as ws
+  do "lift.decimal" with the frac as fs
+  do "join of" with the ws and "." as t
+  if the frac is less than 10
+    do "join of" with the t and "0" as t
+  do "join of" with the t and the fs as t
+  give back the t
+
+# the request of the engine: its model, mode 0, 10 layers, the cases (prefix and 400 as the most new tokens); gives back the request, or the unset when the golden file is too short
+define "selftest.request" taking emodel, gold and cases
+  remember the length of the gold as glen
+  remember the length of the emodel as elen
+  calculate the elen plus 12 as size
+  remember 4 as at
+  remember 0 as i
+  repeat while the i is less than the cases
+    calculate the at plus 4 as need
+    if the need is more than the glen, give back the unset
+    do "cache.get32" with the gold and the at as plen
+    calculate the plen times 2 as pbytes
+    calculate the at plus 4 as at
+    calculate the at plus the pbytes as at
+    calculate the at plus 4 as need
+    if the need is more than the glen, give back the unset
+    do "cache.get32" with the gold and the at as olen
+    calculate the olen times 2 as obytes
+    calculate the at plus 4 as at
+    calculate the at plus the obytes as at
+    if the at is more than the glen, give back the unset
+    calculate the size plus 8 as size
+    calculate the size plus the pbytes as size
+    calculate the i plus 1 as i
+  make a buffer of the size bytes as req
+  copy the elen bytes from 0 of emodel to 0 of req
+  do "cache.put32" with the req, the elen and 0 as z
+  calculate the elen plus 4 as q
+  do "cache.put32" with the req, the q and 10 as z
+  calculate the elen plus 8 as q
+  do "cache.put32" with the req, the q and the cases as z
+  calculate the elen plus 12 as q
+  remember 4 as at
+  remember 0 as i
+  repeat while the i is less than the cases
+    do "cache.get32" with the gold and the at as plen
+    calculate the plen times 2 as pbytes
+    calculate the at plus 4 as at
+    do "cache.put32" with the req, the q and the plen as z
+    calculate the q plus 4 as q
+    do "cache.put32" with the req, the q and 400 as z
+    calculate the q plus 4 as q
+    copy the pbytes bytes from the at of gold to the q of req
+    calculate the q plus the pbytes as q
+    calculate the at plus the pbytes as at
+    do "cache.get32" with the gold and the at as olen
+    calculate the olen times 2 as obytes
+    calculate the at plus 4 as at
+    calculate the at plus the obytes as at
+    calculate the i plus 1 as i
+  give back the req
+
+define "selftest.run" taking model, golden and engine
+  do "cache.read file" with the model as image
+  if the image is missing
+    do "join of" with "the model file " and the model as note
+    do "join of" with the note and " could not be read: No such file or directory (os error 2)" as note
+    do "selftest.err" with the note as code
+    give back 2
+  do "modelio.problem" with the image as bad
+  if the bad is 0
+    remember 0 as fine
+  otherwise
+    do "join of" with the model and ": " as note
+    do "join of" with the note and the bad as note
+    do "selftest.err" with the note as code
+    give back 2
+  do "cache.read file" with the golden as gold
+  if the gold is missing
+    do "join of" with the golden and ": No such file or directory (os error 2)" as note
+    do "selftest.err" with the note as code
+    give back 2
+  do "em.convert" with the image as emodel
+  if the emodel is missing
+    do "selftest.err" with "this model file cannot be turned into the engine's model" as code
+    give back 2
+  remember the length of the gold as glen
+  if the glen is less than 4
+    do "selftest.err" with "golden file is too short" as code
+    give back 2
+  do "cache.get32" with the gold and 0 as cases
+  do "selftest.request" with the emodel, the gold and the cases as req
+  if the req is missing
+    do "selftest.err" with "golden file is too short" as code
+    give back 2
+  do "files.private" with "neno-selftest" as work
+  if the work is missing
+    do "selftest.err" with "could not make a private folder for the engine's files" as code
+    give back 2
+  do "join of" with the work and "/request" as rq
+  do "join of" with the work and "/answer" as rs
+  do "cache.write file" with the rq and the req as wrote
+  do "selftest.openr" with the rq as fdin
+  do "selftest.openw" with the rs as fdout
+  do "selftest.now" with 0 as t0
+  do "proc.spawn" with the engine, "", the fdin and the fdout as pid
+  ask the system for call 57 with the fdin as c0
+  ask the system for call 57 with the fdout as c1
+  if the pid is less than 1
+    do "files.remove tree" with the work as gone
+    do "join of" with "the engine program could not be started: " and the engine as note
+    do "selftest.err" with the note as code
+    give back 2
+  do "proc.wait" with the pid as ended
+  do "selftest.now" with 0 as t1
+  do "cache.read file" with the rs as res
+  do "files.remove tree" with the work as gone
+  if the ended is not 0
+    do "selftest.err" with "the engine program failed" as code
+    give back 2
+  if the res is missing
+    do "selftest.err" with "the engine program wrote no answer" as code
+    give back 2
+  remember the length of the res as rlen
+  remember 4 as at
+  remember 0 as rat
+  remember 0 as i
+  remember 0 as good
+  remember 0 as tokens
+  repeat while the i is less than the cases
+    do "cache.get32" with the gold and the at as plen
+    calculate the plen times 2 as pbytes
+    calculate the at plus 4 as at
+    calculate the at plus the pbytes as at
+    do "cache.get32" with the gold and the at as olen
+    calculate the at plus 4 as wat
+    calculate the olen times 2 as obytes
+    calculate the wat plus the obytes as at
+    do "selftest.cut" with the gold, the wat and the olen as want
+    remember 0 as got
+    calculate the rat plus 4 as need
+    if the rlen is at least the need
+      do "cache.get32" with the res and the rat as got
+    calculate the rat plus 4 as gat
+    calculate the got times 2 as gbytes
+    calculate the gat plus the gbytes as rat
+    calculate the tokens plus the got as tokens
+    do "selftest.first" with the res, the gat, the got, the gold, the wat and the want as spot
+    remember 0 as equal
+    if the got is the want
+      if the spot is the want
+        remember 1 as equal
+    if the equal is 1
+      calculate the good plus 1 as good
+    otherwise
+      do "lift.decimal" with the i as is
+      do "lift.decimal" with the spot as sp
+      do "lift.decimal" with the got as gs
+      do "lift.decimal" with the want as ws
+      do "join of" with "case " and the is as line
+      do "join of" with the line and ": MISMATCH at output token " as line
+      do "join of" with the line and the sp as line
+      do "join of" with the line and " (got " as line
+      do "join of" with the line and the gs as line
+      do "join of" with the line and " tokens, want " as line
+      do "join of" with the line and the ws as line
+      do "join of" with the line and ")" as line
+      log the line
+    calculate the i plus 1 as i
+  calculate the t1 minus the t0 as us
+  calculate the us plus 5000 as rounded
+  do "modelio.quotient" with the rounded and 10000 as cs
+  remember 0 as rate
+  if the us is more than 0
+    calculate the tokens times 1000000 as per
+    calculate the us shifted right by 1 as half
+    calculate the per plus the half as per
+    do "modelio.quotient" with the per and the us as rate
+  do "selftest.hundredths" with the cs as secs
+  do "lift.decimal" with the good as gd
+  do "lift.decimal" with the cases as cn
+  do "lift.decimal" with the tokens as tk
+  do "lift.decimal" with the rate as rt
+  do "join of" with the gd and "/" as line
+  do "join of" with the line and the cn as line
+  do "join of" with the line and " cases identical to PyTorch; " as line
+  do "join of" with the line and the tk as line
+  do "join of" with the line and " tokens in " as line
+  do "join of" with the line and the secs as line
+  do "join of" with the line and "s (" as line
+  do "join of" with the line and the rt as line
+  do "join of" with the line and " tokens/s, 1 CPU process, integers)" as line
+  log the line
+  if the good is the cases
+    give back 0
+  give back 1

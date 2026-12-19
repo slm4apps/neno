@@ -9,7 +9,7 @@ what the three kinds of answer look like read `docs/errors.md`.
 ```
 neno new   NAME
 neno build FILE.neno [-o OUT] [--model W.nmw] [--show] [--explain] [--yes] [--jobs N]
-                     [--target linux-arm64|linux-x86|android-arm64] [--plugins FOLDER]
+                     [--target linux-arm64|linux-x86|macos-arm64|android-arm64] [--plugins FOLDER]
 neno run   FILE.neno [--model W.nmw] [--log] [--time SECS|0] [--forever] [--watch] [--direct]
 neno dev   FILE.neno
 neno test  [FILE|FOLDER] [--model W.nmw] [--time SECS]
@@ -42,8 +42,9 @@ the build: the model writes the code, and the shell checks it, places it and wri
 | `--show` | After each line, print what the model wrote for it: the code pieces in order, the strings, and any child units. |
 | `--explain` | After the reading of each line, print how sure the model was (the lowest confidence, where, and how many output tokens were under 90 percent). It only displays. It never changes the output. |
 | `--yes` | Accept readings the build would otherwise ask about. Accepted lines are remembered in the lock file. |
+| `--repin` | Move the project's pin (see "The pin") to the active Neno version and model. |
 | `--jobs N`, `-j N` | Cores the model may use to read lines. Default: half the cores of the machine (at least 1). `NENO_JOBS` sets the same. The flag wins. |
-| `--target T` | The machine the program is for: `linux-arm64` or `linux-x86`. Default: the machine you are on. Both can be built from either machine. `android-arm64` is accepted and means `linux-arm64` (the same file runs on an arm64 Android phone). `--cc` and `--sqlite-c` are accepted and ignored: there is no C compiler or SQLite in a 0.2 build. |
+| `--target T` | The machine the program is for: `linux-arm64`, `linux-x86` or `macos-arm64`. Default: the machine you are on. The two Linux targets can be built from any host, and all three from a Mac. `android-arm64` is accepted and means `linux-arm64` (the same file runs on an arm64 Android phone). `--cc` and `--sqlite-c` are accepted and ignored: there is no C compiler or SQLite in a 0.2 build. |
 | `--plugins FOLDER` | The folder searched first for `use the NAME plugin` (`NENO_PLUGINS` sets the same). |
 
 The options `--log`, `--time`, `--forever`, `--watch` and `--direct` are also accepted by `build`
@@ -103,9 +104,8 @@ and counts the checks. It exits 0 only if all pass. `docs/testing.md` shows how 
 
 ### `neno lint`
 
-`neno lint FILE.neno` shows the capitals and spaces it would correct, the bare decimals it would put in quotes
-(`2.5` becomes `"2.5"`, which every number place reads the same), and asks about words that look
-misspelled. `--write` puts the corrected text in the file. The linter is a Neno program.
+`neno lint FILE.neno` shows the capitals and spaces it would correct and asks about words that look
+misspelled and about bare decimals (`2.5`: did you mean `"2.5"`?; it never changes them). `--write` puts the corrected text in the file. The linter is a Neno program.
 
 ### `neno info` and `neno selftest`
 
@@ -113,6 +113,28 @@ misspelled. `--write` puts the corrected text in the file. The linter is a Neno 
 `d=64 layers=10 heads=4 vocab=265 ctx=16384 params=504704`. `neno selftest W.nmw GOLDEN` runs recorded
 cases through the engine and prints how many were identical to the training program. They are for
 people who work on models.
+
+### `neno update`, `neno versions`, `neno use`, `neno remove`
+
+Neno versions sit side by side in `~/.neno/versions/X.Y.Z/` (each holds the program, the sandbox tools, the plugins, the
+examples and the model of that release). `~/.neno/bin/neno` is a link to the active one. These commands only move files and
+download; they never touch your projects.
+
+| Command | What it does |
+|---|---|
+| `neno update` | Looks up the latest release, downloads its bundle and model, checks the sha256 of both against the `SHA256SUMS` of that release, installs it beside the others, makes it active and prints the "Changed from" part of its release notes. Says so and stops when you already have the latest. Never runs by itself. |
+| `neno update --to X.Y.Z` | The same for that version (also to go back to an older one). |
+| `neno versions` | The installed versions (the active one is marked) and the versions of the release list. Offline it lists what is installed and says the list could not be reached. |
+| `neno use X.Y.Z` | Makes an installed version the active one. |
+| `neno remove X.Y.Z` | Deletes an installed version. The active version is refused: switch first. |
+
+A download that does not match its checksum installs nothing. `neno update` needs `curl` (or `wget`) and `tar`. An install from
+before 0.2.1 (files straight in `~/.neno`) is moved into `versions/` by the first `neno update`, so it stays installed.
+
+After a successful `neno build`, at most once a day, one line on standard error says when a newer release exists
+(`neno: Neno 0.2.1 is available (this is 0.2.0): run neno update`). The check runs in the background after a build (at most once a day), so the line appears on a later build, never the one that started the check; it never delays or fails a build,
+and says nothing offline. `NENO_NO_UPDATE_CHECK=1` turns it off. `NENO_RELEASE_BASE` (a folder with `neno-VERSION-HOST.tar.gz`,
+`SHA256SUMS`, `releases.atom` and `changelog-VERSION.md`) points `update` and `versions` at another server, as for the installer; it is meant for tests.
 
 ### `neno --version`
 
@@ -127,7 +149,15 @@ version, the newest model file marker the shell reads, and a compiler hash. Also
 | 1 | `build`, `run` or `dev`: the build stopped before writing a program, because a line needs your answer or a check caught a wrong reading. Nothing was built. |
 | 2 | The command could not do its job: bad option, missing file, no model file, unreadable model file, link failure, source that cannot be split into lines (for example a wrong indent). The message is on standard error, starting `neno:`. |
 | 124 | `run` stopped the program because the time given by `--time` ran out. |
+| 72 | A built program ended because it needed more memory than it may use (`NENO_MAX_MEMORY`, `ulimit -v` or the machine). |
+| 73 | A built program ended because it wrote past the end of a buffer or a list. |
 | other | `run` returns the exit status of the program when it ends on its own. |
+
+A built program ends at once, with one line on standard error, when it cannot go on. The line says what ran out: `neno: stopped: out of memory
+(the limit is NENO_MAX_MEMORY, ulimit -v or the machine)` and exit 72 when it cannot open more memory, and `neno: stopped: a buffer, list or reply is full
+(see docs/settings.md)` and exit 73 when it writes past the end of a buffer or a list. One that the system ends for lack of memory ends with the signal KILL (137). A program that gets
+SIGTERM or Ctrl-C stops at once: it has no handler, and every change is already written to the data file before the reply
+(`docs/language-guide.md`, "Memory"; `docs/production.md`).
 
 A built program ends with exit 71 and a message on standard error when it cannot listen on its port (for example
 the port is in use). With `--log` (`neno run --log`, or `./app --log`) it prints one line per request on standard
@@ -137,13 +167,31 @@ a served file or `(none)`.
 The messages are plain text on standard output (build progress and questions) and standard error
 (`neno:` errors).
 
+## Sentences that end, fail, wait or reach the system
+
+These sentences have an effect on the whole run, so they are listed here. `docs/language-guide.md` explains them with examples.
+
+| Sentence | What it does | Fails the statement when |
+|---|---|---|
+| `stop with the error V` | In a start step: V on standard error, exit 1. In a request: V on standard error, and the reply goes out. | never |
+| `stop with the error V and N` | The same, with exit status N (1 to 255, any other number gives 1). | never |
+| `fail with the message V` | Fails the running statement like a failure of the core. Start step: V on standard error, exit 1. Request: no reply, the server goes on. Task or stack: the run ends, the program goes on. | never |
+| `take over the connection as C` | The core sends no reply and keeps the connection open. C holds its number. | not in a request, or taken over twice |
+| `wait N seconds` | This request or task steps aside for N seconds and the others run. | N is not a whole number from 0 to 86400 |
+| `make a stack of N bytes as S` | Makes a place to save running code, held as S. | N is not a whole number |
+| `make a stack of N bytes for "PHRASE" as S` | Makes a stack that runs the phrase when it is first switched to. | N is under 16384, or there is no such phrase |
+| `switch from the stack in A to the stack in B` | Saves the running code in A and carries on in B. | B has ended, holds no stack, or is A |
+| `ask the system for call N with A, B and C as R` | Makes system call N with up to six values and holds the answer. | N is not in the fixed list |
+
+A taken over connection that sees no reading or writing for `NENO_IDLE_SECS` (300) seconds is shut down.
+
 ## The model file
 
 `--model`, `NENO_MODEL` and the installed `default.nmw` pick the model, in this order:
 
 1. `--model W.nmw`,
 2. the `NENO_MODEL` environment variable,
-3. `~/.neno/models/default.nmw` (`NENO_HOME` moves `~/.neno`).
+3. `~/.neno/versions/X.Y.Z/models/default.nmw`, the model of the version that runs (`NENO_HOME` moves `~/.neno`).
 
 If a file named by `--model` or `NENO_MODEL` does not exist, the command stops with exit 2 and
 does not fall back to the next place. With no model at all it says where it looked and how to get
@@ -173,15 +221,29 @@ The sha256 of each plugin is recorded in the lock file as a line `plugin NAME SH
 the line, and a plugin whose file has changed is refused. The default plugins (store, json, crypto, text,
 bytes, request, reply, rows, login, system) are built into the program without a `use` line.
 
+## The pin
+
+The first successful build of a project writes the Neno version and the model it used as the first line of the lock file:
+`neno 0.2.0 model 40cee7c4...` (the full sha256 of the model file). From then on:
+
+- A build with another active version runs the pinned version when it is installed (the same bytes as before), and says so. When it is
+  not installed the build stops with exit 2: `this project is pinned to Neno 0.2.0: run neno update --to 0.2.0, or neno build --repin to move it to 0.2.1`.
+- A build with the pinned version but another model file stops with exit 2 and says which model the pin names.
+- `neno build FILE.neno --repin` builds with the active version and model and writes the new pin. Nothing else changes a pin.
+- A project with no pin line (made before 0.2.1) is pinned by its next successful build.
+
+`neno run` and `neno test` follow the pin the same way. Commit the lock file to keep the whole team on one version.
+
 ## Files a build uses
 
 | File | What it is |
 |---|---|
-| `FILE.neno.lock` | Next to your source: the lines you accepted with `--yes`, for this model, and the `plugin NAME SHA256HEX` lines. A different model, or an edited line, asks again. It is a plain text file you can commit. Delete it to be asked again. |
+| `FILE.neno.lock` | Next to your source: the pin (first line), the lines you accepted with `--yes`, for this model, and the `plugin NAME SHA256HEX` lines. A different model, or an edited line, asks again. It is a plain text file you can commit. Delete it to be asked again. |
 | `~/.neno/cache/lines-ID.bin` | The line cache of one model: what the model read for each distinct line. It speeds builds up and can never change what a build produces. |
-| `~/.neno/models/default.nmw` | The installed model. |
-| `~/.neno/bin/`, `~/.neno/tools/` | The shell and the sandbox. |
-| `~/.neno/examples/` | The examples. |
+| `~/.neno/versions/X.Y.Z/` | One installed release: `bin/neno`, `tools/` (the sandbox), `plugins/`, `examples/` and `models/default.nmw`. |
+| `~/.neno/bin/neno` | A link to the active version. |
+| `~/.neno/examples` | A link to the examples of the active version. |
+| `~/.neno/plugins/` | Plugins you wrote yourself, found by every version. |
 
 Set `NENO_NO_CACHE=1` to turn the cache off. A missing or damaged cache is never an error: the work is
 done again.
@@ -198,6 +260,7 @@ the program from the folder that holds them.
 |---|---|
 | `linux-arm64` (default on an arm64 Linux) | Linux on arm64, and the same file on an arm64 Android phone (Termux or `adb`) |
 | `linux-x86` (default on an x86-64 Linux) | Linux on x86-64 |
+| `macos-arm64` (default on a Mac with Apple silicon) | a Mac with Apple silicon |
 
 The `linux-x86` program has the same operations as the arm64 one: each operation the model chose is
 written in the x86-64 instructions for it.
@@ -205,10 +268,12 @@ written in the x86-64 instructions for it.
 ## `install.sh`
 
 ```
-./install.sh [--model WEIGHTS.nmw] [--bin DIR] [--uninstall] [--help]
+./install.sh [--version X.Y.Z] [--model WEIGHTS.nmw] [--bin DIR] [--uninstall] [--help]
 ```
 
 The one-line command downloads the program for your system and the model, and checks the sha256 of both.
-Run from a clone, `./install.sh` builds the shell with `cargo` instead. It copies the sandbox tools, installs the
-model as `~/.neno/models/default.nmw`, and links `neno` into `~/.local/bin` (or `DIR`). `--uninstall`
-removes the link and the install in `NENO_HOME`. Hosts: Linux on arm64 and on x86-64.
+Run from a clone, `./install.sh` installs a program that Neno built (`--shell-archive FILE.tar.gz`, or `NENO_RELEASE_DIR` with `TARGET/bin/neno` inside, the folder of `tools/release/build.neno`) instead. It copies the sandbox tools, installs the
+model into `~/.neno/versions/X.Y.Z/`, makes it the active version and links `neno` into `~/.local/bin` (or `DIR`).
+`--version X.Y.Z` (or `NENO_VERSION`) installs that release instead of the one the script was published with, checking the
+bundle and the model against the `SHA256SUMS` of that release. `--uninstall` removes the link and every version in `NENO_HOME`.
+Hosts: a Mac with Apple silicon, Linux on arm64 and Linux on x86-64.

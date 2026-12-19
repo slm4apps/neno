@@ -10,11 +10,11 @@ How it moves:
   byte with the reference, and the numbers are published.
 - The model writes every byte of the program's code. The shell reads, names, checks, places and links.
 
-![Neno roadmap: 0.2 is out, 0.2.1 next, then 0.2.2, then 0.3](docs/img/roadmap.svg)
+![Neno roadmap: 0.2 is out, next, then 0.2.2, then 0.3](docs/img/roadmap.svg)
 
 ## By version
 
-| Area | 0.2 (out) | 0.2.1 (next) | 0.2.2 | 0.3 |
+| Area | 0.2 (out) | next | 0.2.2 | 0.3 |
 |---|---|---|---|---|
 | **Who writes the program** | the model writes the whole program: your lines and the routines under them. No C runtime, no C compiler | | | the model also reads the text of a small program |
 | **Language** | `for each`, `repeat while`, variables, `define` for your own phrases, exact decimals. Turing complete | longer lists written in the source, background tasks and timers | | |
@@ -33,7 +33,10 @@ that the model wrote, built together with yours. The assembler for arm64 and x86
 in Neno too. Results are in [docs/safety.md](docs/safety.md) and [docs/benchmarks.md](docs/benchmarks.md), the
 changes in [CHANGELOG.md](CHANGELOG.md), and how it relates to 0.1 in [docs/compatibility.md](docs/compatibility.md).
 
-## 0.2.1
+0.2.1 adds `neno update`, versions side by side (`neno versions`, `use`, `remove`), a project pin in the lock file,
+and the support policy in [docs/support.md](docs/support.md).
+
+## Next
 
 - **Mac.** A Mac runtime layer on top of the arm64 model, so a program built for macOS on Apple silicon serves
   requests.

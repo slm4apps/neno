@@ -1,0 +1,23 @@
+# Test of the args plugin (program arguments and environment): the test program is started by `neno test` with no arguments and the sandbox's environment, so it only checks what is the same everywhere.
+# A real start with arguments is in proc.test.neno (the program starts itself with arguments and reads them back).
+use the args plugin
+
+when the program starts
+  do "args.count" with 0 as n
+  log the n
+  do "args.get" with 0 as first_arg
+  remember the length of the first_arg as plen
+  if the plen is more than 0, log "program named"
+  do "args.get" with 1 as second
+  if the second is missing, log "missing"
+  do "args.env value" with "TMPDIR" as tmp
+  if the tmp is missing
+    log "no TMPDIR"
+  otherwise
+    log "TMPDIR set"
+  do "args.env value" with "NO_SUCH_VARIABLE_XYZ" as none
+  if the none is missing, log "missing"
+  do "args.env value" with "executable_path" as apple
+  if the apple is missing, log "missing"
+  do "args.env count" with 0 as envs
+  if the envs is more than 0, log "has environment"

@@ -1,0 +1,278 @@
+# Test of the modelio plugin against the Rust shell (the earlier Rust shell's engine.rs Model::load, the earlier Rust shell's format.rs input_tokens). Every wanted value below was printed by the Rust code (the real Model::load and its f32 reading, 19 Dec 2026)
+# on the same bytes: a small model file of 5627 bytes (d 8, 2 layers, 2 heads, vocab 10, ctx 16) whose k-th f32 has the bits 1006632960 + 40961 k (plus 2147483648 when k is odd) and is made here, the same file with damaged marker, header and size,
+# and, when the file model.nmw (the released model, 2018843 bytes) is in the working folder, that model: its header, params, id and weights as Model::load reads them. Without that file the real model case is not run and counts as ok.
+# A case prints "ok NAME" or "bad NAME" and then the two values.
+use the modelio plugin
+
+define "same" taking name, got and want
+  if the got is the want
+    join "ok " and the name as line
+    log the line
+  otherwise
+    join "bad " and the name as line
+    log the line
+    log the got
+    log the want
+  give back 1
+
+# 0 when it is as wanted (silent), else 1 and a line
+define "check" taking name, got and want
+  if the got is the want
+    give back 0
+  join "bad real " and the name as line
+  log the line
+  give back 1
+
+define "tiny image"
+  make a buffer of 5627 bytes as img
+  remember "NENOW7" as mark
+  copy 6 bytes from 0 of mark to 0 of img
+  put the byte 10 at 6 of img
+  do "cache.put32" with the img, 7 and 8 as done
+  do "cache.put32" with the img, 11 and 2 as done
+  do "cache.put32" with the img, 15 and 2 as done
+  do "cache.put32" with the img, 19 and 10 as done
+  do "cache.put32" with the img, 23 and 16 as done
+  remember 0 as k
+  repeat while the k is less than 1400
+    calculate the k times 40961 as bits
+    calculate the bits plus 1006632960 as bits
+    calculate the k and bits 1 as odd
+    if the odd is 1
+      calculate the bits plus 2147483648 as bits
+    calculate the k times 4 as step
+    calculate the step plus 27 as spot
+    do "cache.put32" with the img, the spot and the bits as done
+    calculate the k plus 1 as k
+  give back the img
+
+define "tensor check" taking img, i, name, rows and cols
+  do "modelio.tensor name" with the img and the i as got
+  do "same" with "tensor name", the got and the name as r
+  do "modelio.tensor rows" with the img and the i as got
+  do "same" with "tensor rows", the got and the rows as r
+  do "modelio.tensor cols" with the img and the i as got
+  do "same" with "tensor cols", the got and the cols as r
+  give back 1
+
+define "offset check" taking img, label, i and want
+  do "modelio.tensor offset" with the img and the i as got
+  do "same" with the label, the got and the want as r
+  give back 1
+
+define "weight check" taking img, label, i, k and want
+  do "modelio.weight bits" with the img, the i and the k as got
+  do "same" with the label, the got and the want as r
+  give back 1
+
+define "fixed check" taking label, bits and want
+  do "modelio.fixed" with the bits as got
+  do "same" with the label, the got and the want as r
+  give back 1
+
+define "real checks" taking real
+  remember 0 as bad
+  do "modelio.problem" with the real as p
+  do "check" with "problem", the p and 0 as n
+  calculate the bad plus the n as bad
+  do "modelio.naming" with the real as v
+  do "check" with "naming", the v and 7 as n
+  calculate the bad plus the n as bad
+  do "modelio.field" with the real and 0 as v
+  do "check" with "d", the v and 64 as n
+  calculate the bad plus the n as bad
+  do "modelio.field" with the real and 1 as v
+  do "check" with "layers", the v and 10 as n
+  calculate the bad plus the n as bad
+  do "modelio.field" with the real and 2 as v
+  do "check" with "heads", the v and 4 as n
+  calculate the bad plus the n as bad
+  do "modelio.field" with the real and 3 as v
+  do "check" with "vocab", the v and 265 as n
+  calculate the bad plus the n as bad
+  do "modelio.field" with the real and 4 as v
+  do "check" with "ctx", the v and 16384 as n
+  calculate the bad plus the n as bad
+  do "modelio.params" with the real as v
+  do "check" with "params", the v and 504704 as n
+  calculate the bad plus the n as bad
+  do "modelio.tensor count" with the real as v
+  do "check" with "tensors", the v and 72 as n
+  calculate the bad plus the n as bad
+  do "modelio.id" with the real as v
+  do "check" with "id", the v and "e7b3011bf2e34c65" as n
+  calculate the bad plus the n as bad
+  do "modelio.tensor offset" with the real and 1 as v
+  do "check" with "offset 1", the v and 67867 as n
+  calculate the bad plus the n as bad
+  do "modelio.tensor offset" with the real and 22 as v
+  do "check" with "offset 22", the v and 653083 as n
+  calculate the bad plus the n as bad
+  do "modelio.tensor offset" with the real and 71 as v
+  do "check" with "offset 71", the v and 2018587 as n
+  calculate the bad plus the n as bad
+  do "modelio.weight bits" with the real, 0 and 0 as v
+  do "check" with "weight 0 0", the v and 1019375254 as n
+  calculate the bad plus the n as bad
+  do "modelio.weight bits" with the real, 0 and 16959 as v
+  do "check" with "weight 0 16959", the v and 3178433772 as n
+  calculate the bad plus the n as bad
+  do "modelio.weight bits" with the real, 2 and 6144 as v
+  do "check" with "weight 2 6144", the v and 3190645076 as n
+  calculate the bad plus the n as bad
+  do "modelio.weight bits" with the real, 8 and 32 as v
+  do "check" with "weight 8 32", the v and 1051449526 as n
+  calculate the bad plus the n as bad
+  do "modelio.weight bits" with the real, 22 and 63 as v
+  do "check" with "weight 22 63", the v and 1053163255 as n
+  calculate the bad plus the n as bad
+  do "modelio.fixed" with 3178433772 as v
+  do "check" with "fixed 0 16959", the v and 995534 as n
+  calculate the bad plus the n as bad
+  do "modelio.fixed" with 3190645076 as v
+  do "check" with "fixed 2 6144", the v and 2840661 as n
+  calculate the bad plus the n as bad
+  do "modelio.fixed" with 1053163255 as v
+  do "check" with "fixed 22 63", the v and 6487931 as n
+  calculate the bad plus the n as bad
+  give back the bad
+
+when the program starts
+  do "tiny image" as img
+  do "modelio.naming" with the img as v
+  do "same" with "naming of NENOW7", the v and 7 as r
+  do "modelio.problem" with the img as v
+  do "same" with "the tiny model is valid", the v and 0 as r
+  do "modelio.field" with the img and 0 as v
+  do "same" with "d", the v and 8 as r
+  do "modelio.field" with the img and 1 as v
+  do "same" with "layers", the v and 2 as r
+  do "modelio.field" with the img and 2 as v
+  do "same" with "heads", the v and 2 as r
+  do "modelio.field" with the img and 3 as v
+  do "same" with "vocab", the v and 10 as r
+  do "modelio.field" with the img and 4 as v
+  do "same" with "ctx", the v and 16 as r
+  do "modelio.ff" with 8 as v
+  do "same" with "ff of 8", the v and 16 as r
+  do "modelio.ff" with 64 as v
+  do "same" with "ff of 64", the v and 168 as r
+  do "modelio.params" with the img as v
+  do "same" with "params", the v and 1400 as r
+  do "modelio.tensor count" with the img as v
+  do "same" with "tensors", the v and 16 as r
+  remember the length of the img as v
+  do "same" with "size", the v and 5627 as r
+  do "tensor check" with the img, 0, "emb", 10 and 8 as r
+  do "tensor check" with the img, 1, "n1", 8 and 1 as r
+  do "tensor check" with the img, 2, "qkv", 24 and 8 as r
+  do "tensor check" with the img, 3, "o", 8 and 8 as r
+  do "tensor check" with the img, 4, "n2", 8 and 1 as r
+  do "tensor check" with the img, 5, "gate", 16 and 8 as r
+  do "tensor check" with the img, 6, "up", 16 and 8 as r
+  do "tensor check" with the img, 7, "down", 8 and 16 as r
+  do "tensor check" with the img, 8, "n1", 8 and 1 as r
+  do "tensor check" with the img, 14, "down", 8 and 16 as r
+  do "tensor check" with the img, 15, "norm", 8 and 1 as r
+  do "offset check" with the img, "offset 0", 0 and 27 as r
+  do "offset check" with the img, "offset 1", 1 and 347 as r
+  do "offset check" with the img, "offset 2", 2 and 379 as r
+  do "offset check" with the img, "offset 7", 7 and 2459 as r
+  do "offset check" with the img, "offset 8", 8 and 2971 as r
+  do "offset check" with the img, "offset 15", 15 and 5595 as r
+  do "weight check" with the img, "weight 0 0", 0, 0 and 1006632960 as r
+  do "weight check" with the img, "weight 0 1", 0, 1 and 3154157569 as r
+  do "weight check" with the img, "weight 0 40", 0, 40 and 1008271400 as r
+  do "weight check" with the img, "weight 0 79", 0, 79 and 3157352527 as r
+  do "weight check" with the img, "weight 1 7", 1, 7 and 3157680215 as r
+  do "weight check" with the img, "weight 4 2", 4, 2 and 1020805466 as r
+  do "weight check" with the img, "weight 8 4", 8, 4 and 1036944100 as r
+  do "weight check" with the img, "weight 15 7", 15, 7 and 3211421047 as r
+  do "fixed check" with "fixed 0 0", 1006632960 and 131072 as r
+  do "fixed check" with "fixed 0 1", 3154157569 and 131712 as r
+  do "fixed check" with "fixed 0 40", 1008271400 and 156672 as r
+  do "fixed check" with "fixed 0 79", 3157352527 and 181633 as r
+  do "fixed check" with "fixed 1 7", 3157680215 and 186753 as r
+  do "fixed check" with "fixed 4 2", 1020805466 and 442890 as r
+  do "fixed check" with "fixed 8 4", 1036944100 and 1691740 as r
+  do "fixed check" with "fixed 15 7", 3211421047 and 15361399 as r
+  do "fixed check" with "fixed of zero", 0 and 0 as r
+  do "fixed check" with "fixed of one", 1065353216 and 16777216 as r
+  do "modelio.sign" with 3154157569 as v
+  do "same" with "sign of a negative", the v and 1 as r
+  do "modelio.sign" with 1006632960 as v
+  do "same" with "sign of a positive", the v and 0 as r
+  do "modelio.id" with the img as v
+  do "same" with "id of the tiny file", the v and "197cb297de8e3cb3" as r
+  do "tiny image" as bad
+  put the byte 88 at 0 of bad
+  do "modelio.naming" with the bad as v
+  do "modelio.problem" with the bad as p
+  do "same" with "no marker", the p and "not a Neno model file (it does not start with the Neno model marker)" as r
+  do "tiny image" as bad
+  do "part of" with the bad, 0 and 20 as cut
+  do "modelio.problem" with the cut as p
+  do "same" with "header too short", the p and "not a Neno model file (the header is too short)" as r
+  do "tiny image" as bad
+  do "cache.put32" with the bad, 15 and 0 as done
+  do "modelio.problem" with the bad as p
+  do "same" with "heads 0", the p and "not a Neno model file (the model shape in the header is not valid)" as r
+  do "tiny image" as bad
+  do "cache.put32" with the bad, 15 and 3 as done
+  do "modelio.problem" with the bad as p
+  do "same" with "heads 3", the p and "not a Neno model file (the model shape in the header is not valid)" as r
+  do "tiny image" as bad
+  do "cache.put32" with the bad, 23 and 2097152 as done
+  do "modelio.problem" with the bad as p
+  do "same" with "ctx too big", the p and "not a Neno model file (the model shape in the header is not valid)" as r
+  do "tiny image" as bad
+  do "part of" with the bad, 0 and 5623 as cut
+  do "modelio.problem" with the cut as p
+  do "same" with "cut short", the p and "not a Neno model file (its size does not match its header; the file may be damaged or cut short)" as r
+  do "tiny image" as bad
+  put the byte 49 at 5 of bad
+  do "modelio.naming" with the bad as v
+  do "same" with "NENOW1 naming", the v and 0 as r
+  do "modelio.problem" with the bad as p
+  do "same" with "NENOW1 is valid", the p and 0 as r
+  do "tiny image" as bad
+  put the byte 51 at 5 of bad
+  do "modelio.naming" with the bad as v
+  do "same" with "NENOW3 naming", the v and 3 as r
+  do "tiny image" as bad
+  put the byte 56 at 5 of bad
+  do "modelio.naming" with the bad as v
+  if the v is missing
+    log "ok NENOW8 is no marker"
+  otherwise
+    log "bad NENOW8 is no marker"
+  do "modelio.token name" with 256 as v
+  do "same" with "token 256", the v and "CTX" as r
+  do "modelio.token name" with 258 as v
+  do "same" with "token 258", the v and "BIN" as r
+  do "modelio.token name" with 264 as v
+  do "same" with "token 264", the v and "END" as r
+  do "modelio.token name" with 97 as v
+  do "same" with "token 97", the v and "byte" as r
+  do "modelio.input tokens" with "ab" and "x" as toks
+  remember the length of the toks as v
+  do "same" with "input tokens: 5 tokens", the v and 10 as r
+  do "cache.get16" with the toks and 0 as v
+  do "same" with "input token 0 is CTX", the v and 256 as r
+  do "cache.get16" with the toks and 2 as v
+  do "same" with "input token 1 is a", the v and 97 as r
+  do "cache.get16" with the toks and 4 as v
+  do "same" with "input token 2 is b", the v and 98 as r
+  do "cache.get16" with the toks and 6 as v
+  do "same" with "input token 3 is SRC", the v and 257 as r
+  do "cache.get16" with the toks and 8 as v
+  do "same" with "input token 4 is x", the v and 120 as r
+  do "cache.read file" with "model.nmw" as real
+  if the real is missing
+    log "ok real model"
+  otherwise
+    do "real checks" with the real as bad
+    if the bad is 0
+      log "ok real model"
+    otherwise
+      log "bad real model"

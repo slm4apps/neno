@@ -1,0 +1,15 @@
+Chess pieces and board texture used by the Chess demo
+=====================================================
+
+Source:   Staunton-Pieces, "Opensource 3D Staunton Chess Pieces", by James Clarke (clarkerubber)
+          https://github.com/clarkerubber/Staunton-Pieces
+Licence:  MIT (the file LICENSE next to this one is the licence text of that repository, copyright (c) 2014 clarkerubber).
+          The same pieces are listed as MIT in the Lichess project (public/images/staunton, COPYING.md).
+
+Files in this folder:
+  pieces/*.webp  the "Wood" render set (Renders/Wood/Scaled/180/<Colour>-<Piece>.png), twelve pieces, converted from PNG to WebP
+                 and renamed (wk = white king, bn = black knight, and so on). No other change.
+  board.webp     the "China-Green" board texture (Boards/Scaled/512/China-Green.png), converted from PNG to WebP. No other change.
+
+The 3D models in that repository's Source folder are not used and not copied.
+Nothing here is loaded from a CDN; the page reads these files from its own folder.

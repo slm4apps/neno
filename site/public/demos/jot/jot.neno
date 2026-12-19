@@ -1,0 +1,41 @@
+serve on port 8085
+
+there is a table users with email as unique, password
+there is a table notes with owner as a number, title, text
+
+when someone POSTs /api/signup
+  the body must have an email and a password
+  hash the password in the body as secret
+  add it to users
+  set password of the new user to the secret
+  reply 201 with "ok"
+
+when someone POSTs /api/login
+  find the user in users whose email is the email in the body
+  if the password in the body matches the password of the user
+    sign a token for the id of the user as session
+    reply with the session
+  otherwise reply 401 with "wrong email or password"
+
+when someone GETs /api/notes
+  read the token in the bearer token as person
+  if there is none, reply 401 with "log in first"
+  find all the notes in notes whose owner is the person
+  sort the notes by id descending
+  reply with the notes as JSON
+
+when someone POSTs /api/notes
+  read the token in the bearer token as person
+  if there is none, reply 401 with "log in first"
+  the body must have a title
+  add it to notes
+  set owner of the new note to the person
+  reply 201 with the new note as JSON
+
+when someone DELETEs /api/notes/:id
+  read the token in the bearer token as person
+  if there is none, reply 401 with "log in first"
+  find the note in notes whose id is the id in the path and owner is the person
+  if there is none, reply 404 with "no such note"
+  remove the note
+  reply 204

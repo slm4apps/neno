@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Split, a bill splitter served by Neno</title>
+<style>
+  body { font: 16px system-ui, sans-serif; margin: 0; padding: 16px; background: #f4f1ea; color: #222; }
+  main { max-width: 480px; margin: 0 auto; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 15px; margin: 20px 0 8px; }
+  p.sub { margin: 0 0 12px; color: #555; font-size: 14px; }
+  label { display: block; font-size: 13px; color: #555; margin: 0 0 3px; }
+  input { font: inherit; padding: 6px 8px; border: 1px solid #aaa; border-radius: 4px; background: #fff; color: #222; box-sizing: border-box; min-width: 0; }
+  button { font: inherit; padding: 6px 12px; cursor: pointer; }
+  button.main { background: #769656; color: #fff; border: 1px solid #5d7a43; border-radius: 4px; font-weight: 600; }
+  .row { display: flex; gap: 8px; align-items: flex-end; margin-bottom: 8px; }
+  .row > div { flex: 1; }
+  .row input { width: 100%; }
+  .person { display: flex; gap: 8px; margin-bottom: 6px; }
+  .person .nm { flex: 1; }
+  .person .sh { width: 64px; }
+  .person .x { padding: 6px 10px; }
+  .hide-shares .sh { display: none; }
+  #msg { min-height: 1.4em; margin: 8px 0; font-weight: 600; }
+  #msg.bad { color: #b3261e; }
+  #result { background: #fff; border: 1px solid #ccc; border-radius: 4px; padding: 10px 12px; margin-top: 12px; }
+  table { width: 100%; border-collapse: collapse; }
+  td { padding: 4px 0; border-bottom: 1px solid #eee; }
+  td.amt { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+  tr.sum td { border-bottom: 0; color: #555; font-size: 14px; }
+  tr.grand td { border-top: 2px solid #333; border-bottom: 0; font-weight: 700; }
+  .code { font-family: ui-monospace, monospace; background: #eeeed2; padding: 1px 6px; border-radius: 3px; }
+  #saved button { display: block; width: 100%; text-align: left; margin-bottom: 6px; background: #fff; border: 1px solid #ccc; border-radius: 4px; }
+  #saved small { color: #666; }
+  .empty { color: #777; font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Split, a bill splitter</h1>
+  <p class="sub">The sums are done by a Neno program, in whole cents: the parts always add up to the total.</p>
+  <div class="row">
+    <div><label for="total">Bill total</label><input id="total" inputmode="decimal" placeholder="84.50" autocomplete="off"></div>
+    <div><label for="tip">Tip percent</label><input id="tip" inputmode="decimal" value="15" autocomplete="off"></div>
+  </div>
+  <div id="people"></div>
+  <div class="row">
+    <button id="add">Add person</button>
+    <label style="margin:0 0 0 auto"><input type="checkbox" id="custom"> Custom shares</label>
+  </div>
+  <button class="main" id="go">Split it</button>
+  <div id="msg"></div>
+  <div id="result" hidden></div>
+  <h2>Your saved splits</h2>
+  <div id="saved"></div>
+  <h2>Open a split by its code</h2>
+  <div class="row"><div><input id="open" placeholder="code" autocomplete="off"></div><button id="openbtn">Open</button></div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const KEY = "neno.split.saved";
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function say(text, bad) { $("msg").textContent = text; $("msg").className = bad ? "bad" : ""; }
+
+function addPerson(name, share) {
+  const p = el("div", "person");
+  const n = el("input", "nm"); n.placeholder = "Name"; n.value = name || ""; n.maxLength = 30; n.setAttribute("aria-label", "Name");
+  const s = el("input", "sh"); s.inputMode = "numeric"; s.value = share || "1"; s.setAttribute("aria-label", "Share");
+  const x = el("button", "x", "\u00d7"); x.title = "Remove"; x.setAttribute("aria-label", "Remove");
+  x.onclick = () => { if ($("people").children.length > 1) p.remove(); };
+  p.append(n, s, x);
+  $("people").append(p);
+}
+function people() {
+  return [...$("people").children].map((p, i) => ({
+    name: p.querySelector(".nm").value.replace(/[,|]/g, " ").trim() || "Person " + (i + 1),
+    share: p.querySelector(".sh").value.trim() || "1"
+  }));
+}
+$("custom").onchange = () => $("people").classList.toggle("hide-shares", !$("custom").checked);
+$("add").onclick = () => addPerson();
+
+async function api(method, url, body) {
+  const r = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+  return { ok: r.ok, status: r.status, text: await r.text() };
+}
+
+function show(s) {
+  const names = s.names.split(","), amounts = s.amounts.split(",");
+  const box = $("result"); box.hidden = false; box.textContent = "";
+  const t = el("table"), body = el("tbody");
+  names.forEach((n, i) => {
+    const tr = el("tr"); tr.append(el("td", "", n.trim()), el("td", "amt", amounts[i]));
+    body.append(tr);
+  });
+  const line = (cls, a, b) => { const tr = el("tr", cls); tr.append(el("td", "", a), el("td", "amt", b)); body.append(tr); };
+  line("sum", "Bill", s.total);
+  line("sum", "Tip (" + s.tip + "%)", s.tipamount);
+  line("grand", "Total", s.grand);
+  t.append(body); box.append(t);
+  const link = new URL(location.href); link.searchParams.set("code", s.code);
+  const p = el("p"); p.append("Code ", el("span", "code", s.code), " ");
+  const copy = el("button", "", "Copy link");
+  copy.onclick = () => { if (navigator.clipboard) navigator.clipboard.writeText(link.href).then(() => say("Link copied."), () => say(link.href)); else say(link.href); };
+  p.append(copy); box.append(p);
+}
+
+function saved() { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { return []; } }
+function remember(s) {
+  const list = saved().filter(x => x.code !== s.code);
+  list.unshift({ code: s.code, grand: s.grand, names: s.names });
+  localStorage.setItem(KEY, JSON.stringify(list.slice(0, 10)));
+  drawSaved();
+}
+function drawSaved() {
+  const box = $("saved"); box.textContent = "";
+  const list = saved();
+  if (!list.length) { box.append(el("div", "empty", "Nothing saved yet.")); return; }
+  list.forEach(x => {
+    const b = el("button"); b.append(el("strong", "", x.grand), "  ", el("small", "", x.names.replace(/,\s*/g, ", ") + "  \u00b7  " + x.code));
+    b.onclick = () => load(x.code);
+    box.append(b);
+  });
+}
+
+async function load(code) {
+  say("Loading...");
+  const r = await api("GET", "/api/splits/" + encodeURIComponent(code.trim()));
+  if (!r.ok) { say(r.status === 404 ? "No split with that code." : r.text, true); return; }
+  const s = JSON.parse(r.text);
+  say(""); show(s); remember(s);
+}
+
+$("go").onclick = async () => {
+  const list = people(), body = { total: $("total").value.trim(), tip: $("tip").value.trim() || "0", names: list.map(p => p.name).join(", ") };
+  if ($("custom").checked) body.shares = list.map(p => p.share).join(", ");
+  if (!body.total) { say("Enter the bill total.", true); return; }
+  say("Splitting...");
+  const r = await api("POST", "/api/splits", body);
+  if (!r.ok) { say(r.text, true); return; }
+  const s = JSON.parse(r.text);
+  say(""); show(s); remember(s);
+};
+$("openbtn").onclick = () => { if ($("open").value.trim()) load($("open").value); };
+
+addPerson(); addPerson();
+drawSaved();
+const shared = new URL(location.href).searchParams.get("code");
+if (shared) load(shared);
+</script>
+</body>
+</html>

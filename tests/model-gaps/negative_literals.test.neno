@@ -1,0 +1,44 @@
+# Model gap (c): a negative number written in a line, such as -3. The 0.2.0 model gives a line that does not build ("number -3: not a number"
+# or a misread). Expected to FAIL until the 0.2.2 data has negative literals in every slot where a whole number goes.
+use the test plugin
+
+when the program starts
+  # case negative-remember
+  remember -3 as n
+  calculate the n plus 5 as r
+  do "test.same" with "remember a negative number", the r and 2 as x
+
+  # case negative-plus-literal
+  calculate 5 plus -3 as r
+  do "test.same" with "plus a negative literal", the r and 2 as x
+
+  # case negative-times
+  calculate -3 times -4 as r
+  do "test.same" with "negative times negative", the r and 12 as x
+
+  # case negative-minus
+  remember 10 as top
+  calculate the top minus -5 as r
+  do "test.same" with "minus a negative literal", the r and 15 as x
+
+  # case negative-compare
+  remember -7 as level
+  remember 0 as out
+  if the level is less than -1
+    remember 1 as out
+  do "test.same" with "compare with a negative literal", the out and 1 as x
+
+  # case negative-argument
+  calculate 0 minus 3 as want
+  do "test.same" with "a negative literal as an argument", -3 and the want as x
+
+  # case negative-text-result
+  remember -2 as n
+  do "test.same" with "a held negative number reads back", the n and "-2" as x
+
+  # case negative-zero-minus
+  remember 4 as w
+  calculate -4 plus the w as r
+  do "test.same" with "negative then positive gives zero", the r and 0 as x
+
+  do "test.done" as x

@@ -205,17 +205,16 @@ APPENDIX: How to apply the Apache License to your work.
 
 How the licences fit together in this repository
 
-Neno code (the shell in shell/, the tools, the examples and the documents): Apache License 2.0, the text above.
+Neno code (the plugins, the tools, the examples and the documents): Apache License 2.0, the text above.
 
-The C runtime in runtime/: MIT No Attribution (MIT-0). Its text is in runtime/LICENSE. The runtime is linked into every
-program that "neno build" produces, so it carries no notice requirement.
+The C runtime of the 0.1.x track (no longer part of this repository or of any program that "neno build" produces):
+MIT No Attribution (MIT-0).
 
 The model weights (the .nmw file, published on Hugging Face and not in this repository): Apache License 2.0. They come
 from our own training run on data that Neno generated itself. No third party text and no third party model weights are
 in them.
 
-Programs built with Neno: a program you build with Neno is your own work. Neither this licence nor the runtime licence
-puts any condition on it. You may use, sell or close its source however you like. The runtime inside it is MIT-0, which
-asks for nothing.
+Programs built with Neno: a program you build with Neno is your own work. Neither this licence nor the licence of the
+old 0.1.x C runtime puts any condition on it. You may use, sell or close its source however you like.
 
 Third party code that is shipped with the examples is listed, with its licence texts, in THIRD_PARTY_NOTICES.md.

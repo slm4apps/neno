@@ -1,0 +1,75 @@
+2
+448
+2
+two private folders differ
+0
+0
+0
+0
+4
+4
+0
+0
+0
+1
+2
+3
+3
+1
+0
+4
+no size
+mtime sane
+link points to a.txt
+fine
+list real
+4
+  .hidden
+  a.txt
+  link
+  sub
+walk real
+2
+  a.txt
+  sub/b.txt
+served real
+2
+  /a.txt
+  /sub/b.txt
+served public
+0
+allowed
+note: "public" leads outside the folder of your source file (it is a link), so nothing was embedded; put the files in a real folder next to your source file
+note: "../secret" is outside the folder of your source file, so nothing was embedded; did you mean a folder next to your source file?
+note: "real/../real" is outside the folder of your source file, so nothing was embedded; did you mean a folder next to your source file?
+note: "/etc" is outside the folder of your source file, so nothing was embedded; did you mean a folder next to your source file?
+allowed
+allowed
+realpath resolves the link
+realpath of nothing is missing
+0
+0
+1
+rename of a missing name refused
+5
+again
+work
+3
+  lines-1.bin
+  secret
+  site
+created
+demo-app already exists: choose another name
+created key
+sub already exists: choose another name
+keep
+the project name is empty: neno new my-app
+"a b" is not a project name: use letters, digits, - and _
+"../x" is not a project name: use letters, digits, - and _
+"a.b" is not a project name: use letters, digits, - and _
+good name
+created dangling
+dangling already exists: choose another name
+0
+0
+0

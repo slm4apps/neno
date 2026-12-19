@@ -1,0 +1,25 @@
+# FOUND FAULT (19 Dec 2026, fixed in the linker): a program that declared a top level buffer with the very same line as the store runtime
+# (`make a buffer of 8388608 bytes as store_img`, also store_nm, store_idx and the others) wrote a unit equal to a runtime unit, so the linker
+# counted it as the runtime's: the program's own phrases did not see the name as a program level one, took it for a local with an unset slot,
+# and the first `put the byte` stopped with brk #0x46 (exit 133) on a Mac. The linker now tells the runtime's units by where they came from.
+use the test plugin
+
+make a buffer of 4 bytes as sy_st
+make a buffer of 8388608 bytes as store_img
+make a buffer of 1048576 bytes as store_idx
+make a buffer of 512 bytes as store_nm
+remember 0 as store_memlen
+
+when the program starts
+  put the byte 7 at 0 of store_nm
+  put the byte 9 at 0 of store_img
+  put the byte 5 at 3 of store_idx
+  calculate the store_memlen plus 2 as store_memlen
+  remember the byte at 0 of store_nm as a
+  remember the byte at 0 of store_img as b
+  remember the byte at 3 of store_idx as c
+  do "test.same" with "buffer named like the store runtime's (small)", the a and 7 as x
+  do "test.same" with "buffer named like the store runtime's (8 MB)", the b and 9 as x
+  do "test.same" with "buffer named like the store runtime's (1 MB)", the c and 5 as x
+  do "test.same" with "value named like the store runtime's", the store_memlen and 2 as x
+  do "test.done" as x

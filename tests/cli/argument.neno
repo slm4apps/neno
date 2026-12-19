@@ -1,0 +1,6 @@
+# Writes the first two arguments after -- to the files arg1.txt and arg2.txt (used by tests/cli/argument.sh).
+when the program starts
+  remember the argument 1 as a1
+  remember the argument 2 as a2
+  write the a1 to the file "arg1.txt"
+  write the a2 to the file "arg2.txt"

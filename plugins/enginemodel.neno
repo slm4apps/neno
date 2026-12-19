@@ -1,0 +1,317 @@
+# enginemodel: the whole number model file of the Neno engine (examples/engine/engine.neno) made from a model file of the shell (.nmw, float32, NENOW7), written in Neno, whole numbers only (no float maths).
+# It does what tools/native/engine_model.py does (the reference, which this replaces): every weight is rounded to 14 bits after the point (half to even, as numpy does), a number that does not fit its place is an error and never cut,
+# then the table of 2^-(i/1024) (1,024 numbers of 16 bits) and the cos and sin tables of the 16,384 positions (8 numbers each, 16 bit). The layout is the one of the engine: embedding, per layer n1 qkv o n2 gate up down, last norm, the tables.
+# Phrase: "em.convert" with the bytes of the model file gives the bytes of the engine's model (1,538,432 bytes), or the unset when the file is not a model of 504,704 weights or a weight does not fit.
+# The sin and cos use a Taylor series in 40 bit fixed point (products on two halves, so nothing passes 63 bits) and the angles are kept in 56 bit fixed point and reduced by 2 pi, so they equal the float64 tables of the reference.
+make a buffer of 8 bytes as em_st
+
+# four bytes little endian of the bytes of a model file
+define "em.word" taking src and at
+  remember the byte at the at of src as b0
+  calculate the at plus 1 as q
+  remember the byte at the q of src as b1
+  calculate the at plus 2 as q
+  remember the byte at the q of src as b2
+  calculate the at plus 3 as q
+  remember the byte at the q of src as b3
+  calculate the b1 shifted left by 8 as t
+  calculate the b0 plus the t as v
+  calculate the b2 shifted left by 16 as t
+  calculate the v plus the t as v
+  calculate the b3 shifted left by 24 as t
+  calculate the v plus the t as v
+  give back the v
+
+# the float32 with these bits as a whole number times 16384, rounded half to even; 4611686018427387904 when it is too big
+define "em.fix" taking bits
+  calculate the bits shifted right by 23 as ex
+  calculate the ex and bits 255 as ex
+  calculate the bits shifted right by 31 as neg
+  calculate the bits and bits 8388607 as man
+  if the ex is 0, give back 0
+  calculate the man plus 8388608 as man
+  calculate the ex minus 136 as sh
+  remember 0 as v
+  if the sh is less than 0
+    calculate 0 minus the sh as rs
+    if the rs is less than 26
+      calculate the man shifted right by the rs as v
+      calculate 1 shifted left by the rs as whole
+      calculate the whole minus 1 as mask
+      calculate the man and bits the mask as low
+      calculate the whole shifted right by 1 as hf
+      if the low is more than the hf
+        calculate the v plus 1 as v
+      if the low is the hf
+        calculate the v and bits 1 as odd
+        calculate the v plus the odd as v
+  otherwise
+    if the sh is more than 30, give back 4611686018427387904
+    calculate the man shifted left by the sh as v
+  if the neg is 1
+    calculate 0 minus the v as v
+  give back the v
+
+# count float32 numbers from at of the model file as 16 bit numbers at to of out; gives back the place after the last one read
+define "em.run16" taking src, at, out, to and count
+  remember 0 as i
+  remember the at as p
+  remember the to as o
+  calculate 0 minus 32768 as low
+  repeat while the i is less than the count
+    do "em.word" with the src and the p as bits
+    do "em.fix" with the bits as v
+    if the v is more than 32767
+      put the byte 1 at 0 of em_st
+    if the v is less than the low
+      put the byte 1 at 0 of em_st
+    calculate the v and bits 65535 as u
+    calculate the u and bits 255 as b0
+    calculate the u shifted right by 8 as b1
+    put the byte the b0 at the o of out
+    calculate the o plus 1 as q
+    put the byte the b1 at the q of out
+    calculate the o plus 2 as o
+    calculate the p plus 4 as p
+    calculate the i plus 1 as i
+  give back the p
+
+# the same for 32 bit numbers
+define "em.run32" taking src, at, out, to and count
+  remember 0 as i
+  remember the at as p
+  remember the to as o
+  calculate 0 minus 2147483648 as low
+  repeat while the i is less than the count
+    do "em.word" with the src and the p as bits
+    do "em.fix" with the bits as v
+    if the v is more than 2147483647
+      put the byte 1 at 0 of em_st
+    if the v is less than the low
+      put the byte 1 at 0 of em_st
+    calculate the v and bits 4294967295 as u
+    do "em.put4" with the out, the o and the u as z
+    calculate the o plus 4 as o
+    calculate the p plus 4 as p
+    calculate the i plus 1 as i
+  give back the p
+
+define "em.put4" taking out, at and u
+  calculate the u and bits 255 as b0
+  put the byte the b0 at the at of out
+  calculate the u shifted right by 8 as v
+  calculate the v and bits 255 as b1
+  calculate the at plus 1 as q
+  put the byte the b1 at the q of out
+  calculate the u shifted right by 16 as v
+  calculate the v and bits 255 as b2
+  calculate the at plus 2 as q
+  put the byte the b2 at the q of out
+  calculate the u shifted right by 24 as v
+  calculate the v and bits 255 as b3
+  calculate the at plus 3 as q
+  put the byte the b3 at the q of out
+  give back 0
+
+# a times b at 40 bits after the point, a and b not below 0 and below 2 to the 42; b is taken in two halves so no product passes 62 bits
+define "em.mul" taking a and b
+  calculate the b shifted right by 20 as hi
+  calculate the b and bits 1048575 as lo
+  calculate the a times the hi as x
+  calculate the a times the lo as y
+  calculate the y plus 524288 as y
+  calculate the y shifted right by 20 as y
+  calculate the x plus the y as x
+  calculate the x plus 524288 as x
+  calculate the x shifted right by 20 as x
+  give back the x
+
+# 1 / k at 40 bits after the point, k from 1 to 24
+define "em.inv" taking k
+  if the k is 1, give back 1099511627776
+  if the k is 2, give back 549755813888
+  if the k is 3, give back 366503875925
+  if the k is 4, give back 274877906944
+  if the k is 5, give back 219902325555
+  if the k is 6, give back 183251937963
+  if the k is 7, give back 157073089682
+  if the k is 8, give back 137438953472
+  if the k is 9, give back 122167958642
+  if the k is 10, give back 109951162778
+  if the k is 11, give back 99955602525
+  if the k is 12, give back 91625968981
+  if the k is 13, give back 84577817521
+  if the k is 14, give back 78536544841
+  if the k is 15, give back 73300775185
+  if the k is 16, give back 68719476736
+  if the k is 17, give back 64677154575
+  if the k is 18, give back 61083979321
+  if the k is 19, give back 57869033041
+  if the k is 20, give back 54975581389
+  if the k is 21, give back 52357696561
+  if the k is 22, give back 49977801263
+  if the k is 23, give back 47804853382
+  give back 45812984491
+
+# the table of 2^-(i/1024) times 16384: 1,024 numbers of 16 bits at to of out
+define "em.table" taking out and to
+  remember 0 as i
+  repeat while the i is less than 1024
+    calculate the i times 762123384786 as t
+    calculate the t shifted right by 10 as t
+    remember 1099511627776 as tot
+    remember 1099511627776 as term
+    remember 1 as k
+    repeat while the k is less than 25
+      do "em.mul" with the term and the t as term
+      do "em.inv" with the k as ik
+      do "em.mul" with the term and the ik as term
+      calculate the k and bits 1 as odd
+      if the odd is 1
+        calculate the tot minus the term as tot
+      otherwise
+        calculate the tot plus the term as tot
+      calculate the k plus 1 as k
+    calculate the tot plus 33554432 as tot
+    calculate the tot shifted right by 26 as u
+    calculate the i times 2 as o
+    calculate the to plus the o as o
+    calculate the u and bits 255 as b0
+    calculate the u shifted right by 8 as b1
+    put the byte the b0 at the o of out
+    calculate the o plus 1 as q
+    put the byte the b1 at the q of out
+    calculate the i plus 1 as i
+  give back 0
+
+# the 56 bit stp of the angle of frequency j (10000 to the power of minus j over 8, times 2 to the 56)
+define "em.stp" taking j
+  if the j is 0, give back 72057594037927936
+  if the j is 1, give back 22786611987162171
+  if the j is 2, give back 7205759403792794
+  if the j is 3, give back 2278661198716217
+  if the j is 4, give back 720575940379279
+  if the j is 5, give back 227866119871622
+  if the j is 6, give back 72057594037928
+  give back 22786611987162
+
+# cos and sin of the angle a (56 bit fixed, from 0 up to 2 pi) at 14 bits after the point, rounded, as 16 bit numbers: cos at cp and sin at sp of out
+define "em.angle" taking out, cp, sp and a
+  calculate the a shifted right by 16 as r
+  remember 0 as quad
+  repeat while the r is at least 1727108826179
+    calculate the r minus 1727108826179 as r
+    calculate the quad plus 1 as quad
+  remember 1099511627776 as cs
+  remember 0 as sn
+  remember the r as term
+  remember 1 as k
+  repeat while the k is less than 23
+    do "em.inv" with the k as ik
+    if the k is more than 1
+      do "em.mul" with the term and the r as term
+      do "em.mul" with the term and the ik as term
+    otherwise
+      remember the r as term
+    calculate the k and bits 3 as ph
+    if the ph is 1
+      calculate the sn plus the term as sn
+    if the ph is 2
+      calculate the cs minus the term as cs
+    if the ph is 3
+      calculate the sn minus the term as sn
+    if the ph is 0
+      calculate the cs plus the term as cs
+    calculate the k plus 1 as k
+  remember the cs as c
+  remember the sn as s
+  remember 0 as cneg
+  remember 0 as sneg
+  if the quad is 1
+    remember the sn as c
+    remember the cs as s
+    remember 1 as cneg
+  if the quad is 2
+    remember 1 as cneg
+    remember 1 as sneg
+  if the quad is 3
+    remember the sn as c
+    remember the cs as s
+    remember 1 as sneg
+  calculate the c plus 33554432 as c
+  calculate the c shifted right by 26 as c
+  calculate the s plus 33554432 as s
+  calculate the s shifted right by 26 as s
+  if the cneg is 1
+    calculate 0 minus the c as c
+  if the sneg is 1
+    calculate 0 minus the s as s
+  calculate the c and bits 65535 as u
+  calculate the u and bits 255 as b0
+  calculate the u shifted right by 8 as b1
+  put the byte the b0 at the cp of out
+  calculate the cp plus 1 as q
+  put the byte the b1 at the q of out
+  calculate the s and bits 65535 as u
+  calculate the u and bits 255 as b0
+  calculate the u shifted right by 8 as b1
+  put the byte the b0 at the sp of out
+  calculate the sp plus 1 as q
+  put the byte the b1 at the q of out
+  give back 0
+
+# the cos table, then the sin table: 16,384 positions of 8 numbers each, from at of out
+define "em.rope" taking out and at
+  remember 0 as j
+  repeat while the j is less than 8
+    do "em.stp" with the j as stp
+    remember 0 as a
+    remember 0 as pos
+    repeat while the pos is less than 16384
+      calculate the pos times 8 as n
+      calculate the n plus the j as n
+      calculate the n times 2 as cp
+      calculate the at plus the cp as cp
+      calculate the cp plus 262144 as sp
+      do "em.angle" with the out, the cp, the sp and the a as z
+      calculate the a plus the stp as a
+      if the a is at least 452751216129820178
+        calculate the a minus 452751216129820178 as a
+      calculate the pos plus 1 as pos
+    calculate the j plus 1 as j
+  give back 0
+
+define "em.convert" taking nmw
+  remember the length of the nmw as size
+  if the size is not 2018843, give back the unset
+  make a buffer of 1538432 bytes as out
+  put the byte 0 at 0 of em_st
+  remember 27 as src
+  remember 0 as dst
+  do "em.run16" with the nmw, the src, the out, the dst and 16960 as src
+  remember 33920 as dst
+  remember 0 as layer
+  repeat while the layer is less than 10
+    do "em.run32" with the nmw, the src, the out, the dst and 64 as src
+    calculate the dst plus 256 as dst
+    do "em.run16" with the nmw, the src, the out, the dst and 12288 as src
+    calculate the dst plus 24576 as dst
+    do "em.run16" with the nmw, the src, the out, the dst and 4096 as src
+    calculate the dst plus 8192 as dst
+    do "em.run32" with the nmw, the src, the out, the dst and 64 as src
+    calculate the dst plus 256 as dst
+    do "em.run16" with the nmw, the src, the out, the dst and 10752 as src
+    calculate the dst plus 21504 as dst
+    do "em.run16" with the nmw, the src, the out, the dst and 10752 as src
+    calculate the dst plus 21504 as dst
+    do "em.run16" with the nmw, the src, the out, the dst and 10752 as src
+    calculate the dst plus 21504 as dst
+    calculate the layer plus 1 as layer
+  do "em.run32" with the nmw, the src, the out, the dst and 64 as src
+  calculate the dst plus 256 as dst
+  remember the byte at 0 of em_st as bad
+  if the bad is 1, give back the unset
+  do "em.table" with the out and the dst as z
+  calculate the dst plus 2048 as dst
+  do "em.rope" with the out and the dst as z
+  give back the out

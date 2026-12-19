@@ -1,0 +1,358 @@
+# Fuzz test of the json, reply and request plugins. Fixed seeds, so every run gives the same cases.
+# Garbage in: the plugin must not stop, and the answers must agree with each other. Well formed in: what goes in comes out (a value through reply and json, a request through the request phrases).
+# Every group prints one `ok NAME` line, or `bad NAME` with the count of bad cases (`neno test` counts them).
+use the test plugin
+use the json plugin
+use the reply plugin
+use the request plugin
+
+# a pseudo random number from the number before it (Park and Miller); the caller takes the remainder it needs
+define "fz.next" taking seed
+  calculate the seed times 48271 as p
+  calculate the p remainder 2147483647 as n
+  give back the n
+
+# a text of count letters from a to z
+define "fz.letters" taking seed and count
+  make a buffer of the count bytes as out
+  remember the seed as s
+  calculate the count minus 1 as last
+  for each i from 0 to the last
+    do "fz.next" with the s as s
+    calculate the s remainder 26 as r
+    calculate the r plus 97 as c
+    put the byte the c at the i of out
+  join "" and the out as t
+  give back the t
+
+# a text of count bytes from 1 to 126 (no zero byte: a text cannot hold one)
+define "fz.bytes" taking seed and count
+  make a buffer of the count bytes as out
+  remember the seed as s
+  calculate the count minus 1 as last
+  for each i from 0 to the last
+    do "fz.next" with the s as s
+    calculate the s remainder 126 as r
+    calculate the r plus 1 as c
+    put the byte the c at the i of out
+  join "" and the out as t
+  give back the t
+
+# the byte of JSON that the number picks: { } [ ] " : , - 0 1 9 e . t f n u l space \ a and a new line
+define "fz.json byte" taking r
+  if the r is 0, give back 123
+  if the r is 1, give back 125
+  if the r is 2, give back 91
+  if the r is 3, give back 93
+  if the r is 4, give back 34
+  if the r is 5, give back 58
+  if the r is 6, give back 44
+  if the r is 7, give back 45
+  if the r is 8, give back 48
+  if the r is 9, give back 49
+  if the r is 10, give back 57
+  if the r is 11, give back 101
+  if the r is 12, give back 46
+  if the r is 13, give back 116
+  if the r is 14, give back 102
+  if the r is 15, give back 110
+  if the r is 16, give back 117
+  if the r is 17, give back 108
+  if the r is 18, give back 32
+  if the r is 19, give back 92
+  if the r is 20, give back 97
+  if the r is 21, give back 10
+  give back 32
+
+# bytes of JSON, so that the readers meet quotes, backslashes, brackets, numbers and words
+define "fz.garbage" taking seed and count
+  make a buffer of the count bytes as out
+  remember the seed as s
+  calculate the count minus 1 as last
+  for each i from 0 to the last
+    do "fz.next" with the s as s
+    calculate the s remainder 22 as r
+    do "fz.json byte" with the r as c
+    put the byte the c at the i of out
+  join "" and the out as t
+  give back the t
+
+define "fz.json garbage" taking seed and cases
+  remember 0 as bad
+  remember the seed as s
+  for each k from 1 to the cases
+    do "fz.next" with the s as s
+    calculate the s remainder 40 as len
+    calculate the len plus 1 as len
+    do "fz.garbage" with the s and the len as doc
+    do "json.field" with the doc and "a" as f
+    do "json.count" with the doc as n
+    if the n is less than 0
+      calculate the bad plus 1 as bad
+    do "json.item" with the doc and the n as beyond
+    if the beyond is missing
+      remember 0 as fine
+    otherwise
+      calculate the bad plus 1 as bad
+    do "json.item" with the doc and 0 as first
+    if the n is 0
+      if the first is missing
+        remember 0 as fine
+      otherwise
+        calculate the bad plus 1 as bad
+  give back the bad
+
+define "fz.json round trip" taking seed and cases
+  remember 0 as bad
+  remember the seed as s
+  for each k from 1 to the cases
+    do "fz.next" with the s as s
+    calculate the s remainder 12 as len
+    do "fz.bytes" with the s and the len as value
+    do "reply.member" with "", "k" and the value as members
+    do "reply.object" with the members as doc
+    do "json.field" with the doc and "k" as back
+    if the back is the value
+      remember 0 as fine
+    otherwise
+      calculate the bad plus 1 as bad
+  give back the bad
+
+define "fz.json list" taking seed and cases
+  remember 0 as bad
+  remember the seed as s
+  for each k from 1 to the cases
+    do "fz.next" with the s as s
+    do "fz.letters" with the s and 3 as a
+    do "fz.next" with the s as s
+    do "fz.bytes" with the s and 5 as b
+    do "fz.next" with the s as s
+    do "fz.letters" with the s and 1 as c
+    do "reply.item" with "" and the a as items
+    do "reply.item" with the items and the b as items
+    do "reply.item" with the items and the c as items
+    do "reply.list" with the items as doc
+    do "json.count" with the doc as n
+    if the n is not 3
+      calculate the bad plus 1 as bad
+    do "json.item" with the doc and 0 as x
+    if the x is not the a
+      calculate the bad plus 1 as bad
+    do "json.item" with the doc and 1 as x
+    if the x is not the b
+      calculate the bad plus 1 as bad
+    do "json.item" with the doc and 2 as x
+    if the x is not the c
+      calculate the bad plus 1 as bad
+  give back the bad
+
+define "fz.hexval" taking c
+  if the c is more than 96
+    calculate the c minus 87 as v
+    give back the v
+  if the c is more than 64
+    calculate the c minus 55 as v
+    give back the v
+  calculate the c minus 48 as v
+  give back the v
+
+# the bytes of a text where ~HH stands for one byte
+define "fz.mk" taking src
+  remember the length of the src as len
+  remember 0 as pct
+  calculate the len minus 1 as last
+  for each i from 0 to the last
+    if the byte at the i of src is 126, calculate the pct plus 1 as pct
+  calculate the pct times 2 as drop
+  calculate the len minus the drop as size
+  make a buffer of the size bytes as out
+  remember 0 as i
+  remember 0 as o
+  repeat while the i is less than the len
+    remember the byte at the i of src as c
+    if the c is 126
+      calculate the i plus 1 as i1
+      calculate the i plus 2 as i2
+      do "fz.hexval" with the byte at the i1 of src as hi
+      do "fz.hexval" with the byte at the i2 of src as lo
+      calculate the hi times 16 as c
+      calculate the c plus the lo as c
+      calculate the i plus 2 as i
+    put the byte the c at the o of out
+    calculate the o plus 1 as o
+    calculate the i plus 1 as i
+  give back the out
+
+# the byte of a request that the number picks (G E T P O S / ? & = % : - space 0 1 9 a b x C L n, returns and new lines)
+define "fz.request byte" taking r
+  if the r is 0, give back 71
+  if the r is 1, give back 69
+  if the r is 2, give back 84
+  if the r is 3, give back 80
+  if the r is 4, give back 79
+  if the r is 5, give back 83
+  if the r is 6, give back 47
+  if the r is 7, give back 63
+  if the r is 8, give back 38
+  if the r is 9, give back 61
+  if the r is 10, give back 37
+  if the r is 11, give back 58
+  if the r is 12, give back 45
+  if the r is 13, give back 32
+  if the r is 14, give back 48
+  if the r is 15, give back 49
+  if the r is 16, give back 57
+  if the r is 17, give back 97
+  if the r is 18, give back 98
+  if the r is 19, give back 120
+  if the r is 20, give back 67
+  if the r is 21, give back 76
+  if the r is 22, give back 110
+  if the r is 23, give back 13
+  if the r is 24, give back 10
+  if the r is 25, give back 13
+  if the r is 26, give back 10
+  if the r is 27, give back 13
+  if the r is 28, give back 10
+  if the r is 29, give back 10
+  give back 32
+
+# bytes of an HTTP request, in pieces: G E T P O S / ? & = % : - space, digits, letters, a return (~0D) and a new line (~0A)
+define "fz.request garbage" taking seed and count
+  make a buffer of the count bytes as out
+  remember the seed as s
+  calculate the count minus 1 as last
+  for each i from 0 to the last
+    do "fz.next" with the s as s
+    calculate the s remainder 30 as r
+    do "fz.request byte" with the r as c
+    put the byte the c at the i of out
+  give back the out
+
+define "fz.request garbage cases" taking seed and cases
+  remember 0 as bad
+  remember the seed as s
+  for each k from 1 to the cases
+    do "fz.next" with the s as s
+    calculate the s remainder 60 as len
+    calculate the len plus 1 as len
+    do "fz.request garbage" with the s and the len as rq
+    do "http.complete" with the rq and the len as cp
+    do "http.status" with the rq and the len as st
+    if the cp is not 0
+      if the cp is not 1
+        calculate the bad plus 1 as bad
+    remember 0 as known
+    calculate 0 minus 1 as drop
+    if the st is the drop, remember 1 as known
+    if the st is 0, remember 1 as known
+    if the st is 400, remember 1 as known
+    if the st is 413, remember 1 as known
+    if the st is 414, remember 1 as known
+    if the st is 431, remember 1 as known
+    if the st is 501, remember 1 as known
+    if the known is 0
+      calculate the bad plus 1 as bad
+    if the st is not 0
+      if the cp is not 1
+        calculate the bad plus 1 as bad
+    do "http.method" with the rq and the len as m
+    do "http.target" with the rq and the len as t
+    do "http.raw query" with the rq and the len as q
+    do "http.query value" with the rq, the len and "a" as qa
+    do "http.header value" with the rq, the len and "x-a" as ha
+    do "http.body" with the rq and the len as bd
+  give back the bad
+
+# (a complete request with no Content-Length has an empty body: a buffer of 0 bytes, as plugins/request.neno says "unset until complete". The name of the body text is payload: `the body` is a phrase of the language, the body of a request, so a variable named body is never that variable)
+# a request made from random parts must be read back part by part, and no shorter piece of it may be complete
+define "fz.request round trip" taking seed and cases
+  remember 0 as bad
+  remember the seed as s
+  for each k from 1 to the cases
+    do "fz.next" with the s as s
+    calculate the s remainder 4 as w
+    remember "GET" as method
+    if the w is 1, remember "POST" as method
+    if the w is 2, remember "PUT" as method
+    if the w is 3, remember "DELETE" as method
+    do "fz.next" with the s as s
+    calculate the s remainder 6 as l1
+    calculate the l1 plus 1 as l1
+    do "fz.letters" with the s and the l1 as route
+    do "fz.next" with the s as s
+    calculate the s remainder 5 as l2
+    calculate the l2 plus 1 as l2
+    do "fz.letters" with the s and the l2 as qv
+    do "fz.next" with the s as s
+    calculate the s remainder 5 as l3
+    calculate the l3 plus 1 as l3
+    do "fz.letters" with the s and the l3 as hv
+    do "fz.next" with the s as s
+    calculate the s remainder 8 as l4
+    do "fz.letters" with the s and the l4 as payload
+    join the method and " /" as req
+    join the req and the route as req
+    join the req and "?q=" as req
+    join the req and the qv as req
+    join the req and " HTTP/1.1~0D~0AX-A: " as req
+    join the req and the hv as req
+    remember the length of the payload as bl
+    if the bl is more than 0
+      join the req and "~0D~0AContent-Length: " as req
+      join the req and the bl as req
+    join the req and "~0D~0A~0D~0A" as req
+    join the req and the payload as req
+    do "fz.mk" with the req as rq
+    remember the length of the rq as n
+    do "http.complete" with the rq and the n as cp
+    if the cp is not 1
+      calculate the bad plus 1 as bad
+    do "http.status" with the rq and the n as st
+    if the st is not 0
+      calculate the bad plus 1 as bad
+    do "http.method" with the rq and the n as m
+    join "" and the m as mt
+    if the mt is not the method
+      calculate the bad plus 1 as bad
+    do "http.target" with the rq and the n as t
+    join "" and the t as tt
+    join "/" and the route as want
+    if the tt is not the want
+      calculate the bad plus 1 as bad
+    do "http.query value" with the rq, the n and "q" as v
+    join "" and the v as vt
+    if the vt is not the qv
+      calculate the bad plus 1 as bad
+    do "http.header value" with the rq, the n and "x-a" as v
+    join "" and the v as vt
+    if the vt is not the hv
+      calculate the bad plus 1 as bad
+    do "http.body" with the rq and the n as v
+    if the bl is 0
+      remember the length of the v as vl
+      if the vl is not 0
+        calculate the bad plus 1 as bad
+    otherwise
+      join "" and the v as vt
+      if the vt is not the payload
+        calculate the bad plus 1 as bad
+    calculate the n minus 1 as top
+    for each cut from 1 to the top
+      do "http.complete" with the rq and the cut as cp
+      if the cp is not 0
+        calculate the bad plus 1 as bad
+  give back the bad
+
+when the program starts
+  do "fz.json garbage" with 1 and 300 as bad
+  do "test.same" with "json garbage 300 cases", the bad and 0 as x
+  do "fz.json round trip" with 7 and 300 as bad
+  do "test.same" with "reply to json round trip 300 cases", the bad and 0 as x
+  do "fz.json list" with 11 and 100 as bad
+  do "test.same" with "reply list to json items 100 cases", the bad and 0 as x
+  do "fz.request garbage cases" with 5 and 300 as bad
+  do "test.same" with "request garbage 300 cases", the bad and 0 as x
+  do "fz.request round trip" with 3 and 100 as bad
+  do "test.same" with "request round trip and prefixes 100 cases", the bad and 0 as x
+  do "test.done" as x

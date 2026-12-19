@@ -1,0 +1,2127 @@
+# build: `neno build FILE -o OUT` written in Neno, one process: read the source, the reader (plugins/reader.neno, run in this process), the reading of every line,
+# the lift of the readings to units, the shell naming put back (the texts of the line in the strings), the body of every indented block joined to its line, then the program file.
+# STAND INS (each one is marked STAND IN below and goes when its Neno piece lands):
+#   engine (the fast engine): the readings come from the line cache (cache.neno, lines-ID.bin); a line that is not in it is read by the engine program (examples/engine/engine.neno, started as JOBS processes, --jobs N or NENO_JOBS, default 4, each gets its share of the missing lines in a request file and writes its answers to a result file; the parent reads them in the order of the lines, so the bytes do not depend on N). The model file of the engine is made once from the .nmw by plugins/enginemodel.neno (cache/engine-ID.bin). The "not sure" rule is the shell's (lowest confidence under 90 percent, unless --yes). The engine PROGRAM is --engine PATH or NENO_ENGINE; STAND IN: it is built by the reference writers (tools/native/machwrite.py, elfwrite.py) until the model builds its `sum of` lines (0.2.2).
+#   units: resolve, assemble and join_body of the earlier Rust shell's lines.rs are written here in thin form (plan item V3 writes units.neno); the checks of lines.rs (names used, own line findings) and plugins in the source are not done here.
+#   code signing: the Mac signs with /usr/bin/codesign as the Rust shell does. The link step is in plugins/linkcmd.neno (J14: the linker and program file writer plugins), no program of stage 0 is used. `neno-build link TARGET OUT UNITS.txt` is `neno link`.
+# What is not here yet: --explain, the "not sure" rule (confidence), --yes remembered in the lock file, --show, --repin, the served files folder.
+# Arguments (the target is this machine's system unless --target names another): build FILE [-o OUT] [--target T] [--model M] [--plugins DIR] [--yes] [--stage0 PATH] [--section NAME]. With --section NAME (item H1, `neno runtime build`) the units are not linked: the file OUT gets the one section `R NAME COUNT` and the units, as the runtime sections of native.txt are written. The data files abi.txt and groups.txt are read from the plugins folder (--plugins, NENO_PLUGINS, else plugins).
+use the reader plugin
+use the lift plugin
+use the abi plugin
+use the proc plugin
+use the enginemodel plugin
+use the lockfile plugin
+use the linkcmd plugin
+use the modelio plugin
+use the files plugin
+
+make a buffer of 4194304 bytes as bd_u
+make a buffer of 1048576 bytes as bd_ix
+make a buffer of 256 bytes as bd_st
+make a buffer of 2097152 bytes as bd_lk
+make a buffer of 16 bytes as bd_mid
+make a buffer of 1048576 bytes as bd_cx
+make a buffer of 8388608 bytes as bd_pd
+make a buffer of 4096 bytes as bd_pe
+make a buffer of 2048 bytes as bd_ps
+make a buffer of 2097152 bytes as bd_lp
+
+# state words of bd_st: 0 items, 1 cursor of the group, 2 top level units, 3 fill of bd_u, 4 error flag, 5 number of lines for the engine, 6 number of engine processes
+define "bd.num" taking text
+  do "abi.number" with the text as v
+  give back the v
+
+# text of a number
+define "bd.dec" taking v
+  do "lift.decimal" with the v as t
+  give back the t
+
+# a text of the bytes of a text in hex
+define "bd.hex" taking text
+  remember the length of the text as count
+  calculate the count times 2 as size
+  make a buffer of the size bytes as out
+  remember 0 as j
+  repeat while the j is less than the count
+    remember the byte at the j of text as v
+    calculate the v shifted right by 4 as hi
+    calculate the v and bits 15 as lo
+    calculate the hi plus 48 as c1
+    if the hi is more than 9
+      calculate the hi plus 87 as c1
+    calculate the lo plus 48 as c2
+    if the lo is more than 9
+      calculate the lo plus 87 as c2
+    calculate the j times 2 as at2
+    calculate the at2 plus 1 as at3
+    put the byte the c1 at the at2 of out
+    put the byte the c2 at the at3 of out
+    calculate the j plus 1 as j
+  give back the out
+
+# the k-th line (from 0) of a text, empty lines counted
+define "bd.nth" taking text and k
+  remember the length of the text as len
+  remember 0 as at
+  remember 0 as n
+  repeat while the at is less than the len
+    do "lock.line end" with the text and the at as fin
+    if the n is the k
+      do "part of" with the text, the at and the fin as row
+      give back the row
+    calculate the fin plus 1 as at
+    calculate the n plus 1 as n
+  give back the unset
+
+# the place after the first k lines of a text
+define "bd.after" taking text and k
+  remember the length of the text as len
+  remember 0 as at
+  remember 0 as n
+  repeat while the n is less than the k
+    if the at is at least the len, give back the len
+    do "lock.line end" with the text and the at as fin
+    calculate the fin plus 1 as at
+    calculate the n plus 1 as n
+  give back the at
+
+# the k-th word of a line (words are separated by one space)
+define "bd.space" taking text and at
+  remember the length of the text as len
+  remember the at as i
+  repeat while the i is less than the len
+    if the byte at the i of text is 32, give back the i
+    calculate the i plus 1 as i
+  give back the len
+
+define "bd.word of" taking text and k
+  remember the length of the text as len
+  remember 0 as at
+  remember 0 as n
+  calculate the len plus 1 as limit
+  repeat while the at is less than the limit
+    do "bd.space" with the text and the at as fin
+    if the n is the k
+      do "part of" with the text, the at and the fin as w
+      give back the w
+    calculate the fin plus 1 as at
+    calculate the n plus 1 as n
+  give back the unset
+
+# four bytes little endian of a number
+define "bd.u4" taking v
+  make a buffer of 4 bytes as out
+  do "rd.s" with the out, 0 and the v as z
+  give back the out
+
+define "bd.text4" taking text
+  remember the length of the text as len
+  do "bd.u4" with the len as head
+  do "join of" with the head and the text as out
+  give back the out
+
+define "bd.say" taking text
+  log the text
+  give back 0
+
+# the readings: the line cache of this model
+define "bd.cache name" taking model
+  do "args.env value" with "NENO_HOME" as home
+  if the home is missing
+    do "args.env value" with "HOME" as base
+    do "join of" with the base and "/.neno" as home
+  do "join of" with the home and "/cache/lines-" as left
+  do "cache.fnv of" with the model as ident
+  do "join of" with the left and the ident as left
+  do "join of" with the left and ".bin" as name
+  give back the name
+
+define "bd.fail" taking text
+  do "bd.say" with the text as z
+  ask the system for call 94 with 1 as ended
+  give back 1
+
+# the name of a `use the NAME plugin` line (nothing else on the line but white space after it), else the unset (plugins.rs use_name)
+define "bd.use name" taking line
+  remember the length of the line as len
+  if the len is less than 15, give back the unset
+  do "part of" with the line, 0 and 8 as head
+  if the head is "use the "
+    remember 0 as fine
+  otherwise
+    give back the unset
+  remember 8 as at
+  remember 1 as going
+  repeat while the going is 1
+    remember 0 as going
+    if the at is less than the len
+      remember the byte at the at of line as c
+      remember 0 as okc
+      if the c is more than 96
+        if the c is less than 123
+          remember 1 as okc
+      if the c is more than 47
+        if the c is less than 58
+          remember 1 as okc
+      if the c is 95
+        remember 1 as okc
+      if the okc is 1
+        calculate the at plus 1 as at
+        remember 1 as going
+  if the at is 8, give back the unset
+  remember the byte at 8 of line as c0
+  if the c0 is less than 97, give back the unset
+  if the c0 is more than 122, give back the unset
+  calculate the at plus 7 as end7
+  if the end7 is more than the len, give back the unset
+  do "part of" with the line, the at and the end7 as word
+  if the word is " plugin"
+    remember 0 as fine
+  otherwise
+    give back the unset
+  remember the end7 as j
+  repeat while the j is less than the len
+    remember the byte at the j of line as c
+    do "bd.blank" with the c as bl
+    if the bl is 0, give back the unset
+    calculate the j plus 1 as j
+  do "part of" with the line, 8 and the at as name
+  give back the name
+
+# an error that stops the build the way the Rust shell does: `neno: TEXT` on the error output, end code 2
+define "bd.die" taking text
+  do "join of" with "neno: " and the text as line
+  do "join of" with the line and "\n" as line
+  remember the length of the line as n
+  ask the system for call 64 with 2, the line and the n as put
+  ask the system for call 94 with 2 as ended
+  give back 2
+
+# the entries of the program and its plugins: bd_pe holds four words for each (name start, name length, text start, text length) and bd_pd the bytes; word 27 of bd_st counts them, word 28 is the fill of bd_pd
+define "bd.entry add" taking name and text
+  do "rd.g" with the bd_st and 27 as n
+  do "rd.g" with the bd_st and 28 as fill
+  remember the length of the name as nl
+  remember the length of the text as tl
+  calculate the n times 4 as w
+  do "rd.s" with the bd_pe, the w and the fill as z
+  calculate the w plus 1 as w1
+  do "rd.s" with the bd_pe, the w1 and the nl as z
+  copy the nl bytes from 0 of name to the fill of bd_pd
+  calculate the fill plus the nl as fill
+  calculate the w plus 2 as w2
+  do "rd.s" with the bd_pe, the w2 and the fill as z
+  calculate the w plus 3 as w3
+  do "rd.s" with the bd_pe, the w3 and the tl as z
+  copy the tl bytes from 0 of text to the fill of bd_pd
+  calculate the fill plus the tl as fill
+  do "rd.s" with the bd_st, 28 and the fill as z
+  calculate the n plus 1 as n1
+  do "rd.s" with the bd_st, 27 and the n1 as z
+  give back the n
+
+# the number of the entry with this name (1 and up), else 0
+define "bd.entry find" taking name
+  do "rd.g" with the bd_st and 27 as n
+  remember 1 as e
+  repeat while the e is less than the n
+    calculate the e times 4 as w
+    do "rd.g" with the bd_pe and the w as ns
+    calculate the w plus 1 as w1
+    do "rd.g" with the bd_pe and the w1 as nl
+    calculate the ns plus the nl as ne
+    do "part of" with the bd_pd, the ns and the ne as have
+    if the have is the name, give back the e
+    calculate the e plus 1 as e
+  give back 0
+
+# the place of a plugin: the chosen folder, plugins/ beside the source, the plugins of the home folder (plugins.rs find); the unset when there is none. Word 29 of bd_st says that a folder was chosen
+define "bd.plugin find" taking name, plugdir and fname
+  do "join of" with the name and ".neno" as leaf
+  do "rd.g" with the bd_st and 29 as chosen
+  if the chosen is 1
+    remember the length of the plugdir as pl
+    calculate the pl minus 1 as lastc
+    remember the plugdir as dirtext
+    if the byte at the lastc of plugdir is 47
+      do "part of" with the plugdir, 0 and the lastc as dirtext
+    do "join of" with the dirtext and "/" as cand
+    do "join of" with the cand and the leaf as cand
+    do "cache.read file" with the cand as data
+    if the data is missing
+      remember 0 as fine
+    otherwise
+      give back the cand
+  remember the length of the fname as fl
+  remember 0 as slash
+  remember 0 as i
+  repeat while the i is less than the fl
+    if the byte at the i of fname is 47
+      calculate the i plus 1 as slash
+    calculate the i plus 1 as i
+  if the slash is 0
+    do "join of" with "plugins/" and the leaf as cand
+  otherwise
+    do "part of" with the fname, 0 and the slash as beside
+    do "join of" with the beside and "plugins/" as cand
+    do "join of" with the cand and the leaf as cand
+  do "cache.read file" with the cand as data
+  if the data is missing
+    remember 0 as fine
+  otherwise
+    give back the cand
+  do "args.env value" with "NENO_HOME" as home
+  if the home is missing
+    do "args.env value" with "HOME" as base
+    if the base is missing, give back the unset
+    do "join of" with the base and "/.neno" as home
+  do "join of" with the home and "/plugins/" as cand
+  do "join of" with the cand and the leaf as cand
+  do "cache.read file" with the cand as data
+  if the data is missing, give back the unset
+  give back the cand
+
+# every plugin the source names with `use the NAME plugin` (depth first, each once, a plugin's own use lines too), read and checked against the lock file; the new ones are added to the lock file as the Rust shell does.
+# Gives back the entries after the program as the reader takes them (name and text, each with its length); the number of entries with the program is word 27 of bd_st
+define "bd.plugins" taking src, fname, plugdir and lockname
+  do "rd.s" with the bd_st, 27 and 0 as z
+  do "rd.s" with the bd_st, 28 and 0 as z
+  do "bd.entry add" with the fname and the src as e0
+  do "rd.s" with the bd_ps, 0 and 0 as z
+  do "rd.s" with the bd_ps, 1 and 0 as z
+  remember 1 as depth
+  do "lock.read file" with the lockname as old
+  remember the old as lockbytes
+  remember 0 as added
+  repeat while the depth is more than 0
+    calculate the depth minus 1 as top
+    calculate the top times 2 as fw
+    calculate the fw plus 1 as pw
+    do "rd.g" with the bd_ps and the fw as e
+    do "rd.g" with the bd_ps and the pw as pos
+    calculate the e times 4 as ew
+    calculate the ew plus 2 as ew2
+    calculate the ew plus 3 as ew3
+    do "rd.g" with the bd_pe and the ew2 as toff
+    do "rd.g" with the bd_pe and the ew3 as tl
+    if the pos is at least the tl
+      remember the top as depth
+    otherwise
+      calculate the toff plus the pos as at
+      calculate the toff plus the tl as limit
+      remember the at as eol
+      remember 1 as going
+      repeat while the going is 1
+        remember 0 as going
+        if the eol is less than the limit
+          if the byte at the eol of bd_pd is not 10
+            calculate the eol plus 1 as eol
+            remember 1 as going
+      calculate the eol plus 1 as nextat
+      calculate the nextat minus the toff as nextpos
+      do "rd.s" with the bd_ps, the pw and the nextpos as z
+      do "part of" with the bd_pd, the at and the eol as line
+      do "bd.use name" with the line as name
+      if the name is missing
+        remember 0 as fine
+      otherwise
+        do "bd.entry find" with the name as seen
+        if the seen is 0
+          do "bd.plugin find" with the name, the plugdir and the fname as found
+          if the found is missing
+            do "rd.g" with the bd_st and 29 as chosen
+            make a buffer of 0 bytes as lead
+            if the chosen is 1
+              do "join of" with "in " and the plugdir as lead
+              do "join of" with the lead and ", " as lead
+            do "bd.base" with the fname as leafname
+            do "join of" with "the " and the name as m
+            do "join of" with the m and " plugin was not found: looked for " as m
+            do "join of" with the m and the lead as m
+            do "join of" with the m and "plugins/" as m
+            do "join of" with the m and the name as m
+            do "join of" with the m and ".neno beside " as m
+            do "join of" with the m and the leafname as m
+            do "join of" with the m and " and in ~/.neno/plugins" as m
+            do "bd.die" with the m as z
+          do "cache.read file" with the found as data
+          do "lock.sha of" with the data as sha
+          do "lock.plugin status" with the lockbytes, the name and the sha as status
+          if the status is 2
+            do "lock.plugin sha" with the lockbytes and the name as locked
+            do "lock.plugin changed" with the name, the found, the sha and the locked as m
+            do "bd.die" with the m as z
+          if the status is 0
+            do "lock.add plugin" with the lockbytes, the name and the sha as lockbytes
+            remember 1 as added
+          do "bd.entry add" with the name and the data as ne
+          calculate the top times 2 as tw
+          calculate the tw plus 2 as fw2
+          calculate the tw plus 3 as pw2
+          do "rd.s" with the bd_ps, the fw2 and the ne as z
+          do "rd.s" with the bd_ps, the pw2 and 0 as z
+          calculate the depth plus 1 as depth
+  if the added is 1
+    remember the length of the lockbytes as lkn
+    copy the lkn bytes from 0 of lockbytes to 0 of bd_lp
+    do "rd.s" with the bd_st, 30 and the lkn as z
+  do "rd.s" with the bd_st, 31 and the added as z
+  do "rd.g" with the bd_st and 27 as n
+  make a buffer of 0 bytes as out
+  remember 1 as e
+  repeat while the e is less than the n
+    calculate the e times 4 as w
+    calculate the w plus 1 as w1
+    calculate the w plus 2 as w2
+    calculate the w plus 3 as w3
+    do "rd.g" with the bd_pe and the w as ns
+    do "rd.g" with the bd_pe and the w1 as nl
+    do "rd.g" with the bd_pe and the w2 as ts
+    do "rd.g" with the bd_pe and the w3 as tl
+    calculate the ns plus the nl as ne
+    calculate the ts plus the tl as te
+    do "part of" with the bd_pd, the ns and the ne as nm
+    do "part of" with the bd_pd, the ts and the te as tx
+    do "bd.text4" with the nm as a4
+    do "bd.text4" with the tx as b4
+    do "join of" with the out and the a4 as out
+    do "join of" with the out and the b4 as out
+    calculate the e plus 1 as e
+  give back the out
+
+# runs the reader in this process: its input is read from a file put on file 0 and its output is written to a file put on file 1
+define "bd.reader" taking src, name, work and extra
+  do "bd.text4" with the name as left
+  do "bd.text4" with the src as right
+  do "rd.g" with the bd_st and 27 as entries
+  if the entries is less than 1
+    remember 1 as entries
+  do "bd.u4" with the entries as one
+  do "join of" with the one and the left as all
+  do "join of" with the all and the right as all
+  do "join of" with the all and the extra as all
+  do "join of" with the work and ".in" as inname
+  do "join of" with the work and ".out" as outname
+  do "cache.write file" with the inname and the all as r
+  do "sys.cstring" with the inname as zin
+  do "sys.cstring" with the outname as zout
+  do "cache.cwd" as here
+  ask the system for call 56 with the here, the zin, 0 and 0 as fdin
+  do "sys.write flags" with 0 as wf
+  ask the system for call 56 with the here, the zout, the wf and 420 as fdout
+  ask the system for call 23 with 0 as save0
+  ask the system for call 23 with 1 as save1
+  ask the system for call 24 with the fdin, 0 and 0 as r0
+  ask the system for call 24 with the fdout, 1 and 0 as r1
+  do "rd.mt" with "neno: " as zp
+  do "rd.run" with 0 as z
+  ask the system for call 24 with the save0, 0 and 0 as r0
+  ask the system for call 24 with the save1, 1 and 0 as r1
+  ask the system for call 57 with the fdin as c0
+  ask the system for call 57 with the fdout as c1
+  do "cache.read file" with the outname as rows
+  give back the rows
+
+# the name that the model wrote and the number of texts the line has, kept for the error that bd.line says
+define "bd.name error" taking nn and lits
+  do "bd.count" with the lits as c
+  do "rd.s" with the bd_st, 24 and the nn as z
+  do "rd.s" with the bd_st, 25 and the c as z
+  give back 0
+
+# the resolved unit rows: every string row that is a name of the shell (byte 1 and digits) gets the text of the line
+define "bd.resolve" taking unit and lits
+  remember the length of the unit as len
+  make a buffer of 0 bytes as out
+  remember 0 as at
+  remember 1 as need
+  repeat while the need is more than 0
+    if the at is at least the len
+      give back the unset
+    do "lock.line end" with the unit and the at as fin
+    do "part of" with the unit, the at and the fin as head
+    calculate the fin plus 1 as at
+    do "join of" with the out and the head as out
+    do "join of" with the out and "\n" as out
+    do "bd.word of" with the head and 2 as nstr
+    do "bd.word of" with the head and 3 as nch
+    do "bd.num" with the nstr as ns
+    do "bd.num" with the nch as nc
+    calculate the need minus 1 as need
+    calculate the need plus the nc as need
+    do "lock.line end" with the unit and the at as fin
+    do "part of" with the unit, the at and the fin as opsrow
+    calculate the fin plus 1 as at
+    do "join of" with the out and the opsrow as out
+    do "join of" with the out and "\n" as out
+    remember 0 as si
+    repeat while the si is less than the ns
+      do "lock.line end" with the unit and the at as fin
+      do "part of" with the unit, the at and the fin as row
+      calculate the fin plus 1 as at
+      do "bd.name of" with the row as nn
+      if the nn is missing
+        remember 0 as isname
+      otherwise
+        remember 1 as isname
+      if the isname is 1
+        calculate the nn minus 1 as want
+        if the nn is less than 1
+          do "bd.name error" with the nn and the lits as z
+          give back the unset
+        do "bd.nth" with the lits and the want as lit
+        if the lit is missing
+          do "bd.name error" with the nn and the lits as z
+          give back the unset
+        do "bd.hex" with the lit as hx
+        do "join of" with "x" and the hx as row
+      do "join of" with the out and the row as out
+      do "join of" with the out and "\n" as out
+      calculate the si plus 1 as si
+  give back the out
+
+# the end of the first unit of a text (the place after its last row), children included
+define "bd.unit end" taking text and from
+  remember the length of the text as len
+  remember the from as at
+  remember 1 as need
+  repeat while the need is more than 0
+    if the at is at least the len, give back the len
+    do "lock.line end" with the text and the at as fin
+    do "part of" with the text, the at and the fin as head
+    do "bd.word of" with the head and 2 as nstr
+    do "bd.word of" with the head and 3 as nch
+    do "bd.num" with the nstr as ns
+    do "bd.num" with the nch as nc
+    calculate the need minus 1 as need
+    calculate the need plus the nc as need
+    calculate the fin plus 1 as at
+    remember 0 as t
+    calculate the ns plus 1 as nsp
+    repeat while the t is less than the nsp
+      do "lock.line end" with the text and the at as fin
+      calculate the fin plus 1 as at
+      calculate the t plus 1 as t
+  give back the at
+
+# the number of children that the ops of a unit need (sum of the child blocks of its ops, from abi.txt)
+define "bd.need" taking opsrow and table
+  if the opsrow is "."
+    give back 0
+  remember the length of the opsrow as len
+  remember 0 as at
+  remember 0 as sum
+  calculate the len plus 1 as limit
+  repeat while the at is less than the limit
+    do "bd.space" with the opsrow and the at as fin
+    do "part of" with the opsrow, the at and the fin as nm
+    do "abi.index" with the table and the nm as ix
+    if the ix is missing
+      give back the unset
+    do "abi.nchild" with the table and the ix as c
+    calculate the sum plus the c as sum
+    calculate the fin plus 1 as at
+  give back the sum
+
+# one body unit from the units of an indented group (ops, strings and children joined in order)
+define "bd.body" taking kids
+  remember the length of the kids as len
+  make a buffer of 0 bytes as ops
+  make a buffer of 0 bytes as strs
+  make a buffer of 0 bytes as chs
+  remember 0 as nops
+  remember 0 as nstr
+  remember 0 as nch
+  remember 0 as at
+  repeat while the at is less than the len
+    do "lock.line end" with the kids and the at as fin
+    do "part of" with the kids, the at and the fin as head
+    do "bd.word of" with the head and 1 as w1
+    do "bd.word of" with the head and 2 as w2
+    do "bd.word of" with the head and 3 as w3
+    do "bd.num" with the w1 as a
+    do "bd.num" with the w2 as b
+    do "bd.num" with the w3 as c
+    calculate the nops plus the a as nops
+    calculate the nstr plus the b as nstr
+    calculate the nch plus the c as nch
+    calculate the fin plus 1 as at
+    do "lock.line end" with the kids and the at as fin
+    do "part of" with the kids, the at and the fin as opsrow
+    calculate the fin plus 1 as at
+    if the a is more than 0
+      remember the length of the ops as olen
+      if the olen is more than 0
+        do "join of" with the ops and " " as ops
+      do "join of" with the ops and the opsrow as ops
+    remember the at as strstart
+    remember 0 as t
+    repeat while the t is less than the b
+      do "lock.line end" with the kids and the at as fin
+      calculate the fin plus 1 as at
+      calculate the t plus 1 as t
+    do "part of" with the kids, the strstart and the at as srows
+    do "join of" with the strs and the srows as strs
+    remember the at as chstart
+    remember the at as q
+    remember the c as need
+    repeat while the need is more than 0
+      do "bd.unit end" with the kids and the q as q2
+      remember the q2 as q
+      calculate the need minus 1 as need
+    do "part of" with the kids, the chstart and the q as crows
+    do "join of" with the chs and the crows as chs
+    remember the q as at
+  if the nops is 0
+    make a buffer of 1 bytes as ops
+    put the byte 46 at 0 of ops
+  do "bd.dec" with the nops as s1
+  do "bd.dec" with the nstr as s2
+  do "bd.dec" with the nch as s3
+  do "join of" with "U " and the s1 as head
+  do "join of" with the head and " " as head
+  do "join of" with the head and the s2 as head
+  do "join of" with the head and " " as head
+  do "join of" with the head and the s3 as head
+  do "join of" with the head and "\n" as out
+  do "join of" with the out and the ops as out
+  do "join of" with the out and "\n" as out
+  do "join of" with the out and the strs as out
+  do "join of" with the out and the chs as out
+  give back the out
+
+# the unit of a line with its body joined: the block that follows (kids, the units of the next depth) is its last child
+define "bd.attach" taking unit, kids and table
+  do "lock.line end" with the unit and 0 as fin
+  do "part of" with the unit, 0 and the fin as head
+  calculate the fin plus 1 as at
+  do "bd.word of" with the head and 1 as w1
+  do "bd.word of" with the head and 2 as w2
+  do "bd.word of" with the head and 3 as w3
+  do "bd.num" with the w2 as ns
+  do "bd.num" with the w3 as nc
+  do "lock.line end" with the unit and the at as fin2
+  do "part of" with the unit, the at and the fin2 as opsrow
+  do "bd.need" with the opsrow and the table as need
+  calculate the nc plus 1 as want
+  remember the length of the kids as klen
+  if the klen is 0
+    if the need is not the want
+      give back the unit
+    do "join of" with "U 0 0 0\n" and ".\n" as blk
+  otherwise
+    if the need is not the want
+      give back the unset
+    do "bd.body" with the kids as blk
+  remember the at as mid
+  remember the at as q
+  remember 0 as t
+  calculate the ns plus 1 as nsp
+  repeat while the t is less than the nsp
+    do "lock.line end" with the unit and the q as fin
+    calculate the fin plus 1 as q
+    calculate the t plus 1 as t
+  remember the length of the unit as ulen
+  do "part of" with the unit, the mid and the q as midrows
+  do "part of" with the unit, the q and the ulen as rest
+  do "bd.dec" with the want as s3
+  do "join of" with "U " and the w1 as nh
+  do "join of" with the nh and " " as nh
+  do "join of" with the nh and the w2 as nh
+  do "join of" with the nh and " " as nh
+  do "join of" with the nh and the s3 as nh
+  do "join of" with the nh and "\n" as nh
+  do "join of" with the nh and the midrows as out
+  do "join of" with the out and the rest as out
+  do "join of" with the out and the blk as out
+  give back the out
+
+# the units of one depth from the item i on (each with its block joined); the cursor is left in word 1 of bd_st
+define "bd.group" taking from, depth and table
+  make a buffer of 0 bytes as acc
+  remember the from as i
+  do "rd.g" with the bd_st and 0 as n
+  remember 1 as going
+  repeat while the going is 1
+    remember 0 as going
+    if the i is less than the n
+      calculate the i times 3 as w
+      do "rd.g" with the bd_ix and the w as d
+      if the d is the depth
+        remember 1 as going
+    if the going is 1
+      calculate the i times 3 as w
+      calculate the w plus 1 as w1
+      calculate the w plus 2 as w2
+      do "rd.g" with the bd_ix and the w1 as off
+      do "rd.g" with the bd_ix and the w2 as ulen
+      calculate the off plus the ulen as fin
+      do "part of" with the bd_u, the off and the fin as unit
+      calculate the i plus 1 as i
+      calculate the depth plus 1 as dd
+      do "bd.group" with the i, the dd and the table as kids
+      do "rd.g" with the bd_st and 1 as i
+      do "bd.attach" with the unit, the kids and the table as joined
+      if the joined is missing
+        do "bd.say" with "a line with an indented body does not take one" as z
+        do "rd.s" with the bd_st, 4 and 1 as z
+        give back the acc
+      do "join of" with the acc and the joined as acc
+      if the depth is 0
+        do "rd.g" with the bd_st and 2 as tops
+        calculate the tops plus 1 as tops
+        do "rd.s" with the bd_st, 2 and the tops as z
+  do "rd.s" with the bd_st, 1 and the i as z
+  give back the acc
+
+# the whole number nearest to mul times (the f32 of bits times 100), the tie to the even one: the {:.0} (mul 1) and the {:.1} (mul 10 gives tenths) of the Rust shell for lowest times 100
+define "bd.scaled" taking bits and mul
+  calculate the bits shifted right by 23 as ex
+  calculate the ex and bits 255 as ex
+  if the ex is 0, give back 0
+  calculate the bits and bits 8388607 as man
+  calculate the man plus 8388608 as man
+  calculate the man times 100 as big
+  remember 0 as drop
+  remember the big as kept
+  repeat while the kept is more than 16777215
+    calculate the kept shifted right by 1 as kept
+    calculate the drop plus 1 as drop
+  if the drop is more than 0
+    calculate 1 shifted left by the drop as unit
+    calculate the kept shifted left by the drop as base
+    calculate the big minus the base as low
+    calculate the unit shifted right by 1 as halfunit
+    if the low is more than the halfunit
+      calculate the kept plus 1 as kept
+    if the low is the halfunit
+      calculate the kept and bits 1 as odd
+      if the odd is 1
+        calculate the kept plus 1 as kept
+  calculate the kept times the mul as scaled
+  calculate 150 minus the ex as sh0
+  calculate the sh0 minus the drop as sh
+  if the sh is less than 1, give back the scaled
+  if the sh is more than 60, give back 0
+  calculate the scaled shifted right by the sh as whole
+  calculate the whole shifted left by the sh as base2
+  calculate the scaled minus the base2 as low2
+  calculate the sh minus 1 as shm
+  calculate 1 shifted left by the shm as half2
+  if the low2 is more than the half2
+    calculate the whole plus 1 as whole
+  if the low2 is the half2
+    calculate the whole and bits 1 as odd2
+    if the odd2 is 1
+      calculate the whole plus 1 as whole
+  give back the whole
+
+# tenths of a percent as text with one digit after the point
+define "bd.tenths" taking bits
+  do "bd.scaled" with the bits and 10 as t
+  do "modelio.quotient" with the t and 10 as q
+  calculate the q times 10 as back
+  calculate the t minus the back as r
+  do "bd.dec" with the q as qs
+  do "bd.dec" with the r as rs
+  do "join of" with the qs and "." as out
+  do "join of" with the out and the rs as out
+  give back the out
+
+# the line as the user wrote it: the names of the shell put back (the text of each one from the list, one on a row)
+define "bd.original" taking named and lits
+  remember the length of the named as len
+  make a buffer of 0 bytes as out
+  remember 0 as at
+  if the len is more than 0
+    if the byte at 0 of named is 2
+      remember 1 as at
+  repeat while the at is less than the len
+    remember the byte at the at of named as c
+    if the c is 1
+      remember 0 as nn
+      calculate the at plus 1 as j
+      remember 1 as going
+      repeat while the going is 1
+        if the j is at least the len
+          remember 0 as going
+        otherwise
+          remember the byte at the j of named as dig
+          if the dig is less than 48
+            remember 0 as going
+          otherwise
+            if the dig is more than 57
+              remember 0 as going
+            otherwise
+              calculate the nn times 10 as nn
+              calculate the nn plus the dig as nn
+              calculate the nn minus 48 as nn
+              calculate the j plus 1 as j
+      calculate the nn minus 1 as want
+      do "bd.nth" with the lits and the want as lit
+      do "join of" with the out and the lit as out
+      remember the j as at
+    otherwise
+      make a buffer of 1 bytes as one
+      put the byte the c at 0 of one
+      do "join of" with the out and the one as out
+      calculate the at plus 1 as at
+  give back the out
+
+# the bytes that the hex digits of a text give, from the place from on
+define "bd.unhex" taking text and from
+  remember the length of the text as len
+  calculate the len minus the from as digits
+  do "modelio.quotient" with the digits and 2 as count
+  make a buffer of the count bytes as out
+  remember 0 as j
+  repeat while the j is less than the count
+    calculate the j times 2 as o
+    calculate the from plus the o as p1
+    calculate the p1 plus 1 as p2
+    remember the byte at the p1 of text as c1
+    remember the byte at the p2 of text as c2
+    do "cache.digit" with the c1 as hi
+    do "cache.digit" with the c2 as lo
+    calculate the hi times 16 as v
+    calculate the v plus the lo as v
+    put the byte the v at the j of out
+    calculate the j plus 1 as j
+  give back the out
+
+# the accepted lines of the lock file, and put back
+define "bd.keys get" taking unused
+  do "rd.g" with the bd_st and 11 as n
+  make a buffer of the n bytes as keys
+  if the n is more than 0
+    copy the n bytes from 0 of bd_lk to 0 of keys
+  give back the keys
+
+define "bd.keys put" taking keys
+  remember the length of the keys as n
+  if the n is more than 0
+    copy the n bytes from 0 of keys to 0 of bd_lk
+  do "rd.s" with the bd_st, 11 and the n as z
+  give back the n
+
+# the model's id as 16 digits, kept in bd_mid by the main program
+define "bd.mid" taking unused
+  make a buffer of 16 bytes as out
+  copy 16 bytes from 0 of bd_mid to 0 of out
+  give back the out
+
+# where the code bytes of a reading start: after the last BIN marker that comes before the STR marker
+define "bd.code start" taking toks and k
+  remember 1 as start
+  remember 1 as i
+  remember 1 as going
+  repeat while the going is 1
+    if the i is at least the k
+      remember 0 as going
+    otherwise
+      calculate the i times 2 as spot
+      do "cache.get16" with the toks and the spot as tk
+      if the tk is 261
+        remember 0 as going
+      otherwise
+        if the tk is 258
+          calculate the i plus 1 as start
+        calculate the i plus 1 as i
+  give back the start
+
+define "bd.code length" taking toks and k
+  do "bd.code start" with the toks and the k as start
+  remember the start as i
+  remember 0 as size
+  remember 0 as going
+  if the i is less than the k
+    remember 1 as going
+  repeat while the going is 1
+    calculate the i times 2 as spot
+    do "cache.get16" with the toks and the spot as tk
+    if the tk is 261
+      remember 0 as going
+    otherwise
+      calculate the size plus 1 as size
+      calculate the i plus 1 as i
+      if the i is at least the k
+        remember 0 as going
+  give back the size
+
+# the number of the operation with this name in the group table, or the unset
+define "bd.op find" taking gtbl and name
+  for each j from 0 to 154
+    do "lift.name" with the gtbl and the j as nm
+    if the nm is the name, give back the j
+  give back the unset
+
+# the hex of one code byte, two digits
+define "bd.byte hex" taking v
+  calculate the v shifted right by 4 as hi
+  calculate the v and bits 15 as lo
+  calculate the hi plus 48 as c1
+  if the hi is more than 9
+    calculate the hi plus 87 as c1
+  calculate the lo plus 48 as c2
+  if the lo is more than 9
+    calculate the lo plus 87 as c2
+  make a buffer of 2 bytes as out
+  put the byte the c1 at 0 of out
+  put the byte the c2 at 1 of out
+  give back the out
+
+# a text as the Rust shell shows it in quotes: the quote, the backslash and the control characters written with a backslash
+define "bd.quoted" taking text
+  remember the length of the text as len
+  make a buffer of 0 bytes as out
+  do "join of" with the out and "\"" as out
+  remember 0 as i
+  repeat while the i is less than the len
+    remember the byte at the i of text as c
+    make a buffer of 1 bytes as one
+    put the byte the c at 0 of one
+    if the c is 34
+      do "join of" with the out and "\\\"" as out
+    otherwise
+      if the c is 92
+        do "join of" with the out and "\\\\" as out
+      otherwise
+        if the c is 10
+          do "join of" with the out and "\\n" as out
+        otherwise
+          if the c is 13
+            do "join of" with the out and "\\r" as out
+          otherwise
+            if the c is 9
+              do "join of" with the out and "\\t" as out
+            otherwise
+              do "join of" with the out and the one as out
+    calculate the i plus 1 as i
+  do "join of" with the out and "\"" as out
+  give back the out
+
+# the --show text of one unit (and its children): the position in the rows of the unit text is word 21 of bd_st, the position among the tokens word 20
+define "bd.show unit" taking res, toks, k, gtbl and pad
+  do "rd.g" with the bd_st and 21 as at
+  do "rd.g" with the bd_st and 20 as pos
+  do "lock.line end" with the res and the at as e0
+  do "part of" with the res, the at and the e0 as head
+  calculate the e0 plus 1 as at
+  do "bd.word of" with the head and 2 as w2
+  do "bd.word of" with the head and 3 as w3
+  do "bd.num" with the w2 as nstr
+  do "bd.num" with the w3 as nkids
+  do "lock.line end" with the res and the at as e1
+  do "part of" with the res, the at and the e1 as opsrow
+  calculate the e1 plus 1 as at
+  make a buffer of 0 bytes as lines
+  remember 0 as size
+  remember the length of the opsrow as ol
+  if the opsrow is "."
+    remember 0 as ol
+  remember 0 as wat
+  repeat while the wat is less than the ol
+    do "bd.space" with the opsrow and the wat as fin
+    do "part of" with the opsrow, the wat and the fin as nm
+    do "bd.op find" with the gtbl and the nm as opk
+    do "lift.group length" with the gtbl and the opk as wd
+    do "join of" with the pad and "  " as line
+    remember 0 as j
+    repeat while the j is less than the wd
+      calculate the pos plus the size as tp
+      calculate the tp plus the j as tp
+      calculate the tp times 2 as tpb
+      do "cache.get16" with the toks and the tpb as tk
+      do "bd.byte hex" with the tk as hx
+      if the j is more than 0
+        do "join of" with the line and " " as line
+      do "join of" with the line and the hx as line
+      calculate the j plus 1 as j
+    do "join of" with the line and "   " as line
+    do "join of" with the line and the nm as line
+    do "join of" with the line and "\n" as line
+    do "join of" with the lines and the line as lines
+    calculate the size plus the wd as size
+    calculate the fin plus 1 as wat
+  do "bd.dec" with the size as sizes
+  do "join of" with the pad and "binary : " as m
+  do "join of" with the m and the sizes as m
+  do "join of" with the m and " bytes the model emitted" as m
+  do "bd.say" with the m as z
+  do "join of" with the pad and "     setup" as m
+  do "bd.say" with the m as z
+  remember the length of the lines as ll
+  if the ll is more than 0
+    calculate the ll minus 1 as ll1
+    do "part of" with the lines, 0 and the ll1 as shown
+    do "bd.say" with the shown as z
+  do "join of" with the pad and "     end" as m
+  do "bd.say" with the m as z
+  make a buffer of 0 bytes as strs
+  remember 0 as t
+  repeat while the t is less than the nstr
+    do "lock.line end" with the res and the at as e2
+    do "part of" with the res, the at and the e2 as srow
+    calculate the e2 plus 1 as at
+    remember the length of the srow as sl
+    do "bd.unhex" with the srow and 1 as txt
+    do "bd.quoted" with the txt as q
+    if the t is more than 0
+      do "join of" with the strs and ", " as strs
+    do "join of" with the strs and the q as strs
+    calculate the t plus 1 as t
+  if the nstr is more than 0
+    do "join of" with the pad and "strings: " as m
+    do "join of" with the m and the strs as m
+    do "bd.say" with the m as z
+  calculate the pos plus the size as pos
+  calculate the pos plus 1 as pos
+  remember 1 as going
+  repeat while the going is 1
+    if the pos is at least the k
+      remember 0 as going
+    otherwise
+      calculate the pos times 2 as tpb
+      do "cache.get16" with the toks and the tpb as tk
+      if the tk is more than 261
+        remember 0 as going
+      otherwise
+        calculate the pos plus 1 as pos
+  do "rd.s" with the bd_st, 21 and the at as z
+  do "rd.s" with the bd_st, 20 and the pos as z
+  remember 0 as c
+  repeat while the c is less than the nkids
+    do "bd.dec" with the c as cs
+    do "join of" with the pad and "child " as m
+    do "join of" with the m and the cs as m
+    do "join of" with the m and ":" as m
+    do "bd.say" with the m as z
+    do "rd.g" with the bd_st and 20 as p2
+    calculate the p2 plus 1 as p2
+    do "rd.s" with the bd_st, 20 and the p2 as z
+    do "join of" with the pad and "    " as pad2
+    do "bd.show unit" with the res, the toks, the k, the gtbl and the pad2 as z
+    do "rd.g" with the bd_st and 20 as p3
+    calculate the p3 plus 1 as p3
+    do "rd.s" with the bd_st, 20 and the p3 as z
+    calculate the c plus 1 as c
+  give back 0
+
+# the --show text of a line: the user's line, then its unit
+define "bd.show" taking orig, res, toks, k and gtbl
+  do "join of" with "    | " and the orig as m
+  do "bd.say" with the m as z
+  do "bd.code start" with the toks and the k as pos
+  do "rd.s" with the bd_st, 20 and the pos as z
+  do "rd.s" with the bd_st, 21 and 0 as z
+  do "bd.show unit" with the res, the toks, the k, the gtbl and "    " as z
+  give back 0
+
+# the number that a string row of a unit names (x, the byte 1, then the digits, each as two hex digits), or the unset when the row is no name of the shell
+define "bd.name of" taking row
+  remember the length of the row as rl
+  if the rl is less than 5, give back the unset
+  if the byte at 1 of row is not 48, give back the unset
+  if the byte at 2 of row is not 49, give back the unset
+  remember 3 as j
+  remember 0 as nn
+  repeat while the j is less than the rl
+    if the byte at the j of row is not 51, give back the unset
+    calculate the j plus 1 as k
+    if the k is at least the rl, give back the unset
+    remember the byte at the k of row as dig
+    if the dig is less than 48, give back the unset
+    if the dig is more than 57, give back the unset
+    calculate the nn times 10 as nn
+    calculate the nn plus the dig as nn
+    calculate the nn minus 48 as nn
+    calculate the j plus 2 as j
+  give back the nn
+
+# the number of texts that a line has: its texts are one on each row
+define "bd.count" taking lits
+  remember the length of the lits as ll
+  remember 0 as c
+  remember 0 as j
+  repeat while the j is less than the ll
+    if the byte at the j of lits is 10
+      calculate the c plus 1 as c
+    calculate the j plus 1 as j
+  give back the c
+
+# every string row of a unit text (children too), in the order of the text, one on each row of the answer
+define "bd.strings" taking unit
+  remember the length of the unit as len
+  make a buffer of 0 bytes as out
+  remember 0 as at
+  remember 1 as need
+  repeat while the need is more than 0
+    if the at is at least the len, give back the out
+    do "lock.line end" with the unit and the at as fin
+    do "part of" with the unit, the at and the fin as head
+    calculate the fin plus 1 as at
+    do "bd.word of" with the head and 2 as nstr
+    do "bd.word of" with the head and 3 as nch
+    do "bd.num" with the nstr as ns
+    do "bd.num" with the nch as nc
+    calculate the need minus 1 as need
+    calculate the need plus the nc as need
+    do "lock.line end" with the unit and the at as fin
+    calculate the fin plus 1 as at
+    remember 0 as si
+    repeat while the si is less than the ns
+      do "lock.line end" with the unit and the at as fin
+      do "part of" with the unit, the at and the fin as row
+      calculate the fin plus 1 as at
+      do "join of" with the out and the row as out
+      do "join of" with the out and "\n" as out
+      calculate the si plus 1 as si
+  give back the out
+
+# the names of the shell that a unit uses, in order, as numbers with a comma between (lines.rs names_in)
+define "bd.seen" taking unit
+  do "bd.strings" with the unit as rows
+  remember the length of the rows as len
+  make a buffer of 0 bytes as out
+  remember 0 as at
+  repeat while the at is less than the len
+    do "lock.line end" with the rows and the at as fin
+    do "part of" with the rows, the at and the fin as row
+    calculate the fin plus 1 as at
+    do "bd.name of" with the row as nn
+    if the nn is missing
+      remember 0 as fine
+    otherwise
+      do "bd.dec" with the nn as ds
+      if the length of the out is more than 0
+        do "join of" with the out and "," as out
+      do "join of" with the out and the ds as out
+  give back the out
+
+# numbers with a comma between as Rust writes a list of them: [1, 2]
+define "bd.listed" taking text
+  remember the length of the text as len
+  make a buffer of 0 bytes as out
+  do "join of" with the out and "[" as out
+  remember 0 as j
+  repeat while the j is less than the len
+    remember the byte at the j of text as c
+    if the c is 44
+      do "join of" with the out and ", " as out
+    otherwise
+      make a buffer of 1 bytes as one
+      put the byte the c at 0 of one
+      do "join of" with the out and the one as out
+    calculate the j plus 1 as j
+  do "join of" with the out and "]" as out
+  give back the out
+
+# the check of the names of a line (check_names_used for mode 0, check_names_at_least_once for mode 1): the words of the Rust shell when it fails, else the unset
+define "bd.names check" taking seen, k and mode
+  do "bd.dec" with the k as ks
+  if the mode is 0
+    make a buffer of 0 bytes as want
+    remember 1 as n
+    calculate the k plus 1 as kp
+    repeat while the n is less than the kp
+      do "bd.dec" with the n as ns
+      if the n is more than 1
+        do "join of" with the want and "," as want
+      do "join of" with the want and the ns as want
+      calculate the n plus 1 as n
+    if the seen is the want, give back the unset
+    do "bd.listed" with the seen as shown
+    do "join of" with "the model did not use each of the " and the ks as m
+    do "join of" with the m and " quoted texts and numbers of this line exactly once, in order (it used " as m
+    do "join of" with the m and the shown as m
+    do "join of" with the m and "); did you mean a shorter line, or the same line split in two?" as m
+    give back the m
+  do "join of" with "," and the seen as hay
+  do "join of" with the hay and "," as hay
+  make a buffer of 0 bytes as gone
+  remember 1 as n
+  calculate the k plus 1 as kp
+  repeat while the n is less than the kp
+    do "bd.dec" with the n as ns
+    do "join of" with "," and the ns as want
+    do "join of" with the want and "," as want
+    do "position of" with the want, the hay and 0 as at
+    if the at is missing
+      if the length of the gone is more than 0
+        do "join of" with the gone and "," as gone
+      do "join of" with the gone and the ns as gone
+    calculate the n plus 1 as n
+  if the length of the gone is 0, give back the unset
+  do "bd.listed" with the gone as shown
+  do "join of" with "the model left out part of this line (its quoted texts or numbers " and the shown as m
+  do "join of" with the m and " are not used); did you mean a shorter line, or the same line split in two?" as m
+  give back the m
+
+# a blank character of a source text
+define "bd.blank" taking c
+  if the c is 32, give back 1
+  if the c is 9, give back 1
+  if the c is 13, give back 1
+  if the c is 10, give back 1
+  give back 0
+
+# 1 when the text s is a whole word of the text hay, not a piece of one (check.rs whole_token)
+define "bd.whole" taking hay and s
+  remember the length of the s as sl
+  if the sl is 0, give back 1
+  remember the length of the hay as hl
+  remember 0 as from
+  remember 1 as go
+  repeat while the go is 1
+    do "position of" with the s, the hay and the from as at
+    if the at is missing, give back 0
+    remember 0 as left
+    if the at is 0
+      remember 1 as left
+    otherwise
+      calculate the at minus 1 as q
+      remember the byte at the q of hay as c
+      do "bd.blank" with the c as bl
+      if the bl is 1
+        remember 1 as left
+      if the c is 40
+        remember 1 as left
+      if the c is 44
+        remember 1 as left
+      if the c is 34
+        remember 1 as left
+      if the c is 39
+        remember 1 as left
+    remember 0 as right
+    calculate the at plus the sl as j
+    if the j is the hl
+      remember 1 as right
+    otherwise
+      remember the byte at the j of hay as c
+      do "bd.blank" with the c as bl
+      if the bl is 1
+        remember 1 as right
+      if the c is 41
+        remember 1 as right
+      if the c is 34
+        remember 1 as right
+      if the c is 39
+        remember 1 as right
+      remember 0 as punct
+      if the c is 46
+        remember 1 as punct
+      if the c is 44
+        remember 1 as punct
+      if the c is 59
+        remember 1 as punct
+      if the c is 58
+        remember 1 as punct
+      if the c is 33
+        remember 1 as punct
+      if the c is 63
+        remember 1 as punct
+      if the punct is 1
+        calculate the j plus 1 as j1
+        if the j1 is the hl
+          remember 1 as right
+        otherwise
+          remember the byte at the j1 of hay as c1
+          do "bd.blank" with the c1 as bl1
+          if the bl1 is 1
+            remember 1 as right
+    if the left is 1
+      if the right is 1, give back 1
+    calculate the at plus 1 as from
+  give back 0
+
+# the texts of a unit that the shell did not place and that are not a whole word of the line or its tables (check.rs missing_tokens): each one is said; gives back how many
+define "bd.tokens" taking res, lits and orig
+  do "rd.g" with the bd_st and 26 as cl
+  do "part of" with the bd_cx, 0 and the cl as ctx
+  do "join of" with the ctx and "\n" as hay
+  do "join of" with the hay and the orig as hay
+  do "rd.g" with the bd_st and 14 as lineno
+  do "bd.dec" with the lineno as ls
+  do "bd.count" with the lits as nl
+  do "bd.strings" with the res as rows
+  remember the length of the rows as len
+  remember 0 as at
+  remember 0 as bad
+  repeat while the at is less than the len
+    do "lock.line end" with the rows and the at as fin
+    do "part of" with the rows, the at and the fin as row
+    calculate the fin plus 1 as at
+    remember the length of the row as rl
+    do "bd.unhex" with the row and 1 as s
+    remember 0 as placed
+    remember 0 as j
+    repeat while the j is less than the nl
+      do "bd.nth" with the lits and the j as lit
+      if the lit is the s
+        remember 1 as placed
+      calculate the j plus 1 as j
+    if the placed is 0
+      do "bd.whole" with the hay and the s as ok
+      if the ok is 0
+        do "bd.quoted" with the s as q
+        do "join of" with "line " and the ls as m
+        do "join of" with the m and ": the model wrote the text " as m
+        do "join of" with the m and the q as m
+        do "join of" with the m and ", which is not in your source" as m
+        do "bd.say" with the m as z
+        calculate the bad plus 1 as bad
+  give back the bad
+
+# the tables of the reader's rows (its T rows) as the text the Rust shell calls the context: one row for each table; kept in bd_cx, its length is word 26 of bd_st
+define "bd.ctx" taking rows
+  remember the length of the rows as len
+  remember 0 as at
+  make a buffer of 0 bytes as ctx
+  repeat while the at is less than the len
+    do "lock.line end" with the rows and the at as fin
+    do "part of" with the rows, the at and the fin as row
+    calculate the fin plus 1 as at
+    remember the byte at 0 of row as kind
+    if the kind is 84
+      do "bd.word of" with the row and 1 as cw
+      do "bd.num" with the cw as cnt
+      remember 0 as t
+      repeat while the t is less than the cnt
+        do "lock.line end" with the rows and the at as fin
+        do "part of" with the rows, the at and the fin as tl
+        calculate the fin plus 1 as at
+        if the t is more than 0
+          do "join of" with the ctx and "\n" as ctx
+        do "join of" with the ctx and the tl as ctx
+        calculate the t plus 1 as t
+    if the kind is 76
+      do "bd.word of" with the row and 4 as w4
+      do "bd.num" with the w4 as ntexts
+      calculate the ntexts plus 1 as skip
+      remember 0 as t
+      repeat while the t is less than the skip
+        do "lock.line end" with the rows and the at as fin
+        calculate the fin plus 1 as at
+        calculate the t plus 1 as t
+  remember the length of the ctx as cl
+  copy the cl bytes from 0 of ctx to 0 of bd_cx
+  do "rd.s" with the bd_st, 26 and the cl as z
+  give back 0
+
+# a line of the build: printed with the words of the Rust shell. Gives back 0 (read, ok), 3 (asked about, nothing built from it), 1 (an error, said). The line number, the depth and --yes are in words 14, 15 and 16 of bd_st, --explain in 7, --show in 8, asked in 9
+define "bd.line" taking tbl, hit, gtbl, lits and named
+  do "rd.g" with the bd_st and 14 as lineno
+  do "rd.g" with the bd_st and 16 as yes
+  do "rd.g" with the bd_st and 7 as explain
+  do "rd.g" with the bd_st and 8 as show
+  do "bd.dec" with the lineno as ls
+  do "join of" with "line " and the ls as pre
+  do "join of" with the pre and ": " as pre
+  do "bd.original" with the named and the lits as orig
+  do "cache.toks of" with the tbl and the hit as k
+  do "cache.get32" with the tbl and the hit as keylen
+  calculate the hit plus 8 as p
+  calculate the p plus the keylen as p
+  calculate the k times 2 as tsize
+  make a buffer of the tsize bytes as toks
+  copy the tsize bytes from the p of tbl to 0 of toks
+  remember 1065353216 as lowest
+  remember 1065353216 as lowest2
+  remember 0 as spot
+  remember 0 as unsure
+  remember 0 as ci
+  repeat while the ci is less than the k
+    do "cache.conf bits" with the tbl, the hit and the ci as cb
+    if the cb is more than 2139095040
+      remember 0 as lowest2
+    otherwise
+      if the cb is less than the lowest
+        remember the cb as lowest
+        remember the ci as spot
+      if the cb is less than the lowest2
+        remember the cb as lowest2
+      if the cb is less than 1063675494
+        calculate the unsure plus 1 as unsure
+    calculate the ci plus 1 as ci
+  if the explain is 1
+    if the k is more than 0
+      do "bd.tenths" with the lowest as pcs
+      calculate the spot plus 1 as at1
+      do "bd.dec" with the at1 as ats
+      do "bd.dec" with the k as ks
+      do "bd.dec" with the unsure as us
+      do "join of" with the pre and "confidence: lowest " as m
+      do "join of" with the m and the pcs as m
+      do "join of" with the m and "% at output token " as m
+      do "join of" with the m and the ats as m
+      do "join of" with the m and " of " as m
+      do "join of" with the m and the ks as m
+      do "join of" with the m and ", " as m
+      do "join of" with the m and the us as m
+      do "join of" with the m and " token(s) under 90%   | " as m
+      do "join of" with the m and the orig as m
+      do "bd.say" with the m as z
+  do "bd.mid" with 0 as mid
+  do "cache.fnv of" with the named as hh
+  do "bd.keys get" with 0 as keys
+  do "lock.has key" with the keys, the mid and the hh as accepted
+  remember 0 as needed
+  make a buffer of 0 bytes as fixl
+  do "lift.output" with the gtbl, the toks and the k as ans
+  do "lock.line end" with the ans and 0 as e1
+  do "part of" with the ans, 0 and the e1 as kind1
+  remember the byte at 0 of kind1 as kb
+  if the kb is 65
+    do "bd.unhex" with the kind1 and 5 as q
+    do "join of" with the pre and "did you mean: " as m
+    do "join of" with the m and the q as m
+    do "bd.say" with the m as z
+    give back 1
+  remember 0 as later
+  if the kb is 69
+    remember the length of the kind1 as kl
+    do "part of" with the kind1, 4 and the kl as why
+    do "join of" with the pre and "I could not understand this line (" as m
+    do "join of" with the m and the why as m
+    do "join of" with the m and "); did you mean a different wording?" as m
+    do "part of" with the why, 0 and 13 as w13
+    do "part of" with the why, 0 and 12 as w12
+    if the w13 is "unknown bytes"
+      remember 1 as later
+    if the w12 is "ambiguous at"
+      remember 1 as later
+    if the later is 1
+      do "join of" with the pre and "I could not understand this line (the model wrote bytes that are no known chunk: " as m
+      do "join of" with the m and the why as m
+      do "join of" with the m and "); did you mean a different wording?" as m
+    if the later is 0
+      do "bd.say" with the m as z
+      give back 1
+  if the kb is 70
+    do "bd.unhex" with the kind1 and 5 as fixed
+    remember the fixed as fixl
+    if the yes is 0
+      if the accepted is 0
+        do "join of" with the pre and "did you mean `" as m
+        do "join of" with the m and the fixed as m
+        do "join of" with the m and "`? Add --yes to accept this reading.   | " as m
+        do "join of" with the m and the orig as m
+        do "bd.say" with the m as z
+        do "rd.s" with the bd_st, 9 and 1 as z
+        give back 3
+    do "join of" with the pre and "note: read as `" as m
+    do "join of" with the m and the fixed as m
+    do "join of" with the m and "`" as m
+    do "bd.say" with the m as z
+    remember 1 as needed
+  remember 1 as check
+  if the yes is 0
+    if the accepted is 1
+      remember 0 as check
+  if the check is 1
+    if the lowest2 is less than 1063675494
+      if the yes is 1
+        remember 1 as needed
+      otherwise
+        do "bd.scaled" with the lowest2 and 1 as pc
+        do "bd.dec" with the pc as pcs
+        do "join of" with the pre and "I am not sure I read this line right (lowest confidence " as m
+        do "join of" with the m and the pcs as m
+        do "join of" with the m and "%); did you mean a clearer or shorter wording? Check it with `neno build --show`, or add --yes to keep it as read.   | " as m
+        do "join of" with the m and the orig as m
+        do "bd.say" with the m as z
+        do "rd.s" with the bd_st, 9 and 1 as z
+        give back 3
+  if the later is 1
+    do "bd.say" with the m as z
+    give back 1
+  calculate the e1 plus 1 as from
+  remember the length of the ans as alen
+  do "part of" with the ans, the from and the alen as unit
+  do "join of" with the unit and "\n" as unit
+  remember 0 as mode
+  do "part of" with the orig, 0 and 17 as h17
+  if the h17 is "there is a table "
+    remember 1 as istable
+  otherwise
+    remember 0 as istable
+  remember the length of the fixl as fl
+  if the fl is more than 16
+    do "part of" with the fixl, 0 and 17 as f17
+    if the f17 is "there is a table "
+      remember 1 as istable
+  if the istable is 0
+    remember 1 as mode
+    do "part of" with the orig, 0 and 4 as h4
+    if the h4 is "set "
+      do "position of" with " of the new ", the orig and 0 as pn
+      if the pn is missing
+        remember 1 as mode
+      otherwise
+        remember 2 as mode
+  if the mode is less than 2
+    do "bd.seen" with the unit as seen
+    do "bd.count" with the lits as nlits
+    do "bd.names check" with the seen, the nlits and the mode as why
+    if the why is missing
+      remember 0 as fine
+    otherwise
+      do "join of" with the pre and the why as m
+      do "bd.say" with the m as z
+      give back 1
+  do "bd.resolve" with the unit and the lits as res
+  if the res is missing
+    do "rd.g" with the bd_st and 24 as wn
+    do "rd.g" with the bd_st and 25 as wc
+    do "bd.dec" with the wn as wns
+    do "bd.dec" with the wc as wcs
+    do "join of" with the pre and "I could not understand this line (the model read a text, number or path number " as m
+    do "join of" with the m and the wns as m
+    do "join of" with the m and " in it, but the line has only " as m
+    do "join of" with the m and the wcs as m
+    do "join of" with the m and "); did you mean a text in quotes, a number or a path that starts with /?" as m
+    do "bd.say" with the m as z
+    give back 1
+  do "bd.tokens" with the res, the lits and the orig as badtokens
+  if the badtokens is more than 0, give back 1
+  do "bd.code length" with the toks and the k as clen
+  do "bd.dec" with the clen as cs
+  do "join of" with the pre and "ok (" as m
+  do "join of" with the m and the cs as m
+  do "join of" with the m and " bytes of code, cached)" as m
+  do "bd.say" with the m as z
+  if the show is 1
+    do "bd.show" with the orig, the res, the toks, the k and the gtbl as z
+  if the needed is 1
+    do "lock.add key" with the keys, the mid and the hh as keys2
+    do "bd.keys put" with the keys2 as z
+  do "rd.g" with the bd_st and 0 as n
+  do "rd.g" with the bd_st and 3 as fill
+  remember the length of the res as rl
+  do "rd.g" with the bd_st and 15 as depth
+  calculate the n times 3 as w
+  calculate the w plus 1 as w1
+  calculate the w plus 2 as w2
+  do "rd.s" with the bd_ix, the w and the depth as z
+  do "rd.s" with the bd_ix, the w1 and the fill as z
+  do "rd.s" with the bd_ix, the w2 and the rl as z
+  copy the rl bytes from 0 of res to the fill of bd_u
+  calculate the fill plus the rl as fill
+  do "rd.s" with the bd_st, 3 and the fill as z
+  calculate the n plus 1 as n
+  do "rd.s" with the bd_st, 0 and the n as z
+  give back 0
+
+# the note, the header and the warnings of the build, from the reader's rows
+define "bd.head" taking rows, fname, mname and image
+  remember the length of the rows as len
+  remember 0 as at
+  remember 0 as noport
+  remember 1 as needport
+  make a buffer of 0 bytes as warns
+  remember 0 as blocks
+  repeat while the at is less than the len
+    do "lock.line end" with the rows and the at as fin
+    do "part of" with the rows, the at and the fin as row
+    calculate the fin plus 1 as at
+    remember the byte at 0 of row as kind
+    if the kind is 84
+      do "bd.word of" with the row and 1 as cw
+      do "bd.num" with the cw as cnt
+      remember 0 as t
+      repeat while the t is less than the cnt
+        do "lock.line end" with the rows and the at as fin
+        calculate the fin plus 1 as at
+        calculate the t plus 1 as t
+    if the kind is 69
+      do "bd.word of" with the row and 2 as bw
+      do "bd.num" with the bw as blocks
+    if the kind is 87
+      do "bd.word of" with the row and 1 as w1
+      do "bd.word of" with the row and 2 as w2
+      do "bd.word of" with the row and 3 as w3
+      do "bd.word of" with the row and 4 as w4
+      do "join of" with "line " and the w1 as m
+      do "join of" with the m and ": warning: the route " as m
+      do "join of" with the m and the w3 as m
+      do "join of" with the m and " " as m
+      do "join of" with the m and the w4 as m
+      do "join of" with the m and " is already defined at line " as m
+      do "join of" with the m and the w2 as m
+      do "join of" with the m and "; the first one that replies wins, so this one is never used\n" as m
+      do "join of" with the warns and the m as warns
+    if the kind is 76
+      do "bd.word of" with the row and 2 as w2
+      do "bd.word of" with the row and 4 as w4
+      do "bd.num" with the w4 as ntexts
+      do "bd.num" with the w2 as depth
+      do "lock.line end" with the rows and the at as fin
+      do "part of" with the rows, the at and the fin as named
+      calculate the fin plus 1 as at
+      if the depth is 0
+        do "position of" with " on port", the named and 0 as pa
+        if the pa is missing
+          remember 0 as fine
+        otherwise
+          remember 1 as noport
+      remember 0 as t
+      repeat while the t is less than the ntexts
+        do "lock.line end" with the rows and the at as fin
+        calculate the fin plus 1 as at
+        calculate the t plus 1 as t
+  if the noport is 0
+    do "join of" with "note: " and the fname as m
+    do "join of" with the m and " has no `serve on port 8080` sentence, so the program will stop when it starts" as m
+    do "bd.say" with the m as z
+  do "bd.dec" with the blocks as bs
+  do "modelio.params" with the image as pn
+  do "bd.dec" with the pn as ps
+  do "join of" with "neno: " and the bs as m
+  do "join of" with the m and " blocks, model " as m
+  do "join of" with the m and the mname as m
+  do "join of" with the m and " (" as m
+  do "join of" with the m and the ps as m
+  do "join of" with the m and " parameters)" as m
+  do "bd.say" with the m as z
+  remember the length of the warns as wl
+  if the wl is more than 0
+    calculate the wl minus 1 as wl2
+    do "part of" with the warns, 0 and the wl2 as wtext
+    do "bd.say" with the wtext as z
+  give back 0
+
+# reads every line of the reader's rows: its reading from the cache, lifted to a unit, the texts put in; the units are kept in bd_u with the depth of the line. Gives back 0 when all is done, 2 when a reading is not in the cache, 1 on an error (already said).
+define "bd.lines" taking rows, tbl, gtbl and yes
+  do "rd.s" with the bd_st, 0 and 0 as z
+  do "rd.s" with the bd_st, 3 and 0 as z
+  do "bd.ctx" with the rows as zc
+  remember the length of the rows as len
+  remember 0 as at
+  remember 0 as missing
+  repeat while the at is less than the len
+    do "lock.line end" with the rows and the at as fin
+    do "part of" with the rows, the at and the fin as row
+    calculate the fin plus 1 as at
+    remember the byte at 0 of row as kind
+    if the kind is 84
+      do "bd.word of" with the row and 1 as cw
+      do "bd.num" with the cw as cnt
+      do "bd.after" with the rows and 0 as zero
+      remember 0 as t
+      repeat while the t is less than the cnt
+        do "lock.line end" with the rows and the at as fin
+        calculate the fin plus 1 as at
+        calculate the t plus 1 as t
+    if the kind is 76
+      do "bd.word of" with the row and 1 as w1
+      do "bd.word of" with the row and 2 as w2
+      do "bd.word of" with the row and 4 as w4
+      do "bd.num" with the w1 as lineno
+      do "bd.num" with the w2 as depth
+      do "bd.num" with the w4 as ntexts
+      do "lock.line end" with the rows and the at as fin
+      do "part of" with the rows, the at and the fin as named
+      calculate the fin plus 1 as at
+      make a buffer of 0 bytes as lits
+      remember 0 as t
+      repeat while the t is less than the ntexts
+        do "lock.line end" with the rows and the at as fin
+        do "part of" with the rows, the at and the fin as lit
+        calculate the fin plus 1 as at
+        do "join of" with the lits and the lit as lits
+        do "join of" with the lits and "\n" as lits
+        calculate the t plus 1 as t
+      do "cache.find" with the tbl and the named as hit
+      if the hit is missing
+        remember 2 as missing
+      otherwise
+        do "rd.s" with the bd_st, 14 and the lineno as z
+        do "rd.s" with the bd_st, 15 and the depth as z
+        do "rd.s" with the bd_st, 16 and the yes as z
+        do "bd.line" with the tbl, the hit, the gtbl, the lits and the named as r
+        if the r is 1, give back 1
+  give back the missing
+
+define "bd.arg" taking k
+  do "args.get" with the k as a
+  give back the a
+
+# the percent (rounded) of a positive f32 below 1, from its 32 bits
+define "bd.percent" taking bits
+  calculate the bits shifted right by 23 as ex
+  calculate the ex and bits 255 as ex
+  calculate the bits and bits 8388607 as man
+  calculate the man plus 8388608 as man
+  calculate the man times 100 as scaled
+  calculate 150 minus the ex as sh
+  if the sh is less than 1, give back 100
+  if the sh is more than 40, give back 0
+  calculate 1 shifted left by the sh as whole
+  calculate the whole shifted right by 1 as hf
+  calculate the scaled plus the hf as scaled
+  calculate the scaled shifted right by the sh as pc
+  give back the pc
+
+# the f32 bits of p over 65536 (p from 0 up to 65535)
+define "bd.f32" taking p
+  if the p is 0, give back 0
+  remember 15 as h
+  calculate the p shifted right by the h as top
+  repeat while the top is 0
+    calculate the h minus 1 as h
+    calculate the p shifted right by the h as top
+  calculate 23 minus the h as sh
+  calculate the p shifted left by the sh as man
+  calculate the man and bits 8388607 as man
+  calculate 111 plus the h as ex
+  calculate the ex shifted left by 23 as ex
+  calculate the ex plus the man as bits
+  give back the bits
+
+# the file opened to read (a number below 0 when it fails)
+define "bd.openr" taking fname
+  do "sys.cstring" with the fname as zname
+  do "cache.cwd" as here
+  ask the system for call 56 with the here, the zname, 0 and 0 as fd
+  give back the fd
+
+define "bd.openw" taking fname
+  do "sys.cstring" with the fname as zname
+  do "cache.cwd" as here
+  do "sys.write flags" with 0 as wf
+  ask the system for call 56 with the here, the zname, the wf and 420 as fd
+  give back the fd
+
+# the name of the engine's model file in the cache folder: engine-ID.bin
+define "bd.engine name" taking model
+  do "args.env value" with "NENO_HOME" as home
+  if the home is missing
+    do "args.env value" with "HOME" as base
+    do "join of" with the base and "/.neno" as home
+  do "join of" with the home and "/cache/engine-" as left
+  do "cache.fnv of" with the model as ident
+  do "join of" with the left and the ident as left
+  do "join of" with the left and ".bin" as name
+  give back the name
+
+# the lines the cache does not hold (each once), one named line per row of the text that is given back; the number of them is in word 5 of bd_st
+define "bd.todo" taking rows and tbl
+  remember the length of the rows as len
+  remember 0 as at
+  remember 0 as count
+  make a buffer of 0 bytes as todo
+  make a buffer of 0 bytes as raw0
+  do "cache.load" with the raw0 as pend
+  make a buffer of 0 bytes as nothing
+  repeat while the at is less than the len
+    do "lock.line end" with the rows and the at as fin
+    do "part of" with the rows, the at and the fin as row
+    calculate the fin plus 1 as at
+    remember the byte at 0 of row as kind
+    if the kind is 84
+      do "bd.word of" with the row and 1 as cw
+      do "bd.num" with the cw as cnt
+      remember 0 as t
+      repeat while the t is less than the cnt
+        do "lock.line end" with the rows and the at as fin
+        calculate the fin plus 1 as at
+        calculate the t plus 1 as t
+    if the kind is 76
+      do "bd.word of" with the row and 4 as w4
+      do "bd.num" with the w4 as ntexts
+      do "lock.line end" with the rows and the at as fin
+      do "part of" with the rows, the at and the fin as named
+      calculate the fin plus 1 as at
+      remember 0 as t
+      repeat while the t is less than the ntexts
+        do "lock.line end" with the rows and the at as fin
+        calculate the fin plus 1 as at
+        calculate the t plus 1 as t
+      do "cache.find" with the tbl and the named as hit
+      if the hit is missing
+        do "cache.find" with the pend and the named as seen
+        if the seen is missing
+          do "cache.put" with the pend, the named, the nothing and the nothing as pend
+          do "join of" with the todo and the named as todo
+          do "join of" with the todo and "\n" as todo
+          calculate the count plus 1 as count
+  do "rd.s" with the bd_st, 5 and the count as z
+  give back the todo
+
+# the request of one worker: the model, mode 2, 10 layers, the lines w, w + jobs, ... of the todo text
+define "bd.request" taking model, todo, w and jobs
+  make a buffer of 12 bytes as head
+  do "cache.put32" with the head, 0 and 2 as z
+  do "cache.put32" with the head, 4 and 10 as z
+  do "rd.g" with the bd_st and 5 as total
+  remember 0 as mine
+  remember the w as i
+  repeat while the i is less than the total
+    calculate the mine plus 1 as mine
+    calculate the i plus the jobs as i
+  do "cache.put32" with the head, 8 and the mine as z
+  do "join of" with the model and the head as req
+  remember the w as i
+  repeat while the i is less than the total
+    do "bd.nth" with the todo and the i as text
+    remember the length of the text as tl
+    calculate the tl plus 2 as plen
+    calculate 16382 minus the tl as maxn
+    calculate the plen times 2 as nb
+    calculate the nb plus 8 as size
+    make a buffer of the size bytes as case
+    do "cache.put32" with the case, 0 and the plen as z
+    do "cache.put32" with the case, 4 and the maxn as z
+    put the byte 0 at 8 of case
+    put the byte 1 at 9 of case
+    put the byte 1 at 10 of case
+    put the byte 1 at 11 of case
+    remember 0 as j
+    repeat while the j is less than the tl
+      calculate the j times 2 as o
+      calculate the o plus 12 as o
+      remember the byte at the j of text as ch
+      put the byte the ch at the o of case
+      calculate the j plus 1 as j
+    do "join of" with the req and the case as req
+    calculate the i plus the jobs as i
+  give back the req
+
+# reads the lines that the cache does not hold with the engine program (jobs processes of it, each one its share of the lines) and puts the readings in the table and the cache file; gives back the new table, or the unset when it failed
+define "bd.engine" taking tbl, rows, image, cname and setup
+  do "bd.nth" with the setup and 0 as engine
+  do "bd.nth" with the setup and 1 as work
+  do "rd.g" with the bd_st and 6 as jobs
+  do "bd.jobs" with the jobs as jobs
+  do "bd.todo" with the rows and the tbl as todo
+  do "rd.g" with the bd_st and 5 as total
+  if the total is 0, give back the tbl
+  if the jobs is more than the total
+    remember the total as jobs
+  do "bd.engine name" with the image as mname
+  do "cache.read file" with the mname as model
+  if the model is missing
+    do "em.convert" with the image as model
+    if the model is missing
+      do "bd.say" with "neno: this model file cannot be turned into the engine's model" as z
+      give back the unset
+    do "cache.write file" with the mname and the model as r
+  make a buffer of 64 bytes as pids
+  remember 0 as w
+  repeat while the w is less than the jobs
+    do "bd.request" with the model, the todo, the w and the jobs as req
+    do "bd.dec" with the w as ws
+    do "join of" with the work and ".req" as rq
+    do "join of" with the rq and the ws as rq
+    do "cache.write file" with the rq and the req as r
+    do "join of" with the work and ".res" as rs
+    do "join of" with the rs and the ws as rs
+    do "bd.openr" with the rq as fdin
+    do "bd.openw" with the rs as fdout
+    do "proc.spawn" with the engine, "", the fdin and the fdout as pid
+    ask the system for call 57 with the fdin as c0
+    ask the system for call 57 with the fdout as c1
+    if the pid is less than 1
+      do "bd.say" with "neno: the engine program could not be started (give it with --engine PATH)" as z
+      give back the unset
+    calculate the w times 4 as po
+    do "cache.put32" with the pids, the po and the pid as z
+    calculate the w plus 1 as w
+  remember 0 as w
+  remember 0 as failed
+  repeat while the w is less than the jobs
+    calculate the w times 4 as po
+    do "cache.get32" with the pids and the po as pid
+    do "proc.wait" with the pid as code
+    if the code is not 0
+      remember 1 as failed
+    calculate the w plus 1 as w
+  if the failed is 1
+    do "bd.say" with "neno: the engine program failed" as z
+    give back the unset
+  remember 0 as w
+  repeat while the w is less than the jobs
+    do "bd.dec" with the w as ws
+    do "join of" with the work and ".res" as rs
+    do "join of" with the rs and the ws as rs
+    do "cache.read file" with the rs as res
+    remember 0 as at
+    remember the w as i
+    repeat while the i is less than the total
+      do "bd.nth" with the todo and the i as key
+      do "cache.get32" with the res and the at as n
+      calculate the at plus 4 as at
+      calculate the n times 2 as tsize
+      calculate the n times 4 as csize
+      make a buffer of the tsize bytes as toks
+      make a buffer of the csize bytes as confs
+      remember 0 as j
+      repeat while the j is less than the n
+        do "cache.get16" with the res and the at as tk
+        calculate the at plus 2 as pa
+        do "cache.get16" with the res and the pa as pr
+        calculate the at plus 4 as at
+        calculate the j times 2 as o2
+        calculate the j times 4 as o4
+        do "cache.put16" with the toks, the o2 and the tk as z
+        do "bd.f32" with the pr as fb
+        do "cache.put32" with the confs, the o4 and the fb as z
+        calculate the j plus 1 as j
+      do "cache.put" with the tbl, the key, the toks and the confs as tbl
+      calculate the i plus the jobs as i
+    calculate the w plus 1 as w
+  do "cache.write file" with the cname and the tbl as r
+  give back the tbl
+
+# the number of worker processes: from 1 up to 16
+define "bd.jobs" taking n
+  if the n is less than 1, give back 1
+  if the n is more than 16, give back 16
+  give back the n
+
+# the file written with the owner's right to run it, signed on a Mac (the system's codesign, as the Rust shell does), then moved to its name
+define "bd.install" taking built, out and target
+  do "join of" with the out and ".new" as tmp
+  do "sys.cstring" with the tmp as ztmp
+  do "sys.cstring" with the out as zout
+  do "cache.cwd" as here
+  do "sys.write flags" with 0 as wf
+  ask the system for call 35 with the here, the ztmp and 0 as gone
+  ask the system for call 56 with the here, the ztmp, the wf and 493 as fd
+  if the fd is less than 0, give back the fd
+  remember the length of the built as count
+  remember 0 as done
+  repeat while the done is less than the count
+    do "part of" with the built, the done and the count as rest
+    calculate the count minus the done as want
+    ask the system for call 64 with the fd, the rest and the want as n
+    if the n is less than 1, give back 1
+    calculate the done plus the n as done
+  ask the system for call 57 with the fd as closed
+  if the target is "macos-arm64"
+    do "bd.base" with the out as base
+    do "join of" with "neno." and the base as ident
+    do "join of" with "-s\n-\n-f\n-i\n" and the ident as list
+    do "join of" with the list and "\n" as list
+    do "join of" with the list and the tmp as list
+    do "proc.spawn" with "/usr/bin/codesign", the list, 0 and 1 as pid
+    do "proc.wait" with the pid as code
+    if the code is not 0, give back the code
+  ask the system for call 38 with the here, the ztmp, the here and the zout as r
+  give back 0
+
+# the last part of a file name
+define "bd.base" taking name
+  remember the length of the name as len
+  remember 0 as from
+  remember 0 as i
+  repeat while the i is less than the len
+    if the byte at the i of name is 47
+      calculate the i plus 1 as from
+    calculate the i plus 1 as i
+  do "part of" with the name, the from and the len as base
+  give back the base
+
+when the program starts
+  do "bd.arg" with 1 as cmd
+  if the cmd is "link"
+    do "bd.arg" with 2 as ltarget
+    do "bd.arg" with 3 as lout
+    do "bd.arg" with 4 as lunits
+    if the lunits is missing
+      do "bd.fail" with "usage: neno link TARGET OUT UNITS.txt" as z
+    do "ln.link" with the ltarget, the lout, the lunits, "" and "" as lc
+    ask the system for call 94 with the lc as ended
+  do "bd.arg" with 2 as fname
+  if the fname is missing
+    do "bd.fail" with "usage: neno build FILE [-o OUT] [--target T] [--model M] [--plugins DIR] [--assets DIR] [--stage0 PATH] [--yes]" as z
+  make a buffer of 0 bytes as out
+  make a buffer of 0 bytes as target
+  make a buffer of 0 bytes as modelfile
+  make a buffer of 0 bytes as plugdir
+  make a buffer of 0 bytes as tool
+  make a buffer of 0 bytes as engine
+  make a buffer of 0 bytes as assetdir
+  make a buffer of 0 bytes as section
+  remember 0 as yes
+  do "args.env value" with "NENO_JOBS" as jt
+  if the jt is missing
+    do "rd.s" with the bd_st, 6 and 4 as z
+  otherwise
+    do "bd.num" with the jt as jn
+    do "rd.s" with the bd_st, 6 and the jn as z
+  remember 3 as k
+  repeat while the k is less than 100
+    do "bd.arg" with the k as a
+    if the a is missing
+      remember 100 as k
+    otherwise
+      calculate the k plus 1 as k1
+      do "bd.arg" with the k1 as v
+      if the a is "-o"
+        remember the v as out
+        remember the k1 as k
+      if the a is "--target"
+        remember the v as target
+        remember the k1 as k
+      if the a is "--model"
+        remember the v as modelfile
+        remember the k1 as k
+      if the a is "--plugins"
+        remember the v as plugdir
+        remember the k1 as k
+      if the a is "--stage0"
+        remember the v as tool
+        remember the k1 as k
+      if the a is "--engine"
+        remember the v as engine
+        remember the k1 as k
+      if the a is "--assets"
+        remember the v as assetdir
+        remember the k1 as k
+      if the a is "--section"
+        remember the v as section
+        remember the k1 as k
+      if the a is "--jobs"
+        do "bd.num" with the v as jn
+        do "rd.s" with the bd_st, 6 and the jn as z
+        remember the k1 as k
+      if the a is "--yes"
+        remember 1 as yes
+      if the a is "--explain"
+        do "rd.s" with the bd_st, 7 and 1 as z
+      if the a is "--show"
+        do "rd.s" with the bd_st, 8 and 1 as z
+      calculate the k plus 1 as k
+  remember the length of the out as olen
+  if the olen is 0
+    do "bd.fail" with "give the program file with -o OUT" as z
+  remember the length of the target as tlen
+  if the tlen is 0
+    do "files.layout" with 0 as lay
+    remember "linux-arm64" as target
+    if the lay is 2
+      remember "linux-x86" as target
+    if the lay is 3
+      remember "macos-arm64" as target
+  remember the length of the plugdir as plen
+  if the plen is 0
+    do "args.env value" with "NENO_PLUGINS" as plugdir
+    if the plugdir is missing
+      remember "plugins" as plugdir
+    otherwise
+      remember the length of the plugdir as plen2
+      if the plen2 is 0
+        remember "plugins" as plugdir
+      otherwise
+        do "rd.s" with the bd_st, 29 and 1 as z
+  otherwise
+    do "rd.s" with the bd_st, 29 and 1 as z
+  remember the length of the engine as elen
+  if the elen is 0
+    do "args.env value" with "NENO_ENGINE" as engine
+    if the engine is missing
+      remember "engine" as engine
+  do "cache.read file" with the fname as src
+  if the src is missing
+    do "join of" with the fname and ": no such file" as m
+    do "bd.fail" with the m as z
+  do "join of" with the fname and ".lock" as lockname0
+  do "bd.plugins" with the src, the fname, the plugdir and the lockname0 as extra
+  do "cache.read file" with the modelfile as image
+  if the image is missing
+    do "bd.fail" with "no model file found: give it with --model" as z
+  do "join of" with the plugdir and "/abi.txt" as ap
+  do "cache.read file" with the ap as abitext
+  do "join of" with the plugdir and "/groups.txt" as gp
+  do "cache.read file" with the gp as gtext
+  do "lift.table" with the gtext as gtbl
+  do "bd.cache name" with the image as cname
+  do "cache.read file" with the cname as raw
+  if the raw is missing
+    make a buffer of 0 bytes as raw
+  do "cache.load" with the raw as tbl
+  do "join of" with the out and ".work" as work
+  do "bd.reader" with the src, the fname, the work and the extra as rows
+  do "rd.g" with the bd_st and 31 as addedlk
+  if the addedlk is 1
+    do "rd.g" with the bd_st and 30 as lkn
+    do "part of" with the bd_lp, 0 and the lkn as lktext
+    do "cache.write file" with the lockname0 and the lktext as r0
+  do "bd.head" with the rows, the fname, the modelfile and the image as z
+  do "modelio.id" with the image as mident
+  copy 16 bytes from 0 of mident to 0 of bd_mid
+  do "join of" with the fname and ".lock" as lockname
+  do "lock.read file" with the lockname as oldlock
+  do "lock.keys of" with the oldlock as keys0
+  do "bd.keys put" with the keys0 as z
+  do "rd.g" with the bd_st and 11 as before
+  do "rd.s" with the bd_st, 12 and the before as z
+  do "rd.s" with the bd_st, 16 and the yes as z
+  do "bd.todo" with the rows and the tbl as todo0
+  do "rd.g" with the bd_st and 5 as need0
+  remember 0 as code
+  if the need0 is more than 0
+    remember 2 as code
+  if the code is 0
+    do "bd.lines" with the rows, the tbl, the gtbl and the yes as code
+  if the code is 2
+    do "join of" with the engine and "\n" as setup
+    do "join of" with the setup and the work as setup
+    do "join of" with the setup and "\n" as setup
+    do "bd.engine" with the tbl, the rows, the image, the cname and the setup as tbl2
+    if the tbl2 is missing
+      ask the system for call 94 with 1 as ended
+    do "bd.lines" with the rows, the tbl2, the gtbl and the yes as code
+  if the code is not 0
+    ask the system for call 94 with 1 as ended
+  do "rd.g" with the bd_st and 9 as asked
+  if the asked is 1
+    ask the system for call 94 with 1 as ended
+  do "bd.group" with 0, 0 and the abitext as units
+  do "rd.g" with the bd_st and 4 as bad
+  if the bad is 1
+    ask the system for call 94 with 1 as ended
+  do "rd.g" with the bd_st and 2 as tops
+  do "bd.dec" with the tops as ts
+  remember the length of the section as slen
+  remember 0 as only
+  if the slen is more than 0
+    remember 1 as only
+  if the slen is 0
+    remember "user" as section
+  do "join of" with "R " and the section as all
+  do "join of" with the all and " " as all
+  do "join of" with the all and the ts as all
+  do "join of" with the all and "\n" as all
+  do "join of" with the all and the units as all
+  if the only is 1
+    do "cache.write file" with the out and the all as r
+    ask the system for call 94 with 0 as ended
+  do "join of" with the work and ".units" as upath
+  do "cache.write file" with the upath and the all as r
+  do "join of" with the out and ".new" as tmp
+  do "ln.link" with the target, the tmp, the upath, the plugdir and the assetdir as lc
+  if the lc is not 0
+    do "bd.fail" with "neno: the link step failed" as z
+  do "cache.read file" with the tmp as built
+  do "bd.install" with the built, the out and the target as ic
+  if the ic is not 0
+    do "bd.fail" with "neno: could not write the program file" as z
+  do "rd.g" with the bd_st and 11 as after
+  do "rd.g" with the bd_st and 12 as before
+  if the after is not the before
+    do "bd.keys get" with 0 as keys1
+    do "lock.write" with the oldlock and the keys1 as locktext
+    do "cache.write file" with the lockname and the locktext as r
+    calculate the after minus the before as grown
+    do "modelio.quotient" with the grown and 32 as added
+    do "bd.dec" with the added as adds
+    do "join of" with "neno: " and the adds as m
+    do "join of" with the m and " accepted line(s) remembered in " as m
+    do "join of" with the m and the lockname as m
+    do "bd.say" with the m as z
+  do "join of" with "built " and the out as m
+  do "bd.say" with the m as z
+  ask the system for call 94 with 0 as ended

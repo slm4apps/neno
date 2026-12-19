@@ -37,32 +37,35 @@ and after `--yes` (or once the reading is in the lock file) the build carries on
 line 12: note: read as `LINE AS THE MODEL READ IT`
 ```
 
-These two messages show the form of the answer (the capitals stand for your line and the model's line). A wording the 0.2
-model was not taught, such as `respond "hi"`, is not rewritten: it gets "I could not understand this line", see below. A fixed reading is one you accept on purpose:
+These two messages show the form of the answer (the capitals stand for your line and the model's line). The release model
+gave no fixed reading for any line that was tried for this page, so the form is shown with capitals and not with a real line. A wording the model
+was not taught, such as `respond "hi"`, is not rewritten: it gets "I could not understand this line", see below. A fixed reading is one you accept on purpose:
 `--yes` writes it to the lock file `FILE.neno.lock`, so you are not asked about the same line again
 with the same model.
 
 ## 2. A question
 
-Here is a real one. `examples/notes-ui/notes.neno` has this line:
+Here is a real one, from a line that puts two texts in a sentence the language has no form for:
 
 ```
-find the note in notes whose id is the id in the path and owner is the person
+reply with "a" and "b"
 ```
 
-and the build says:
+and the build says (the line number is the line in your file):
 
 ```
-line 40: I am not sure I read this line right (lowest confidence 46%); did you mean a clearer or shorter wording? Check it with `neno build --show`, or add --yes to keep it as read.   | find the note in notes whose id is the id in the path and owner is the person
+line 4: I am not sure I read this line right (lowest confidence 59%); did you mean a clearer or shorter wording? Check it with `neno build --show`, or add --yes to keep it as read.   | reply with "a" and "b"
 ```
 
 The exit code is 1 and nothing is built. Every other line of the file was read, and the build
-lists all the lines that need your confirmation in one pass.
+lists all the lines that need your confirmation in one pass. Lines of the examples that the model reads
+surely, such as `find the note in notes whose id is the id in the path and owner is the person` in
+`examples/notes-ui/notes.neno`, build without a question.
 
-Another, from a line written with a looser wording than the language uses:
+Another, from a line written with a looser wording than the language uses (`reply 200 "hi"` gives the same kind of answer at 84%):
 
 ```
-line 2: I am not sure I read this line right (lowest confidence 60%); did you mean a clearer or shorter wording? Check it with `neno build --show`, or add --yes to keep it as read.   | when someone visits /about
+line 4: I am not sure I read this line right (lowest confidence 51%); did you mean a clearer or shorter wording? Check it with `neno build --show`, or add --yes to keep it as read.   | respond "hi"
 ```
 
 What to do:
@@ -94,25 +97,37 @@ fine and the model wrong. That is a compiler bug, and the check has caught it fo
 Examples, each from a real run:
 
 ```
-line 1: the chunks take 2 strings but the line has 1
+line 2: the chunks take 2 strings but the line has 1
 ```
 
-The source line was `listen on port 80`. The model read it as something that needs two texts, and the
-line only has one, so the build stopped. Writing `serve on port 8080` works.
+The source line was `when someone visits /about` (the second line of the file, `serve on port 8080` before it). The model read it as something that
+needs two texts, and the line only has one, so the build stopped, and `--yes` does not change that. Writing `when someone GETs /about` works.
+The same message with other numbers is what `reply 201 with "hi" with "x"` and `log "a" "b"` give.
 
 ```
-line 2: the model wrote the text "GETs", which is not in your source
+block 1: chunk 0 `v_num` is not allowed in a top-level unit
+block 1: chunk 1 `stop_with` is not allowed in a top-level unit
 ```
 
-The source line was `when someone GET /x` (the method word is `GETs`). The model filled in
-the word it expected, and the check noticed that this word is not in your line.
+The source line was `listen on port 80` as the first line of a file. The model wrote pieces that only belong inside a block, and the check
+refused them. Writing `serve on port 8080` works. A line inside a block can give `1 value(s) are left on the stack at the end of the line`
+(for example `log "a" then reply with "b"`) or `unexpected marker token ...`: the same kind of refusal.
 
 ```
-line 2: I am not sure I read this line right (lowest confidence 88%); did you mean a clearer or shorter wording? Check it with `neno build --show`, or add --yes to keep it as read.   | when someone GETs x
+line 2: the model wrote the text "ri", which is not in your source
+```
+
+The source line was `round 2 to 1 decimal as r1` under `when the program starts`. The model wrote a name that is not the one in your line,
+and the check noticed that this text is not in your source. (`when someone GET /x` is read as unsure at 86%; with `--yes` it stops with
+`the chunks take 2 strings but the line has 1`.)
+
+```
+line 3: I am not sure I read this line right (lowest confidence 88%); did you mean a clearer or shorter wording? Check it with `neno build --show`, or add --yes to keep it as read.   | when someone GETs x
 ```
 
 The source line was `when someone GETs x` (a path must start with `/`). The model's reading of the line was
-shaky, so the build stops and shows the line back. Only `--yes` keeps a reading as it is.
+shaky, so the build stops and shows the line back. Only `--yes` keeps a reading as it is, and for this line `--yes` then stops with
+`I could not understand this line (the model read a text, number or path number 1 in it, but the line has only 0)`.
 
 ```
 line 4: I could not understand this line (output must start with <BIN>, <FIX> or <ASK>); did you mean a different wording?
@@ -126,8 +141,9 @@ not made of chunks the shell knows, which is what `respond "hi"` gives once you 
 line 3: the model left out part of this line (its quoted texts or numbers [3] are not used); did you mean a shorter line, or the same line split in two?
 ```
 
-The source line had two sentences in one (`if ... then reply ...`). Part of the line was dropped, and the
-check noticed that a text was not used.
+This message is for a line where the model dropped part of the line, so that a text or number of your line is not used. The release model
+gave a different refusal for every line tried for this page (a line with two sentences in one, `if ... then reply ...`,
+gives `the chunks take 1 strings but the line has 2`), so a real line for this message is not shown.
 
 What to do:
 
@@ -157,7 +173,7 @@ A refusal that a plainer wording fixes is still useful to us: it shows which wor
 These stop the command with exit 2 and a message that starts with `neno:`:
 
 ```
-neno: no model file found. Looked for: --model, the NENO_MODEL variable, and /Users/you/.neno/models/default.nmw. Get the model file ...
+neno: no model file found. Looked for: --model, the NENO_MODEL variable, and /Users/you/.neno/models/default.nmw. Download the model file (a .nmw file) from ...
 ```
 
 No model is installed. Install one with `./install.sh --model PATH/TO/MODEL.nmw`, or pass
@@ -182,15 +198,15 @@ They say what the build noticed, and the build goes on.
 ## Answers a built program sends
 
 A program built with `neno build` answers a request it cannot use with a plain HTTP status. The
-sizes are settings (`docs/settings.md`).
+sizes are fixed limits (`docs/settings.md`); only the password length is a setting.
 
 | Status | When |
 |---|---|
 | 400 | two `Content-Length` headers, a `Content-Length` that is not a number, or a header name with a space or tab before the colon |
 | 400 | a JSON body with the same key twice, or a value containing `\u0000`: that field counts as missing for `the body must have` |
-| 408 | the request took longer than `NENO_REQUEST_SECS` to read |
-| 413 | the body is over `NENO_MAX_BODY` |
-| 414 | the path and query are over `NENO_MAX_URL` |
-| 431 | the headers are over `NENO_MAX_HEADER_BYTES` or `NENO_MAX_HEADERS` |
+| 408 | the request took longer than 30 seconds from its first byte to arrive |
+| 413 | the body is over 1,048,576 bytes |
+| 414 | the path and query are over 2,046 bytes |
+| 431 | the headers are over 16,383 bytes, or there are more than 128 headers |
 | 422 | `hash` is given a password longer than `NENO_MAX_PASSWORD` ("the password is too long") |
 | 501 | a request body sent in chunks |

@@ -1,0 +1,819 @@
+# The chess engine of examples/chess, written entirely in Neno.
+#
+# Squares: a 10 by 12 board of 120 bytes. Rank 1 file a is 21, rank 1 file h is 28, rank 8 file a is 91,
+# rank 8 file h is 98. Every square outside the 8 by 8 board holds 16, so a step off the board is seen.
+# Pieces: 0 empty, white 1 to 6 (pawn, knight, bishop, rook, queen, king), black 9 to 14 (the same plus 8).
+# Moves: 4 bytes each (from square, to square, flag, score for ordering). Flags: 0 plain, 1 pawn two steps,
+# 2 en passant, 3 castle short, 4 castle long, 5 pawn promotes to a queen.
+# State bytes: 0 to 3 rights (white short, white long, black short, black long), 4 en passant square (0 none),
+# 5 side to move (0 white, 1 black), 6 white king square, 7 black king square, 8 to 10 the move the search chose.
+
+make a buffer of 120 bytes as board
+make a buffer of 16 bytes as state
+make a buffer of 8192 bytes as moves
+make a buffer of 160 bytes as hist
+make a buffer of 100 bytes as outbuf
+make a buffer of 1400 bytes as listbuf
+
+remember ".PNBRQK..pnbrqk." as letters
+remember "13:>NRY[;<=EGOPQ" as steps
+remember ";=OQ<EGP" as rays
+remember "*@ARz " as worth
+
+# One table of 64 digits for each piece, rank 1 first. A digit d stands for 5 times (d minus 4) centipawns.
+remember "444444444444444453244235444884445569965566799766999999994444444412333321234444323455554334566543345665433455554323444432123333213333333334444443345555433456654334566543345555433444444333333333444554443444444334444443344444433444444334444443566666654444444434444443444444444445544444455444444554444444444444444444344444435534435554444445344444432333333222222222222222222222222222222222" as tables
+
+define "chess.attacked" taking sq and side
+  # 1 when a piece of the side (0 white, 1 black) attacks the square
+  calculate the side times 8 as sh
+  if the side is 0
+    calculate the sq minus 9 as t
+    if the byte at the t of board is 1, give back 1
+    calculate the sq minus 11 as t
+    if the byte at the t of board is 1, give back 1
+  otherwise
+    calculate the sq plus 9 as t
+    if the byte at the t of board is 9, give back 1
+    calculate the sq plus 11 as t
+    if the byte at the t of board is 9, give back 1
+  calculate the sh plus 2 as kn
+  calculate the sh plus 6 as kg
+  for each k from 0 to 7
+    calculate the byte at the k of steps minus 70 as d
+    calculate the sq plus the d as t
+    if the byte at the t of board is the kn, give back 1
+  for each k from 8 to 15
+    calculate the byte at the k of steps minus 70 as d
+    calculate the sq plus the d as t
+    if the byte at the t of board is the kg, give back 1
+  calculate the sh plus 3 as bs
+  calculate the sh plus 4 as rk
+  calculate the sh plus 5 as qn
+  for each k from 0 to 3
+    calculate the byte at the k of rays minus 70 as d
+    remember the sq as t
+    remember 1 as going
+    repeat while the going is 1
+      calculate the t plus the d as t
+      remember the byte at the t of board as p
+      if the p is not 0
+        remember 0 as going
+        if the p is the bs, give back 1
+        if the p is the qn, give back 1
+  for each k from 4 to 7
+    calculate the byte at the k of rays minus 70 as d
+    remember the sq as t
+    remember 1 as going
+    repeat while the going is 1
+      calculate the t plus the d as t
+      remember the byte at the t of board as p
+      if the p is not 0
+        remember 0 as going
+        if the p is the rk, give back 1
+        if the p is the qn, give back 1
+  give back 0
+
+define "chess.touch" taking sq
+  # a move from or to this square can take castling rights away
+  if the sq is 21, put the byte 0 at 1 of state
+  if the sq is 28, put the byte 0 at 0 of state
+  if the sq is 91, put the byte 0 at 3 of state
+  if the sq is 98, put the byte 0 at 2 of state
+  if the sq is 25
+    put the byte 0 at 0 of state
+    put the byte 0 at 1 of state
+  if the sq is 95
+    put the byte 0 at 2 of state
+    put the byte 0 at 3 of state
+  give back 0
+
+define "chess.add" taking base, cnt, src, dst and flag
+  # writes one move into the list and gives back the new count
+  calculate the cnt times 4 as w
+  calculate the w plus the base as w
+  put the byte the src at the w of moves
+  calculate the w plus 1 as w1
+  put the byte the dst at the w1 of moves
+  calculate the w plus 2 as w2
+  put the byte the flag at the w2 of moves
+  remember the byte at the dst of board as vic
+  if the vic is more than 8, calculate the vic minus 8 as vic
+  calculate the vic times 8 as sc
+  if the flag is 2, remember 14 as sc
+  if the flag is 5, calculate the sc plus 40 as sc
+  calculate the w plus 3 as w3
+  put the byte the sc at the w3 of moves
+  calculate the cnt plus 1 as cnt
+  give back the cnt
+
+define "chess.promo" taking dst and side
+  if the side is 0
+    if the dst is more than 90, give back 5
+  otherwise
+    if the dst is less than 29, give back 5
+  give back 0
+
+define "chess.genpawn" taking base, cnt, sq and side
+  if the side is 0
+    remember 10 as fw
+    remember 9 as elo
+    remember 14 as ehi
+    remember 31 as lo
+    remember 38 as hi
+  otherwise
+    calculate 0 minus 10 as fw
+    remember 1 as elo
+    remember 6 as ehi
+    remember 81 as lo
+    remember 88 as hi
+  calculate the sq plus the fw as dst
+  if the byte at the dst of board is 0
+    do "chess.promo" with the dst and the side as fl
+    do "chess.add" with the base, the cnt, the sq, the dst and the fl as cnt
+    if the sq is at least the lo
+      if the sq is at most the hi
+        calculate the dst plus the fw as dst2
+        if the byte at the dst2 of board is 0
+          do "chess.add" with the base, the cnt, the sq, the dst2 and 1 as cnt
+  for each k from 0 to 1
+    calculate the fw minus 1 as dst
+    calculate the dst plus the sq as dst
+    calculate the dst plus the k as dst
+    calculate the dst plus the k as dst
+    remember the byte at the dst of board as p
+    if the p is at least the elo
+      if the p is at most the ehi
+        do "chess.promo" with the dst and the side as fl
+        do "chess.add" with the base, the cnt, the sq, the dst and the fl as cnt
+    if the p is 0
+      if the byte at 4 of state is the dst
+        do "chess.add" with the base, the cnt, the sq, the dst and 2 as cnt
+  give back the cnt
+
+define "chess.genstep" taking base, cnt, sq, lo and hi
+  # knight steps are 0 to 7 of the table, king steps are 8 to 15
+  remember the byte at 5 of state as side
+  calculate the side times 8 as sh
+  calculate 9 minus the sh as elo
+  calculate the elo plus 5 as ehi
+  for each k from the lo to the hi
+    calculate the byte at the k of steps minus 70 as d
+    calculate the sq plus the d as dst
+    remember the byte at the dst of board as p
+    if the p is 0
+      do "chess.add" with the base, the cnt, the sq, the dst and 0 as cnt
+    if the p is at least the elo
+      if the p is at most the ehi
+        do "chess.add" with the base, the cnt, the sq, the dst and 0 as cnt
+  give back the cnt
+
+define "chess.genslide" taking base, cnt, sq, lo and hi
+  # directions 0 to 3 of the rays table are diagonals, 4 to 7 are straight lines
+  remember the byte at 5 of state as side
+  calculate the side times 8 as sh
+  calculate 9 minus the sh as elo
+  calculate the elo plus 5 as ehi
+  for each k from the lo to the hi
+    calculate the byte at the k of rays minus 70 as d
+    remember the sq as dst
+    remember 1 as going
+    repeat while the going is 1
+      calculate the dst plus the d as dst
+      remember the byte at the dst of board as p
+      if the p is 0
+        do "chess.add" with the base, the cnt, the sq, the dst and 0 as cnt
+      otherwise
+        remember 0 as going
+        if the p is at least the elo
+          if the p is at most the ehi
+            do "chess.add" with the base, the cnt, the sq, the dst and 0 as cnt
+  give back the cnt
+
+define "chess.gencastle" taking base, cnt and side
+  calculate the side times 70 as kb
+  calculate the kb plus 25 as ksq
+  calculate the side times 8 as sh
+  calculate the sh plus 6 as own
+  if the byte at the ksq of board is not the own, give back the cnt
+  calculate 1 minus the side as foe
+  do "chess.attacked" with the ksq and the foe as chk
+  if the chk is 1, give back the cnt
+  calculate the sh plus 4 as rook
+  calculate the side times 2 as ri
+  calculate the ksq plus 1 as s1
+  calculate the ksq plus 2 as s2
+  calculate the ksq plus 3 as s3
+  remember 1 as ok
+  if the byte at the ri of state is not 1, remember 0 as ok
+  if the byte at the s1 of board is not 0, remember 0 as ok
+  if the byte at the s2 of board is not 0, remember 0 as ok
+  if the byte at the s3 of board is not the rook, remember 0 as ok
+  if the ok is 1
+    do "chess.attacked" with the s1 and the foe as chk
+    if the chk is 1, remember 0 as ok
+  if the ok is 1
+    do "chess.add" with the base, the cnt, the ksq, the s2 and 3 as cnt
+  calculate the ri plus 1 as ri
+  calculate the ksq minus 1 as s1
+  calculate the ksq minus 2 as s2
+  calculate the ksq minus 3 as s3
+  calculate the ksq minus 4 as s4
+  remember 1 as ok
+  if the byte at the ri of state is not 1, remember 0 as ok
+  if the byte at the s1 of board is not 0, remember 0 as ok
+  if the byte at the s2 of board is not 0, remember 0 as ok
+  if the byte at the s3 of board is not 0, remember 0 as ok
+  if the byte at the s4 of board is not the rook, remember 0 as ok
+  if the ok is 1
+    do "chess.attacked" with the s1 and the foe as chk
+    if the chk is 1, remember 0 as ok
+  if the ok is 1
+    do "chess.add" with the base, the cnt, the ksq, the s2 and 4 as cnt
+  give back the cnt
+
+define "chess.gen" taking ply
+  # every move that follows the rules of the pieces, in the list of this ply; gives back how many
+  calculate the ply times 1024 as base
+  remember 0 as cnt
+  remember the byte at 5 of state as side
+  calculate the side times 8 as sh
+  calculate the sh plus 1 as olo
+  calculate the sh plus 6 as ohi
+  for each sq from 21 to 98
+    remember the byte at the sq of board as p
+    if the p is at least the olo
+      if the p is at most the ohi
+        calculate the p minus the sh as kind
+        if the kind is 1
+          do "chess.genpawn" with the base, the cnt, the sq and the side as cnt
+        if the kind is 2
+          do "chess.genstep" with the base, the cnt, the sq, 0 and 7 as cnt
+        if the kind is 3
+          do "chess.genslide" with the base, the cnt, the sq, 0 and 3 as cnt
+        if the kind is 4
+          do "chess.genslide" with the base, the cnt, the sq, 4 and 7 as cnt
+        if the kind is 5
+          do "chess.genslide" with the base, the cnt, the sq, 0 and 7 as cnt
+        if the kind is 6
+          do "chess.genstep" with the base, the cnt, the sq, 8 and 15 as cnt
+  do "chess.gencastle" with the base, the cnt and the side as cnt
+  give back the cnt
+
+define "chess.make" taking ply, src, dst and flag
+  calculate the ply times 8 as h
+  remember the byte at the src of board as p
+  remember the byte at the dst of board as cap
+  put the byte the cap at the h of hist
+  remember the byte at 4 of state as v
+  calculate the h plus 1 as hi
+  put the byte the v at the hi of hist
+  for each k from 0 to 3
+    remember the byte at the k of state as v
+    calculate the h plus 2 as hi
+    calculate the hi plus the k as hi
+    put the byte the v at the hi of hist
+  calculate the h plus 6 as hi
+  put the byte the p at the hi of hist
+  put the byte the p at the dst of board
+  put the byte 0 at the src of board
+  put the byte 0 at 4 of state
+  if the flag is 1
+    if the p is 1
+      calculate the src plus 10 as ep
+    otherwise
+      calculate the src minus 10 as ep
+    put the byte the ep at 4 of state
+  if the flag is 2
+    if the p is 1
+      calculate the dst minus 10 as cs
+    otherwise
+      calculate the dst plus 10 as cs
+    put the byte 0 at the cs of board
+  if the flag is 3
+    calculate the src plus 3 as rf
+    calculate the src plus 1 as rt
+    remember the byte at the rf of board as r
+    put the byte the r at the rt of board
+    put the byte 0 at the rf of board
+  if the flag is 4
+    calculate the src minus 4 as rf
+    calculate the src minus 1 as rt
+    remember the byte at the rf of board as r
+    put the byte the r at the rt of board
+    put the byte 0 at the rf of board
+  if the flag is 5
+    calculate the p plus 4 as q
+    put the byte the q at the dst of board
+  if the p is 6, put the byte the dst at 6 of state
+  if the p is 14, put the byte the dst at 7 of state
+  do "chess.touch" with the src as z
+  do "chess.touch" with the dst as z
+  remember the byte at 5 of state as side
+  calculate 1 minus the side as side
+  put the byte the side at 5 of state
+  give back 0
+
+define "chess.unmake" taking ply, src, dst and flag
+  calculate the ply times 8 as h
+  calculate the h plus 6 as hi
+  remember the byte at the hi of hist as p
+  remember the byte at the h of hist as cap
+  put the byte the p at the src of board
+  put the byte the cap at the dst of board
+  calculate the h plus 1 as hi
+  remember the byte at the hi of hist as v
+  put the byte the v at 4 of state
+  for each k from 0 to 3
+    calculate the h plus 2 as hi
+    calculate the hi plus the k as hi
+    remember the byte at the hi of hist as v
+    put the byte the v at the k of state
+  if the flag is 2
+    if the p is 1
+      calculate the dst minus 10 as cs
+      put the byte 9 at the cs of board
+    otherwise
+      calculate the dst plus 10 as cs
+      put the byte 1 at the cs of board
+  if the flag is 3
+    calculate the src plus 3 as rf
+    calculate the src plus 1 as rt
+    remember the byte at the rt of board as r
+    put the byte the r at the rf of board
+    put the byte 0 at the rt of board
+  if the flag is 4
+    calculate the src minus 4 as rf
+    calculate the src minus 1 as rt
+    remember the byte at the rt of board as r
+    put the byte the r at the rf of board
+    put the byte 0 at the rt of board
+  if the p is 6, put the byte the src at 6 of state
+  if the p is 14, put the byte the src at 7 of state
+  remember the byte at 5 of state as side
+  calculate 1 minus the side as side
+  put the byte the side at 5 of state
+  give back 0
+
+define "chess.illegal" taking z
+  # after a move: 1 when the side that just moved left its own king attacked
+  remember the byte at 5 of state as stm
+  calculate 1 minus the stm as mv
+  calculate 6 plus the mv as ki
+  remember the byte at the ki of state as ksq
+  do "chess.attacked" with the ksq and the stm as chk
+  give back the chk
+
+define "chess.perft" taking ply and depth
+  if the depth is 0, give back 1
+  do "chess.gen" with the ply as cnt
+  calculate the ply times 1024 as base
+  remember 0 as total
+  remember 0 as i
+  repeat while the i is less than the cnt
+    calculate the i times 4 as w
+    calculate the w plus the base as w
+    calculate the w plus 1 as w1
+    calculate the w plus 2 as w2
+    remember the byte at the w of moves as src
+    remember the byte at the w1 of moves as dst
+    remember the byte at the w2 of moves as fl
+    do "chess.make" with the ply, the src, the dst and the fl as z
+    do "chess.illegal" with 0 as bad
+    if the bad is 0
+      calculate the ply plus 1 as np
+      calculate the depth minus 1 as nd
+      do "chess.perft" with the np and the nd as sub
+      calculate the total plus the sub as total
+    do "chess.unmake" with the ply, the src, the dst and the fl as z
+    calculate the i plus 1 as i
+  give back the total
+
+define "chess.setfen" taking fen
+  # sets up the position from a FEN text; gives back 1 when it is a usable position, else 0
+  for each i from 0 to 119
+    put the byte 16 at the i of board
+  for each r from 0 to 7
+    for each f from 0 to 7
+      calculate the r times 10 as sq
+      calculate the sq plus 21 as sq
+      calculate the sq plus the f as sq
+      put the byte 0 at the sq of board
+  for each i from 0 to 15
+    put the byte 0 at the i of state
+  remember the length of the fen as len
+  if the len is more than 90, give back 0
+  remember 0 as pos
+  remember 7 as rk
+  remember 0 as fl
+  remember 1 as going
+  remember 1 as good
+  repeat while the going is 1
+    if the pos is at least the len
+      remember 0 as going
+      remember 0 as good
+    otherwise
+      remember the byte at the pos of fen as c
+      calculate the pos plus 1 as pos
+      if the c is 32, remember 0 as going
+      if the c is 47
+        calculate the rk minus 1 as rk
+        remember 0 as fl
+      if the c is at least 49
+        if the c is at most 56
+          calculate the c minus 48 as n
+          calculate the fl plus the n as fl
+      do "chess.letter" with the c as code
+      if the code is not 0
+        if the rk is less than 0, remember 0 as good
+        if the fl is more than 7, remember 0 as good
+        if the rk is more than 7, remember 0 as good
+        if the good is 1
+          calculate the rk times 10 as sq
+          calculate the sq plus 21 as sq
+          calculate the sq plus the fl as sq
+          put the byte the code at the sq of board
+          if the code is 1
+            if the rk is 0, remember 0 as good
+            if the rk is 7, remember 0 as good
+          if the code is 9
+            if the rk is 0, remember 0 as good
+            if the rk is 7, remember 0 as good
+          if the code is 6
+            put the byte the sq at 6 of state
+          if the code is 14
+            put the byte the sq at 7 of state
+        calculate the fl plus 1 as fl
+  if the good is 0, give back 0
+  if the byte at 6 of state is 0, give back 0
+  if the byte at 7 of state is 0, give back 0
+  # side to move
+  if the pos is at least the len, give back 0
+  remember the byte at the pos of fen as c
+  calculate the pos plus 2 as pos
+  if the c is 98, put the byte 1 at 5 of state
+  # castling rights
+  remember 1 as going
+  repeat while the going is 1
+    if the pos is at least the len
+      remember 0 as going
+    otherwise
+      remember the byte at the pos of fen as c
+      calculate the pos plus 1 as pos
+      if the c is 32, remember 0 as going
+      if the c is 75
+        if the byte at 25 of board is 6
+          if the byte at 28 of board is 4, put the byte 1 at 0 of state
+      if the c is 81
+        if the byte at 25 of board is 6
+          if the byte at 21 of board is 4, put the byte 1 at 1 of state
+      if the c is 107
+        if the byte at 95 of board is 14
+          if the byte at 98 of board is 12, put the byte 1 at 2 of state
+      if the c is 113
+        if the byte at 95 of board is 14
+          if the byte at 91 of board is 12, put the byte 1 at 3 of state
+  # en passant square
+  calculate the pos plus 1 as p1
+  if the p1 is less than the len
+    remember the byte at the pos of fen as c
+    if the c is at least 97
+      if the c is at most 104
+        remember the byte at the p1 of fen as rch
+        calculate the rch minus 49 as rr
+        calculate the c minus 97 as ff
+        calculate the rr times 10 as ep
+        calculate the ep plus 21 as ep
+        calculate the ep plus the ff as ep
+        remember the byte at 5 of state as side
+        if the side is 0
+          if the rr is 5
+            if the byte at the ep of board is 0
+              calculate the ep minus 10 as cs
+              if the byte at the cs of board is 9, put the byte the ep at 4 of state
+        if the side is 1
+          if the rr is 2
+            if the byte at the ep of board is 0
+              calculate the ep plus 10 as cs
+              if the byte at the cs of board is 1, put the byte the ep at 4 of state
+  # the side that is not to move must not be in check
+  remember the byte at 5 of state as side
+  calculate 1 minus the side as foe
+  calculate 6 plus the foe as ki
+  remember the byte at the ki of state as ksq
+  do "chess.attacked" with the ksq and the side as chk
+  if the chk is 1, give back 0
+  give back 1
+
+define "chess.letter" taking c
+  # the piece code of a FEN letter, or 0
+  for each j from 1 to 14
+    if the byte at the j of letters is the c
+      if the j is not 7
+        if the j is not 8, give back the j
+  give back 0
+
+define "chess.eval" taking z
+  # material plus piece-square tables, in centipawns, for the side to move
+  remember 0 as sc
+  for each r from 0 to 7
+    for each f from 0 to 7
+      calculate the r times 10 as sq
+      calculate the sq plus 21 as sq
+      calculate the sq plus the f as sq
+      remember the byte at the sq of board as p
+      if the p is not 0
+        if the p is less than 9
+          remember the p as t
+          calculate the r times 8 as ti
+        otherwise
+          calculate the p minus 8 as t
+          calculate 7 minus the r as mr
+          calculate the mr times 8 as ti
+        calculate the ti plus the f as ti
+        calculate the t minus 1 as t1
+        calculate the t1 times 64 as tb
+        calculate the tb plus the ti as ti
+        remember the byte at the ti of tables as d
+        calculate the d minus 52 as d
+        calculate the d times 5 as d
+        remember the byte at the t1 of worth as m
+        calculate the m minus 32 as m
+        calculate the m times 10 as m
+        calculate the m plus the d as v
+        if the p is less than 9
+          calculate the sc plus the v as sc
+        otherwise
+          calculate the sc minus the v as sc
+  remember the byte at 5 of state as side
+  if the side is 1, calculate 0 minus the sc as sc
+  give back the sc
+
+define "chess.pick" taking base, i and cnt
+  # moves the best scored move of the rest of the list to place i
+  calculate the i times 4 as wi
+  calculate the wi plus the base as wi
+  calculate the wi plus 3 as ws
+  remember the byte at the ws of moves as bs
+  remember the i as bj
+  calculate the i plus 1 as j
+  repeat while the j is less than the cnt
+    calculate the j times 4 as wj
+    calculate the wj plus the base as wj
+    calculate the wj plus 3 as ws
+    remember the byte at the ws of moves as s
+    if the s is more than the bs
+      remember the s as bs
+      remember the j as bj
+    calculate the j plus 1 as j
+  if the bj is not the i
+    calculate the bj times 4 as wj
+    calculate the wj plus the base as wj
+    for each k from 0 to 3
+      calculate the wi plus the k as a1
+      calculate the wj plus the k as a2
+      remember the byte at the a1 of moves as v1
+      remember the byte at the a2 of moves as v2
+      put the byte the v2 at the a1 of moves
+      put the byte the v1 at the a2 of moves
+  give back 0
+
+define "chess.incheck" taking z
+  # 1 when the side to move is in check
+  remember the byte at 5 of state as side
+  calculate 6 plus the side as ki
+  remember the byte at the ki of state as ksq
+  calculate 1 minus the side as foe
+  do "chess.attacked" with the ksq and the foe as chk
+  give back the chk
+
+define "chess.search" taking ply, depth, alpha and beta
+  # alpha beta search in the negamax form; the score is for the side to move
+  if the depth is 0
+    do "chess.eval" with 0 as sc
+    give back the sc
+  do "chess.gen" with the ply as cnt
+  calculate the ply times 1024 as base
+  calculate 0 minus 32000 as best
+  remember 0 as legal
+  remember 0 as i
+  repeat while the i is less than the cnt
+    do "chess.pick" with the base, the i and the cnt as z
+    calculate the i times 4 as w
+    calculate the w plus the base as w
+    calculate the w plus 1 as w1
+    calculate the w plus 2 as w2
+    remember the byte at the w of moves as src
+    remember the byte at the w1 of moves as dst
+    remember the byte at the w2 of moves as fl
+    do "chess.make" with the ply, the src, the dst and the fl as z
+    do "chess.illegal" with 0 as bad
+    if the bad is 0
+      calculate the legal plus 1 as legal
+      calculate the ply plus 1 as np
+      calculate the depth minus 1 as nd
+      calculate 0 minus the beta as na
+      calculate 0 minus the alpha as nb
+      do "chess.search" with the np, the nd, the na and the nb as sc
+      calculate 0 minus the sc as sc
+      if the sc is more than the best
+        remember the sc as best
+        if the ply is 0
+          put the byte the src at 8 of state
+          put the byte the dst at 9 of state
+          put the byte the fl at 10 of state
+        if the sc is more than the alpha, remember the sc as alpha
+        if the alpha is at least the beta, remember the cnt as i
+    do "chess.unmake" with the ply, the src, the dst and the fl as z
+    calculate the i plus 1 as i
+  if the legal is 0
+    do "chess.incheck" with 0 as chk
+    remember 0 as best
+    if the chk is 1
+      calculate the ply minus 30000 as best
+  give back the best
+
+define "chess.think" taking depth
+  # searches the position and leaves the chosen move in the state bytes 8 to 10 (8 is 0 when there is none)
+  put the byte 0 at 8 of state
+  calculate 0 minus 32000 as lo
+  do "chess.search" with 0, the depth, the lo and 32000 as sc
+  give back the sc
+
+define "chess.status" taking z
+  # 0 playing, 1 check, 2 checkmate, 3 stalemate, for the side to move
+  do "chess.gen" with 0 as cnt
+  remember 0 as legal
+  remember 0 as i
+  repeat while the i is less than the cnt
+    calculate the i times 4 as w
+    calculate the w plus 1 as w1
+    calculate the w plus 2 as w2
+    remember the byte at the w of moves as src
+    remember the byte at the w1 of moves as dst
+    remember the byte at the w2 of moves as fl
+    do "chess.make" with 0, the src, the dst and the fl as z
+    do "chess.illegal" with 0 as bad
+    if the bad is 0, calculate the legal plus 1 as legal
+    do "chess.unmake" with 0, the src, the dst and the fl as z
+    calculate the i plus 1 as i
+  do "chess.incheck" with 0 as chk
+  if the legal is 0
+    if the chk is 1, give back 2
+    give back 3
+  give back the chk
+
+define "chess.parsesq" taking txt and pos
+  # the square of a name such as e4 in the text, or 0
+  calculate the pos plus 1 as p1
+  remember the byte at the pos of txt as f
+  remember the byte at the p1 of txt as r
+  if the f is less than 97, give back 0
+  if the f is more than 104, give back 0
+  if the r is less than 49, give back 0
+  if the r is more than 56, give back 0
+  calculate the r minus 49 as rr
+  calculate the rr times 10 as sq
+  calculate the sq plus 21 as sq
+  calculate the f minus 97 as ff
+  calculate the sq plus the ff as sq
+  give back the sq
+
+define "chess.find" taking src and dst
+  # the flag of the legal move from src to dst (0 to 5), or 99 when there is no such legal move
+  do "chess.gen" with 0 as cnt
+  remember 99 as found
+  remember 0 as i
+  repeat while the i is less than the cnt
+    calculate the i times 4 as w
+    calculate the w plus 1 as w1
+    calculate the w plus 2 as w2
+    remember the byte at the w of moves as s
+    remember the byte at the w1 of moves as d
+    remember the byte at the w2 of moves as fl
+    if the s is the src
+      if the d is the dst
+        do "chess.make" with 0, the s, the d and the fl as z
+        do "chess.illegal" with 0 as bad
+        do "chess.unmake" with 0, the s, the d and the fl as z
+        if the bad is 0, remember the fl as found
+    calculate the i plus 1 as i
+  give back the found
+
+define "chess.apply" taking src, dst and flag
+  do "chess.make" with 0, the src, the dst and the flag as z
+  give back 0
+
+define "chess.sqname" taking sq and pos
+  calculate the sq minus 21 as t
+  calculate the t remainder 10 as f
+  calculate the t minus the f as t
+  calculate the t divided by 10 as r
+  calculate the f plus 97 as f
+  calculate the r plus 49 as r
+  put the byte the f at the pos of listbuf
+  calculate the pos plus 1 as pos
+  put the byte the r at the pos of listbuf
+  calculate the pos plus 1 as pos
+  give back the pos
+
+define "chess.movetext" taking src, dst, flag and pos
+  # writes a move such as e2e4 (e7e8q for a promotion) into listbuf at pos and gives back the next place
+  do "chess.sqname" with the src and the pos as pos
+  do "chess.sqname" with the dst and the pos as pos
+  if the flag is 5
+    put the byte 113 at the pos of listbuf
+    calculate the pos plus 1 as pos
+  give back the pos
+
+define "chess.legaltext" taking z
+  # every legal move of the position as text, one space after each; gives back the length
+  do "chess.gen" with 0 as cnt
+  remember 0 as pos
+  remember 0 as i
+  repeat while the i is less than the cnt
+    calculate the i times 4 as w
+    calculate the w plus 1 as w1
+    calculate the w plus 2 as w2
+    remember the byte at the w of moves as src
+    remember the byte at the w1 of moves as dst
+    remember the byte at the w2 of moves as fl
+    do "chess.make" with 0, the src, the dst and the fl as z
+    do "chess.illegal" with 0 as bad
+    do "chess.unmake" with 0, the src, the dst and the fl as z
+    if the bad is 0
+      do "chess.movetext" with the src, the dst, the fl and the pos as pos
+      put the byte 32 at the pos of listbuf
+      calculate the pos plus 1 as pos
+    calculate the i plus 1 as i
+  give back the pos
+
+define "chess.emit" taking pos and c
+  put the byte the c at the pos of outbuf
+  calculate the pos plus 1 as pos
+  give back the pos
+
+define "chess.getfen" taking z
+  # writes the position as a FEN into outbuf and gives back its length
+  remember 0 as pos
+  for each rr from 0 to 7
+    calculate 7 minus the rr as rk
+    remember 0 as gap
+    for each f from 0 to 7
+      calculate the rk times 10 as sq
+      calculate the sq plus 21 as sq
+      calculate the sq plus the f as sq
+      remember the byte at the sq of board as p
+      if the p is 0
+        calculate the gap plus 1 as gap
+      otherwise
+        if the gap is more than 0
+          calculate the gap plus 48 as c
+          do "chess.emit" with the pos and the c as pos
+          remember 0 as gap
+        remember the byte at the p of letters as c
+        do "chess.emit" with the pos and the c as pos
+    if the gap is more than 0
+      calculate the gap plus 48 as c
+      do "chess.emit" with the pos and the c as pos
+    if the rr is less than 7
+      do "chess.emit" with the pos and 47 as pos
+  do "chess.emit" with the pos and 32 as pos
+  remember the byte at 5 of state as side
+  if the side is 0
+    do "chess.emit" with the pos and 119 as pos
+  otherwise
+    do "chess.emit" with the pos and 98 as pos
+  do "chess.emit" with the pos and 32 as pos
+  remember 0 as any
+  if the byte at 0 of state is 1
+    do "chess.emit" with the pos and 75 as pos
+    remember 1 as any
+  if the byte at 1 of state is 1
+    do "chess.emit" with the pos and 81 as pos
+    remember 1 as any
+  if the byte at 2 of state is 1
+    do "chess.emit" with the pos and 107 as pos
+    remember 1 as any
+  if the byte at 3 of state is 1
+    do "chess.emit" with the pos and 113 as pos
+    remember 1 as any
+  if the any is 0
+    do "chess.emit" with the pos and 45 as pos
+  do "chess.emit" with the pos and 32 as pos
+  remember the byte at 4 of state as ep
+  if the ep is 0
+    do "chess.emit" with the pos and 45 as pos
+  otherwise
+    calculate the ep minus 21 as t
+    calculate the t remainder 10 as f
+    calculate the t minus the f as t
+    calculate the t divided by 10 as r
+    calculate the f plus 97 as f
+    calculate the r plus 49 as r
+    do "chess.emit" with the pos and the f as pos
+    do "chess.emit" with the pos and the r as pos
+  do "chess.emit" with the pos and 32 as pos
+  do "chess.emit" with the pos and 48 as pos
+  do "chess.emit" with the pos and 32 as pos
+  do "chess.emit" with the pos and 49 as pos
+  give back the pos

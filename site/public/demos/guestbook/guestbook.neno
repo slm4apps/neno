@@ -1,0 +1,19 @@
+serve on port 8084
+
+there is a table entries with name, message, created as a time
+
+when someone GETs /api/entries
+  find all the entries in entries
+  sort the entries by id descending
+  reply with the entries as JSON
+
+when someone POSTs /api/entries
+  the body must have a name and a message
+  add it to entries
+  reply 201 with the new entry as JSON
+
+when someone DELETEs /api/entries/:id
+  find the entry in entries whose id is the id in the path
+  if there is none, reply 404 with "no such entry"
+  remove the entry
+  reply 204

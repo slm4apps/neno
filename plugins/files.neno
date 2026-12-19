@@ -1,0 +1,783 @@
+# files: look at, list, walk, rename, make and remove files and folders, written in Neno on system calls only.
+# It replaces what the Rust shell does with std::fs: the served folder walk of `serve the files in` (collect_files), the private temporary folder (link::fresh_dir), the atomic write
+# (cache::write_atomic), the project folder of `neno new`, and the modification time of `neno dev`. The notes it gives back are the same words as the Rust shell prints.
+# The numbers are Linux arm64 call numbers (newfstatat 79, getdents64 61, readlinkat 78, mkdirat 34, symlinkat 36, renameat 38, unlinkat 35, openat 56, fcntl 25): the linker puts the target's own in.
+# What differs per target is kept here: the stat record (mode, size and times sit at other offsets on Linux arm64, Linux x86 and macOS), the folder entry record, the flags (no follow, remove folder,
+# create) and the number that means "the current folder" (-100 on Linux, -2 on a Mac). A failed call gives back a number below 0 as the system does; a phrase that gives back a text gives the unset instead.
+# Phrases: "files.kind" fpath (0 nothing there, 1 file, 2 folder, 3 link, 4 other; a link is not followed), "files.exists", "files.size", "files.mtime" (seconds) and "files.mtime nanos" and "files.perm"
+# (these follow links), "files.list" folder (names, one per line, sorted by bytes, without . and ..), "files.walk" folder (every file below it as a relative path, one per line, sorted; dot names and links skipped),
+# "files.serve note" base and folder (the note the shell prints when the served folder is not allowed, else the unset), "files.served" base and folder (note-free list of the urls of the files, "/a/b.txt"),
+# "files.read" fpath, "files.realpath", "files.read link", "files.symlink" target and link, "files.rename" from and to, "files.mkdir" fpath and mode, "files.make folders" fpath, "files.remove file", "files.remove tree",
+# "files.write atomic" fpath, data and count, "files.private" prefix (a new folder of mode 0700 in the temporary folder), "files.project name" name (the note for a bad name, else the unset),
+# "files.new folder" parent and name (makes parent/name; gives back the note when the name is bad or taken, else the unset).
+use the system plugin
+use the args plugin
+use the bytes plugin
+
+make a buffer of 16 bytes as fl_st
+
+# 1 Linux arm64, 2 Linux x86, 3 macOS. Asked once.
+define "files.layout" taking unused
+  remember the byte at 0 of fl_st as known
+  if the known is more than 0, give back the known
+  do "args.mac" with 0 as mac
+  if the mac is 1
+    put the byte 3 at 0 of fl_st
+    give back 3
+  make a buffer of 256 bytes as sb
+  do "sys.cstring" with "/" as zroot
+  calculate 0 minus 100 as cwd
+  ask the system for call 79 with the cwd, the zroot, the sb and 0 as r
+  remember the byte at 17 of sb as hi
+  calculate the hi and bits 240 as top
+  if the top is 64
+    put the byte 1 at 0 of fl_st
+    give back 1
+  put the byte 2 at 0 of fl_st
+  give back 2
+
+# the number for "the current folder"
+define "files.cwd" taking unused
+  do "files.layout" with 0 as lay
+  calculate 0 minus 100 as cwd
+  if the lay is 3
+    calculate 0 minus 2 as cwd
+  give back the cwd
+
+# flags by number: 1 do not follow a link, 2 remove a folder, 3 open to write (create, empty it), 4 open to write a new file (create, must not exist)
+define "files.flag" taking which
+  do "files.layout" with 0 as lay
+  if the which is 1
+    if the lay is 3, give back 32
+    give back 256
+  if the which is 2
+    if the lay is 3, give back 128
+    give back 512
+  if the which is 3
+    if the lay is 3, give back 1537
+    give back 577
+  if the lay is 3, give back 2561
+  give back 193
+
+# the whole number of width bytes at pos of buf, least significant byte first
+define "files.get" taking buf, pos and width
+  remember 0 as v
+  remember the width as k
+  repeat while the k is more than 0
+    calculate the k minus 1 as k
+    calculate the pos plus the k as q
+    remember the byte at the q of buf as b
+    calculate the v times 256 as v
+    calculate the v plus the b as v
+  give back the v
+
+# the stat record of fpath (a link is followed when follow is 1), or the unset
+define "files.stat" taking fpath and follow
+  do "sys.cstring" with the fpath as zname
+  do "files.cwd" with 0 as cwd
+  make a buffer of 256 bytes as sb
+  remember 0 as flags
+  if the follow is 0
+    do "files.flag" with 1 as flags
+  ask the system for call 79 with the cwd, the zname, the sb and the flags as r
+  if the r is less than 0, give back the unset
+  give back the sb
+
+define "files.mode" taking sb
+  do "files.layout" with 0 as lay
+  if the lay is 3
+    do "files.get" with the sb, 4 and 2 as m
+    give back the m
+  if the lay is 2
+    do "files.get" with the sb, 24 and 4 as m
+    give back the m
+  do "files.get" with the sb, 16 and 4 as m
+  give back the m
+
+define "files.kind" taking fpath
+  do "files.stat" with the fpath and 0 as sb
+  if the sb is missing, give back 0
+  do "files.mode" with the sb as mode
+  calculate the mode and bits 61440 as t
+  if the t is 32768, give back 1
+  if the t is 16384, give back 2
+  if the t is 40960, give back 3
+  give back 4
+
+define "files.exists" taking fpath
+  do "files.kind" with the fpath as k
+  if the k is 0, give back 0
+  give back 1
+
+# permission bits (after following links), or the unset
+define "files.perm" taking fpath
+  do "files.stat" with the fpath and 1 as sb
+  if the sb is missing, give back the unset
+  do "files.mode" with the sb as mode
+  calculate the mode and bits 4095 as perm
+  give back the perm
+
+define "files.size" taking fpath
+  do "files.stat" with the fpath and 1 as sb
+  if the sb is missing, give back the unset
+  do "files.layout" with 0 as lay
+  if the lay is 3
+    do "files.get" with the sb, 96 and 8 as n
+    give back the n
+  do "files.get" with the sb, 48 and 8 as n
+  give back the n
+
+# modification time in whole seconds since 1970 (links followed), or the unset
+define "files.mtime" taking fpath
+  do "files.stat" with the fpath and 1 as sb
+  if the sb is missing, give back the unset
+  do "files.layout" with 0 as lay
+  if the lay is 3
+    do "files.get" with the sb, 48 and 8 as t
+    give back the t
+  do "files.get" with the sb, 88 and 8 as t
+  give back the t
+
+# the nanoseconds that go with it
+define "files.mtime nanos" taking fpath
+  do "files.stat" with the fpath and 1 as sb
+  if the sb is missing, give back the unset
+  do "files.layout" with 0 as lay
+  if the lay is 3
+    do "files.get" with the sb, 56 and 8 as t
+    give back the t
+  do "files.get" with the sb, 96 and 8 as t
+  give back the t
+
+# the text and a zero byte added to the end of the used bytes of buf; gives back the new buffer (the caller adds the length plus 1 to its count)
+define "files.add record" taking buf, used and text
+  remember the length of the text as tlen
+  calculate the used plus the tlen as total
+  calculate the total plus 1 as total
+  make a buffer of the total bytes as grown
+  if the used is more than 0
+    copy the used bytes from 0 of buf to 0 of grown
+  if the tlen is more than 0
+    copy the tlen bytes from 0 of text to the used of grown
+  calculate the total minus 1 as zpos
+  put the byte 0 at the zpos of grown
+  give back the grown
+
+# 1 when the zero ended record of left at lpos sorts before the one of right at rpos (by bytes; a shorter record before a longer one that starts the same)
+define "files.less" taking left, lpos, right and rpos
+  remember the lpos as i
+  remember the rpos as j
+  remember 1 as going
+  remember 0 as answer
+  repeat while the going is 1
+    remember the byte at the i of left as a
+    remember the byte at the j of right as b
+    if the a is the b
+      if the a is 0
+        calculate 0 plus 0 as going
+      otherwise
+        calculate the i plus 1 as i
+        calculate the j plus 1 as j
+    otherwise
+      calculate 0 plus 0 as going
+      if the a is less than the b
+        remember 1 as answer
+  give back the answer
+
+# the offset of the zero byte that ends the record at pos
+define "files.record end" taking buf and pos
+  remember the pos as e
+  remember 1 as going
+  repeat while the going is 1
+    remember the byte at the e of buf as c
+    if the c is 0
+      calculate 0 plus 0 as going
+    otherwise
+      calculate the e plus 1 as e
+  give back the e
+
+# the zero ended records of blob (total bytes), sorted by bytes, as lines that each end with a newline
+define "files.sorted" taking blob and total
+  make a buffer of the total bytes as sorted
+  remember 0 as outlen
+  remember 0 as pos
+  repeat while the pos is less than the total
+    do "files.record end" with the blob and the pos as e
+    calculate the e plus 1 as nxt
+    calculate the nxt minus the pos as rlen
+    remember 0 as q
+    remember 1 as seeking
+    repeat while the seeking is 1
+      if the q is the outlen
+        calculate 0 plus 0 as seeking
+      otherwise
+        do "files.less" with the blob, the pos, the sorted and the q as before
+        if the before is 1
+          calculate 0 plus 0 as seeking
+        otherwise
+          do "files.record end" with the sorted and the q as qe
+          calculate the qe plus 1 as q
+    make a buffer of the total bytes as grown
+    if the q is more than 0
+      copy the q bytes from 0 of sorted to 0 of grown
+    copy the rlen bytes from the pos of blob to the q of grown
+    calculate the outlen minus the q as tail
+    if the tail is more than 0
+      calculate the q plus the rlen as dest
+      copy the tail bytes from the q of sorted to the dest of grown
+    remember the grown as sorted
+    calculate the outlen plus the rlen as outlen
+    calculate the nxt plus 0 as pos
+  if the outlen is 0
+    make a buffer of 0 bytes as nothing
+    give back the nothing
+  calculate the outlen minus 1 as lastz
+  for each k from 0 to the lastz
+    if the byte at the k of sorted is 0
+      put the byte 10 at the k of sorted
+  make a buffer of the outlen bytes as exact
+  copy the outlen bytes from 0 of sorted to 0 of exact
+  give back the exact
+
+# the names in a folder, one per line, sorted, without . and ..; the unset when the folder cannot be opened
+define "files.list" taking folder
+  do "sys.cstring" with the folder as zname
+  do "files.cwd" with 0 as cwd
+  ask the system for call 56 with the cwd, the zname, 0 and 0 as fd
+  if the fd is less than 0, give back the unset
+  do "files.layout" with 0 as lay
+  remember 19 as nameoff
+  if the lay is 3
+    remember 21 as nameoff
+  make a buffer of 0 bytes as names
+  remember 0 as used
+  make a buffer of 32768 bytes as chunk
+  make a buffer of 16 bytes as base
+  remember 1 as going
+  repeat while the going is 1
+    ask the system for call 61 with the fd, the chunk, 32768 and the base as n
+    if the n is less than 1
+      calculate 0 plus 0 as going
+    otherwise
+      remember 0 as pos
+      repeat while the pos is less than the n
+        calculate the pos plus 16 as rl
+        do "files.get" with the chunk, the rl and 2 as reclen
+        calculate the pos plus the nameoff as ns
+        do "files.record end" with the chunk and the ns as ne
+        calculate the ne minus the ns as nlen
+        remember 1 as keep
+        if the nlen is 1
+          if the byte at the ns of chunk is 46
+            remember 0 as keep
+        if the nlen is 2
+          if the byte at the ns of chunk is 46
+            calculate the ns plus 1 as ns1
+            if the byte at the ns1 of chunk is 46
+              remember 0 as keep
+        if the nlen is 0
+          remember 0 as keep
+        if the keep is 1
+          do "part of" with the chunk, the ns and the ne as name
+          do "files.add record" with the names, the used and the name as grown
+          remember the grown as names
+          calculate the used plus the nlen as used
+          calculate the used plus 1 as used
+        calculate the pos plus the reclen as pos
+  ask the system for call 57 with the fd as z
+  do "files.sorted" with the names and the used as lines
+  give back the lines
+
+# left, a slash and right (just right when left is empty)
+define "files.join" taking left and right
+  if the length of the left is 0, give back the right
+  remember the length of the left as llen
+  calculate the llen minus 1 as lastl
+  if the byte at the lastl of left is 47
+    do "join of" with the left and the right as plain
+    give back the plain
+  do "join of" with the left and "/" as lslash
+  do "join of" with the lslash and the right as whole
+  give back the whole
+
+# the line number which of text (lines end with a newline), without the newline
+define "files.line" taking text and which
+  remember 0 as seen
+  remember 0 as startat
+  remember the length of the text as tlen
+  if the tlen is 0, give back the unset
+  calculate the tlen minus 1 as lastb
+  for each i from 0 to the lastb
+    if the byte at the i of text is 10
+      if the seen is the which
+        do "part of" with the text, the startat and the i as one
+        give back the one
+      calculate the seen plus 1 as seen
+      calculate the i plus 1 as startat
+  give back the unset
+
+# how many lines (newline ended) the text has
+define "files.lines" taking text
+  remember 0 as n
+  remember the length of the text as tlen
+  if the tlen is 0, give back 0
+  calculate the tlen minus 1 as lastb
+  for each i from 0 to the lastb
+    if the byte at the i of text is 10
+      calculate the n plus 1 as n
+  give back the n
+
+# every entry below root as relative paths. which 0: the files only, dot names and links left out, sorted, one per line. which 1: nothing is skipped; every file and link below root is removed
+# on the way and the folders come back, sorted (so a folder comes before what it holds), one per line
+define "files.scan" taking root and which
+  make a buffer of 0 bytes as found
+  remember 0 as fused
+  make a buffer of 0 bytes as empty
+  do "files.add record" with the empty, 0 and "" as todo
+  remember 1 as tused
+  repeat while the tused is more than 0
+    calculate the tused minus 1 as zpos
+    remember the zpos as sstart
+    remember 1 as seeking
+    repeat while the seeking is 1
+      if the sstart is 0
+        calculate 0 plus 0 as seeking
+      otherwise
+        calculate the sstart minus 1 as prev
+        if the byte at the prev of todo is 0
+          calculate 0 plus 0 as seeking
+        otherwise
+          remember the prev as sstart
+    do "part of" with the todo, the sstart and the zpos as rel
+    remember the sstart as tused
+    remember the length of the rel as rlen
+    remember the root as dirpath
+    if the rlen is more than 0
+      do "files.join" with the root and the rel as dirpath
+    do "files.list" with the dirpath as names
+    if the names is missing
+      remember 0 as count
+    otherwise
+      do "files.lines" with the names as count
+    if the count is more than 0
+      calculate the count minus 1 as lastn
+      for each n from 0 to the lastn
+        do "files.line" with the names and the n as entry
+        remember 1 as take
+        if the which is 0
+          if the byte at 0 of entry is 46
+            remember 0 as take
+        if the take is 1
+          do "files.join" with the rel and the entry as relname
+          do "files.join" with the root and the relname as full
+          remember the length of the relname as nlen
+          do "files.kind" with the full as kind
+          if the kind is 2
+            do "files.add record" with the todo, the tused and the relname as grown
+            remember the grown as todo
+            calculate the tused plus the nlen as tused
+            calculate the tused plus 1 as tused
+            if the which is 1
+              do "files.add record" with the found, the fused and the relname as fgrown
+              remember the fgrown as found
+              calculate the fused plus the nlen as fused
+              calculate the fused plus 1 as fused
+          otherwise
+            if the which is 1
+              do "sys.cstring" with the full as zfull
+              do "files.cwd" with 0 as cwd
+              ask the system for call 35 with the cwd, the zfull and 0 as z
+            if the which is 0
+              if the kind is 1
+                do "files.add record" with the found, the fused and the relname as fgrown
+                remember the fgrown as found
+                calculate the fused plus the nlen as fused
+                calculate the fused plus 1 as fused
+  do "files.sorted" with the found and the fused as lines
+  give back the lines
+
+define "files.walk" taking folder
+  do "files.scan" with the folder and 0 as lines
+  give back the lines
+
+# the text of a folder with a leading slash on each line: the urls of the files served
+define "files.urls" taking lines
+  remember the length of the lines as total
+  if the total is 0, give back ""
+  calculate the total plus 0 as count
+  do "files.lines" with the lines as nlines
+  calculate the total plus the nlines as size
+  make a buffer of the size bytes as out
+  remember 0 as at
+  put the byte 47 at 0 of out
+  remember 1 as at
+  calculate the total minus 1 as lastb
+  for each i from 0 to the lastb
+    remember the byte at the i of lines as c
+    put the byte the c at the at of out
+    calculate the at plus 1 as at
+    if the c is 10
+      if the i is less than the lastb
+        put the byte 47 at the at of out
+        calculate the at plus 1 as at
+  give back the out
+
+# the whole file at fpath (any place, no rule on the name), or the unset
+define "files.read" taking fpath
+  do "sys.cstring" with the fpath as zname
+  do "files.cwd" with 0 as cwd
+  ask the system for call 56 with the cwd, the zname, 0 and 0 as fd
+  if the fd is less than 0, give back the unset
+  make a buffer of 0 bytes as data
+  make a buffer of 65536 bytes as chunk
+  remember 0 as done
+  remember 1 as going
+  repeat while the going is 1
+    ask the system for call 63 with the fd, the chunk and 65536 as n
+    if the n is less than 1
+      calculate 0 plus 0 as going
+    otherwise
+      calculate the done plus the n as total
+      make a buffer of the total bytes as grown
+      if the done is more than 0
+        copy the done bytes from 0 of data to 0 of grown
+      copy the n bytes from 0 of chunk to the done of grown
+      remember the grown as data
+      calculate the total plus 0 as done
+  ask the system for call 57 with the fd as z
+  give back the data
+
+# the realpath of fpath (links resolved), or the unset when it is not there
+define "files.realpath" taking fpath
+  do "sys.cstring" with the fpath as zname
+  do "files.cwd" with 0 as cwd
+  ask the system for call 56 with the cwd, the zname, 0 and 0 as fd
+  if the fd is less than 0, give back the unset
+  do "files.layout" with 0 as lay
+  make a buffer of 1100 bytes as out
+  remember 0 as n
+  if the lay is 3
+    ask the system for call 25 with the fd, 50 and the out as r
+    if the r is less than 0
+      ask the system for call 57 with the fd as z
+      give back the unset
+    do "files.record end" with the out and 0 as e
+    remember the e as n
+  otherwise
+    join "/proc/self/fd/" and the fd as procname
+    do "sys.cstring" with the procname as zproc
+    ask the system for call 78 with the cwd, the zproc, the out and 1024 as got
+    if the got is less than 1
+      ask the system for call 57 with the fd as z
+      give back the unset
+    remember the got as n
+  ask the system for call 57 with the fd as z
+  do "part of" with the out, 0 and the n as whole
+  give back the whole
+
+# where the link fpath points (the text stored in it), or the unset
+define "files.read link" taking fpath
+  do "sys.cstring" with the fpath as zname
+  do "files.cwd" with 0 as cwd
+  make a buffer of 1100 bytes as out
+  ask the system for call 78 with the cwd, the zname, the out and 1024 as got
+  if the got is less than 0, give back the unset
+  do "part of" with the out, 0 and the got as whole
+  give back the whole
+
+define "files.symlink" taking target and link
+  do "sys.cstring" with the target as ztarget
+  do "sys.cstring" with the link as zlink
+  do "files.cwd" with 0 as cwd
+  ask the system for call 36 with the ztarget, the cwd and the zlink as r
+  give back the r
+
+define "files.rename" taking from and to
+  do "sys.cstring" with the from as zfrom
+  do "sys.cstring" with the to as zto
+  do "files.cwd" with 0 as cwd
+  ask the system for call 38 with the cwd, the zfrom, the cwd and the zto as r
+  give back the r
+
+define "files.mkdir" taking fpath and mode
+  do "sys.cstring" with the fpath as zname
+  do "files.cwd" with 0 as cwd
+  ask the system for call 34 with the cwd, the zname and the mode as r
+  give back the r
+
+# the folder and every folder above it that is missing (0 when it is there as a folder afterwards, else below 0)
+define "files.make folders" taking fpath
+  remember the length of the fpath as len
+  if the len is 0, give back 0
+  calculate the len minus 1 as lastb
+  for each i from 1 to the lastb
+    if the byte at the i of fpath is 47
+      do "part of" with the fpath, 0 and the i as upto
+      do "files.mkdir" with the upto and 493 as z
+  do "files.mkdir" with the fpath and 493 as r
+  do "files.kind" with the fpath as kind
+  if the kind is 2, give back 0
+  calculate 0 minus 1 as bad
+  give back the bad
+
+define "files.remove file" taking fpath
+  do "sys.cstring" with the fpath as zname
+  do "files.cwd" with 0 as cwd
+  ask the system for call 35 with the cwd, the zname and 0 as r
+  give back the r
+
+# a folder and everything in it (links are removed, not followed); 0 when it is gone
+define "files.remove tree" taking root
+  do "files.kind" with the root as kind
+  if the kind is 0, give back 0
+  if the kind is not 2
+    do "files.remove file" with the root as r
+    give back the r
+  do "files.scan" with the root and 1 as dirs
+  do "files.flag" with 2 as rmdir
+  do "files.cwd" with 0 as cwd
+  remember the length of the dirs as total
+  remember the total as at
+  repeat while the at is more than 0
+    calculate the at minus 1 as lastnl
+    remember the lastnl as sstart
+    remember 1 as seeking
+    repeat while the seeking is 1
+      if the sstart is 0
+        calculate 0 plus 0 as seeking
+      otherwise
+        calculate the sstart minus 1 as prev
+        if the byte at the prev of dirs is 10
+          calculate 0 plus 0 as seeking
+        otherwise
+          remember the prev as sstart
+    do "part of" with the dirs, the sstart and the lastnl as rel
+    do "files.join" with the root and the rel as full
+    do "sys.cstring" with the full as zfull
+    ask the system for call 35 with the cwd, the zfull and the rmdir as z
+    remember the sstart as at
+  do "sys.cstring" with the root as zroot
+  ask the system for call 35 with the cwd, the zroot and the rmdir as r
+  give back the r
+
+# fpath written whole under a temporary name (the last dot of the name and what follows is replaced by .tmp and the process number) and then renamed over it: a reader never sees half a file
+# gives back the count of bytes written, or a number below 0
+define "files.write atomic" taking fpath, data and count
+  remember the length of the fpath as len
+  remember 0 as lastslash
+  remember 0 as lastdot
+  remember 0 as hasdot
+  if the len is more than 0
+    calculate the len minus 1 as lastb
+    for each i from 0 to the lastb
+      if the byte at the i of fpath is 47
+        calculate the i plus 1 as lastslash
+        remember 0 as hasdot
+      if the byte at the i of fpath is 46
+        calculate the lastslash plus 1 as namefrom
+        if the i is more than the lastslash
+          remember 1 as hasdot
+          remember the i as lastdot
+  remember the fpath as stem
+  if the hasdot is 1
+    do "part of" with the fpath, 0 and the lastdot as stem
+  ask the system for call 172 with 0 as me
+  join ".tmp" and the me as ext
+  do "join of" with the stem and the ext as tmpname
+  do "sys.cstring" with the tmpname as ztmp
+  do "files.cwd" with 0 as cwd
+  do "files.flag" with 3 as flags
+  ask the system for call 56 with the cwd, the ztmp, the flags and 420 as fd
+  if the fd is less than 0, give back the fd
+  remember 0 as done
+  remember 0 as failed
+  repeat while the done is less than the count
+    remember the part of the data from the done to the count as rest
+    calculate the count minus the done as want
+    ask the system for call 64 with the fd, the rest and the want as n
+    if the n is less than 1
+      remember the n as failed
+      calculate the count plus 0 as done
+    otherwise
+      calculate the done plus the n as done
+  ask the system for call 57 with the fd as z
+  if the failed is less than 0
+    do "files.remove file" with the tmpname as z
+    give back the failed
+  do "files.rename" with the tmpname and the fpath as r
+  if the r is less than 0
+    do "files.remove file" with the tmpname as z
+    give back the r
+  give back the count
+
+# 16 letters and digits from the system's random device
+define "files.random name" taking unused
+  do "sys.cstring" with "/dev/urandom" as zdev
+  do "files.cwd" with 0 as cwd
+  ask the system for call 56 with the cwd, the zdev, 0 and 0 as fd
+  if the fd is less than 0, give back the unset
+  make a buffer of 8 bytes as raw
+  ask the system for call 63 with the fd, the raw and 8 as got
+  ask the system for call 57 with the fd as z
+  if the got is less than 8, give back the unset
+  make a buffer of 16 bytes as hex
+  for each i from 0 to 7
+    remember the byte at the i of raw as b
+    calculate the b shifted right by 4 as hi
+    calculate the b and bits 15 as lo
+    calculate the i times 2 as at
+    calculate the hi plus 48 as ch
+    if the hi is more than 9
+      calculate the hi plus 87 as ch
+    put the byte the ch at the at of hex
+    calculate the at plus 1 as at1
+    calculate the lo plus 48 as cl
+    if the lo is more than 9
+      calculate the lo plus 87 as cl
+    put the byte the cl at the at1 of hex
+  do "part of" with the hex, 0 and 16 as name
+  give back the name
+
+# a new folder of mode 0700 named prefix, a dash and 16 hex digits in the temporary folder (TMPDIR, else /tmp); gives back its path, or the unset
+define "files.private" taking prefix
+  do "args.env value" with "TMPDIR" as tmpdir
+  remember 0 as usable
+  if the tmpdir is missing
+    remember "/tmp" as tmpdir
+  otherwise
+    if the length of the tmpdir is 0
+      remember "/tmp" as tmpdir
+  calculate 0 minus 17 as exists
+  for each attempt from 0 to 99
+    if the usable is 0
+      do "files.random name" with 0 as hex
+      if the hex is missing
+        calculate 0 plus 0 as usable
+      otherwise
+        do "join of" with the prefix and "-" as dashed
+        do "join of" with the dashed and the hex as leaf
+        do "files.join" with the tmpdir and the leaf as dir
+        do "files.mkdir" with the dir and 448 as r
+        if the r is 0
+          remember 1 as usable
+          remember the dir as made
+        if the r is less than 0
+          if the r is not the exists
+            remember 2 as usable
+  if the usable is 1, give back the made
+  give back the unset
+
+# the note for a bad project name, else the unset (the words of `neno new`)
+define "files.project name" taking label
+  remember the length of the label as len
+  if the len is 0, give back "the project name is empty: neno new my-app"
+  calculate the len minus 1 as lastb
+  for each i from 0 to the lastb
+    remember the byte at the i of label as c
+    remember 0 as good
+    if the c is more than 47
+      if the c is less than 58
+        remember 1 as good
+    if the c is more than 64
+      if the c is less than 91
+        remember 1 as good
+    if the c is more than 96
+      if the c is less than 123
+        remember 1 as good
+    if the c is 45
+      remember 1 as good
+    if the c is 95
+      remember 1 as good
+    if the good is 0
+      make a buffer of 1 bytes as quote
+      put the byte 34 at 0 of quote
+      do "join of" with the quote and the label as a
+      do "join of" with the a and the quote as b
+      do "join of" with the b and " is not a project name: use letters, digits, - and _" as note
+      give back the note
+  give back the unset
+
+# makes parent/name; gives back the note when the name is bad or taken (nothing is changed then), else the unset
+define "files.new folder" taking parent and label
+  do "files.project name" with the label as note
+  if the note is missing
+    remember 0 as bad
+  otherwise
+    give back the note
+  do "files.join" with the parent and the label as dir
+  do "files.kind" with the dir as kind
+  if the kind is more than 0
+    do "join of" with the label and " already exists: choose another name" as taken
+    give back the taken
+  do "files.mkdir" with the dir and 493 as r
+  if the r is less than 0
+    do "join of" with the label and ": could not make the folder" as failed
+    give back the failed
+  give back the unset
+
+# the note the shell prints when the served folder is not allowed, else the unset. base is the folder of the source file ("" for the current one); folder is the text of the `serve the files in` line
+define "files.serve note" taking base and folder
+  make a buffer of 1 bytes as quote
+  put the byte 34 at 0 of quote
+  remember 0 as outside
+  if the length of the folder is 0
+    remember 0 as outside
+  otherwise
+    if the byte at 0 of folder is 47
+      remember 1 as outside
+    remember 0 as partstart
+    remember the length of the folder as flen
+    for each i from 0 to the flen
+      remember 0 as cut
+      if the i is the flen
+        remember 1 as cut
+      otherwise
+        if the byte at the i of folder is 47
+          remember 1 as cut
+      if the cut is 1
+        calculate the i minus the partstart as plen
+        if the plen is 2
+          if the byte at the partstart of folder is 46
+            calculate the partstart plus 1 as p1
+            if the byte at the p1 of folder is 46
+              remember 1 as outside
+        calculate the i plus 1 as partstart
+  do "join of" with "note: " and the quote as a1
+  do "join of" with the a1 and the folder as a2
+  do "join of" with the a2 and the quote as head
+  if the outside is 1
+    do "join of" with the head and " is outside the folder of your source file, so nothing was embedded; did you mean a folder next to your source file?" as note
+    give back the note
+  remember the base as basedir
+  if the length of the base is 0
+    remember "." as basedir
+  do "files.join" with the base and the folder as root
+  do "files.realpath" with the root as rreal
+  if the rreal is missing, give back the unset
+  do "files.realpath" with the basedir as breal
+  remember 0 as inside
+  if the breal is the rreal
+    remember 1 as inside
+  if the breal is missing
+    remember 0 as inside
+  otherwise
+    do "join of" with the breal and "/" as bslash
+    do "position of" with the bslash, the rreal and 0 as at
+    if the at is 0
+      remember 1 as inside
+    if the length of the breal is 1
+      remember 1 as inside
+  if the inside is 1, give back the unset
+  do "join of" with the head and " leads outside the folder of your source file (it is a link), so nothing was embedded; put the files in a real folder next to your source file" as note
+  give back the note
+
+# the urls of the files that `serve the files in "folder"` embeds, sorted, one per line ("/a/b.txt"); empty when the folder is not allowed (ask "files.serve note" for the reason)
+define "files.served" taking base and folder
+  do "files.serve note" with the base and the folder as note
+  if the note is missing
+    do "files.join" with the base and the folder as root
+    do "files.walk" with the root as lines
+    do "files.urls" with the lines as urls
+    give back the urls
+  make a buffer of 0 bytes as nothing
+  give back the nothing

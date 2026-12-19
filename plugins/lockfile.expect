@@ -1,0 +1,45 @@
+ok pin version
+ok pin model
+ok pin without a line feed
+ok no pin in a file of keys
+ok no pin in an empty file
+ok a version of two numbers is no pin
+ok the word model is needed
+ok a version with a letter is no pin
+ok three words are no pin
+ok with pin on an empty file
+ok with pin on a file of keys
+ok with pin replaces the old pin
+ok with pin on a pin alone
+ok move: no pin yet gets one
+ok move: a pin stays without repin
+ok move: the same pin stays with repin
+ok move: repin moves the pin
+ok restore: a lost pin comes back first
+ok restore: the pin that is there is kept
+ok restore: another pin is put back
+ok restore: a line that is no pin changes nothing
+ok plugin lines
+ok plugin lines: three words only, spacing kept
+ok plugin lines of an empty file
+ok plugin sha
+ok plugin sha of a plugin not locked
+ok status new
+ok status same
+ok status changed
+ok the plugin changed message
+ok add plugin to an empty file
+ok add plugin after the others
+ok add plugin when the last line has no line feed
+ok sha of abc
+ok one key in the plain file
+ok two keys after adding one
+ok a key added twice is one key
+ok has key
+ok has no other key
+ok write keeps the plugin lines (the Rust unit test)
+ok a second write does not repeat them
+ok write keeps the pin first
+ok write on a pin alone
+ok keys of a messy file, sorted, once each, bad lines dropped
+ok write of nothing is nothing

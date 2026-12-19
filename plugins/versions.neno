@@ -1,0 +1,754 @@
+# versions: the versions of Neno side by side in the home folder, written in Neno: it is the local part of the earlier Rust shell's versions.rs.
+# Layout of the home folder (NENO_HOME, else ~/.neno): bin/neno is a link to versions/X.Y.Z/bin/neno (the active version); versions/X.Y.Z holds one release; examples links to the examples of the active version.
+# Phrases: "versions.parse" text (the version X.Y.Z as one number, major times 10^12 plus minor times 10^6 plus the patch, or the unset when the text is not a version), "versions.valid note" text (the note of the Rust shell when it is not
+# a version, else the unset), "versions.home" (the home folder), "versions.installed" home (the installed versions one per line, oldest first), "versions.active" home (the active version or the unset),
+# "versions.switch" home and version (makes it active; the unset or a note), "versions.use" version, "versions.remove" version (both print as the commands do and give the exit code),
+# "versions.sum of" sums and name (the sha256 of a name in SHA256SUMS text, else the unset), "versions.in" feed (the versions in a releases feed, oldest first, one per line),
+# "versions.changed from" log and version (the part of the release notes under "Changed from", else the unset), "versions.pin of" lock (the pin of a lock file text as `VERSION MODEL`, else the unset).
+use the files plugin
+use the args plugin
+use the bytes plugin
+use the cache plugin
+use the lockfile plugin
+use the proc plugin
+
+# the version this program is
+define "versions.mine" taking unused
+  give back "0.2.1"
+
+# prints a message on the error output
+define "versions.err" taking text
+  do "join of" with "neno: " and the text as line
+  do "join of" with the line and "\n" as line
+  remember the length of the line as n
+  ask the system for call 64 with 2, the line and the n as put
+  give back 2
+
+define "versions.home" taking unused
+  do "args.env value" with "NENO_HOME" as home
+  if the home is missing
+    do "args.env value" with "HOME" as base
+    if the base is missing, give back the unset
+    do "join of" with the base and "/.neno" as home
+  give back the home
+
+# the version as one number, or the unset: three groups of digits with dots between, nothing else
+define "versions.parse" taking text
+  remember the length of the text as len
+  if the len is 0, give back the unset
+  remember 0 as dots
+  remember 0 as digits
+  remember 0 as group
+  remember 0 as total
+  calculate the len minus 1 as lastb
+  for each i from 0 to the lastb
+    remember the byte at the i of text as c
+    if the c is 46
+      if the digits is 0, give back the unset
+      calculate the total times 1000000 as total
+      calculate the total plus the group as total
+      remember 0 as group
+      remember 0 as digits
+      calculate the dots plus 1 as dots
+    otherwise
+      if the c is less than 48, give back the unset
+      if the c is more than 57, give back the unset
+      calculate the group times 10 as group
+      calculate the c minus 48 as digit
+      calculate the group plus the digit as group
+      calculate the digits plus 1 as digits
+  if the digits is 0, give back the unset
+  if the dots is not 2, give back the unset
+  calculate the total times 1000000 as total
+  calculate the total plus the group as total
+  give back the total
+
+define "versions.valid note" taking text
+  do "versions.parse" with the text as v
+  if the v is missing
+    do "join of" with "\"" and the text as note
+    do "join of" with the note and "\" is not a version: write it as X.Y.Z, for example 0.2.1" as note
+    give back the note
+  give back the unset
+
+# the installed versions, oldest first, one per line: a folder of versions/ with bin/neno in it and a version as its name
+define "versions.installed" taking home
+  do "join of" with the home and "/versions" as folder
+  do "files.list" with the folder as names
+  remember "" as found
+  if the names is missing, give back ""
+  do "files.lines" with the names as count
+  if the count is 0, give back ""
+  calculate the count minus 1 as lastn
+  for each k from 0 to the lastn
+    do "files.line" with the names and the k as name
+    do "versions.parse" with the name as v
+    if the v is missing
+      remember 0 as skip
+    otherwise
+      do "join of" with the folder and "/" as probe
+      do "join of" with the probe and the name as probe
+      do "join of" with the probe and "/bin/neno" as probe
+      do "files.kind" with the probe as kind
+      if the kind is 1
+        do "join of" with the found and the name as found
+        do "join of" with the found and "\n" as found
+  do "versions.sort" with the found as sorted
+  give back the sorted
+
+# the lines (versions) in the order of their numbers; equal numbers keep their order
+define "versions.sort" taking lines
+  do "files.lines" with the lines as count
+  if the count is less than 2, give back the lines
+  remember "" as out
+  remember the lines as left
+  remember the count as todo
+  repeat while the todo is more than 0
+    remember 0 as best
+    remember 0 as bestnum
+    calculate the todo minus 1 as lastt
+    for each k from 0 to the lastt
+      do "files.line" with the left and the k as one
+      do "versions.parse" with the one as num
+      if the k is 0
+        remember the num as bestnum
+        remember 0 as best
+      otherwise
+        if the num is less than the bestnum
+          remember the num as bestnum
+          remember the k as best
+    do "files.line" with the left and the best as chosen
+    do "join of" with the out and the chosen as out
+    do "join of" with the out and "\n" as out
+    remember "" as rest
+    for each k from 0 to the lastt
+      if the k is the best
+        remember 0 as dropped
+      otherwise
+        do "files.line" with the left and the k as one
+        do "join of" with the rest and the one as rest
+        do "join of" with the rest and "\n" as rest
+    remember the rest as left
+    calculate the todo minus 1 as todo
+  give back the out
+
+# 1 when the version is one of the lines
+define "versions.has" taking lines and ver
+  do "files.lines" with the lines as count
+  if the count is 0, give back 0
+  calculate the count minus 1 as lastn
+  for each k from 0 to the lastn
+    do "files.line" with the lines and the k as one
+    if the one is the ver, give back 1
+  give back 0
+
+# the active version: where bin/neno points; a plain file there counts as the running version
+define "versions.active" taking home
+  do "join of" with the home and "/bin/neno" as link
+  do "files.kind" with the link as kind
+  if the kind is 1
+    do "versions.mine" with 0 as mine
+    give back the mine
+  if the kind is not 3, give back the unset
+  do "files.realpath" with the link as real
+  if the real is missing, give back the unset
+  do "versions.up" with the real as one
+  do "versions.up" with the one as two
+  do "versions.leaf" with the two as name
+  do "versions.parse" with the name as v
+  if the v is missing, give back the unset
+  give back the name
+
+# a name without its last part
+define "versions.up" taking name
+  remember the length of the name as len
+  remember 0 as cut
+  if the len is 0, give back ""
+  calculate the len minus 1 as lastb
+  for each i from 0 to the lastb
+    if the byte at the i of name is 47
+      remember the i as cut
+  do "part of" with the name, 0 and the cut as above
+  give back the above
+
+# the last part of a name
+define "versions.leaf" taking name
+  remember the length of the name as len
+  remember 0 as from
+  if the len is 0, give back ""
+  calculate the len minus 1 as lastb
+  for each i from 0 to the lastb
+    if the byte at the i of name is 47
+      calculate the i plus 1 as from
+  do "part of" with the name, the from and the len as leaf
+  give back the leaf
+
+# the number of this process
+define "versions.pid" taking unused
+  ask the system for call 172 with 0 as me
+  give back the me
+
+# a link named link to the target, put in place whole: a new link beside it is renamed over the old one
+define "versions.relink" taking target and link
+  do "versions.pid" with 0 as me
+  join "" and the me as digits
+  do "join of" with the link and ".new" as tmp
+  do "join of" with the tmp and the digits as tmp
+  do "files.remove file" with the tmp as z
+  do "files.symlink" with the target and the tmp as made
+  if the made is less than 0
+    do "join of" with the tmp and ": could not make the link" as note
+    give back the note
+  do "files.rename" with the tmp and the link as moved
+  if the moved is less than 0
+    do "files.remove file" with the tmp as z2
+    do "join of" with the link and ": could not replace the link" as note
+    give back the note
+  give back the unset
+
+# makes the version the active one: bin/neno (and examples) point into its folder; the unset, or a note
+define "versions.switch" taking home and ver
+  do "join of" with the home and "/bin" as bin
+  do "files.make folders" with the bin as z
+  do "join of" with "../versions/" and the ver as target
+  do "join of" with the target and "/bin/neno" as target
+  do "join of" with the bin and "/neno" as link
+  do "versions.relink" with the target and the link as note
+  if the note is missing
+    remember 0 as fine
+  otherwise
+    give back the note
+  do "join of" with the home and "/examples" as ex
+  do "files.kind" with the ex as kind
+  do "join of" with the home and "/versions/" as vdir
+  do "join of" with the vdir and the ver as vdir
+  do "join of" with the vdir and "/examples" as exsrc
+  do "files.kind" with the exsrc as srckind
+  if the kind is not 2
+    if the srckind is 2
+      do "join of" with "versions/" and the ver as target2
+      do "join of" with the target2 and "/examples" as target2
+      do "versions.relink" with the target2 and the ex as note2
+      if the note2 is missing
+        remember 0 as fine
+      otherwise
+        give back the note2
+  give back the unset
+
+# `neno use X.Y.Z`
+define "versions.use" taking ver
+  do "versions.home" with 0 as home
+  if the home is missing
+    do "versions.err" with "cannot find the home folder: set NENO_HOME" as z
+    give back 2
+  do "versions.valid note" with the ver as bad
+  if the bad is missing
+    remember 0 as fine
+  otherwise
+    do "versions.err" with the bad as z
+    give back 2
+  do "versions.installed" with the home as have
+  do "versions.has" with the have and the ver as found
+  if the found is 0
+    do "join of" with "Neno " and the ver as note
+    do "join of" with the note and " is not installed: run `neno update --to " as note
+    do "join of" with the note and the ver as note
+    do "join of" with the note and "` (`neno versions` lists what is installed)" as note
+    do "versions.err" with the note as z
+    give back 2
+  do "versions.switch" with the home and the ver as failed
+  if the failed is missing
+    remember 0 as fine
+  otherwise
+    do "versions.err" with the failed as z
+    give back 2
+  do "join of" with "neno: Neno " and the ver as say
+  do "join of" with the say and " is now the active version" as say
+  log the say
+  do "versions.parse" with the ver as asked
+  do "versions.parse" with "0.2.1" as limit
+  if the asked is less than the limit
+    do "versions.mine" with 0 as mine
+    do "join of" with the home and "/versions/" as back
+    do "join of" with the back and the mine as back
+    do "join of" with the back and "/bin/neno" as back
+    do "join of" with "neno: Neno " and the ver as say2
+    do "join of" with the say2 and " has no `neno use`; to switch back run `" as say2
+    do "join of" with the say2 and the back as say2
+    do "join of" with the say2 and " use " as say2
+    do "join of" with the say2 and the mine as say2
+    do "join of" with the say2 and "`" as say2
+    log the say2
+  give back 0
+
+# `neno remove X.Y.Z`
+define "versions.remove" taking ver
+  do "versions.home" with 0 as home
+  if the home is missing
+    do "versions.err" with "cannot find the home folder: set NENO_HOME" as z
+    give back 2
+  do "versions.valid note" with the ver as bad
+  if the bad is missing
+    remember 0 as fine
+  otherwise
+    do "versions.err" with the bad as z
+    give back 2
+  do "versions.installed" with the home as have
+  do "versions.has" with the have and the ver as found
+  if the found is 0
+    do "join of" with "Neno " and the ver as note
+    do "join of" with the note and " is not installed (`neno versions` lists what is)" as note
+    do "versions.err" with the note as z
+    give back 2
+  do "versions.active" with the home as act
+  if the act is the ver
+    do "join of" with "Neno " and the ver as note
+    do "join of" with the note and " is the active version: switch to another with `neno use X.Y.Z` first, then remove it" as note
+    do "versions.err" with the note as z
+    give back 2
+  do "join of" with the home and "/versions/" as dir
+  do "join of" with the dir and the ver as dir
+  do "files.remove tree" with the dir as r
+  if the r is less than 0
+    do "join of" with "could not remove Neno " and the ver as note
+    do "versions.err" with the note as z
+    give back 2
+  do "join of" with "neno: Neno " and the ver as say
+  do "join of" with the say and " removed (a project pinned to it asks you to run `neno update --to " as say
+  do "join of" with the say and the ver as say
+  do "join of" with the say and "`)" as say
+  log the say
+  give back 0
+
+# the sha256 of the name in SHA256SUMS text (lines `HEX  NAME` or `HEX *NAME`), lower case, else the unset
+define "versions.sum of" taking sums and name
+  do "files.lines" with the sums as count
+  if the count is 0, give back the unset
+  calculate the count minus 1 as lastn
+  for each k from 0 to the lastn
+    do "files.line" with the sums and the k as row
+    remember the length of the row as len
+    remember 0 as cut
+    remember 0 as seen
+    if the len is more than 0
+      calculate the len minus 1 as lastb
+      for each i from 0 to the lastb
+        if the seen is 0
+          if the byte at the i of row is 32
+            remember the i as cut
+            remember 1 as seen
+    if the seen is 1
+      do "part of" with the row, 0 and the cut as hex
+      remember the cut as at
+      repeat while the at is less than the len
+        if the byte at the at of row is 32
+          calculate the at plus 1 as at
+        otherwise
+          if the byte at the at of row is 9
+            calculate the at plus 1 as at
+          otherwise
+            remember the len as stop_at
+            do "part of" with the row, the at and the len as rest
+            remember the len as at
+      remember the length of the rest as rlen
+      if the rlen is more than 0
+        if the byte at 0 of rest is 42
+          do "part of" with the rest, 1 and the rlen as rest
+      remember the length of the hex as hlen
+      if the rest is the name
+        if the hlen is 64
+          do "versions.lower" with the hex as low
+          give back the low
+  give back the unset
+
+# the text with its capital letters a to f made small
+define "versions.lower" taking text
+  remember the length of the text as len
+  make a buffer of the len bytes as out
+  if the len is 0, give back ""
+  calculate the len minus 1 as lastb
+  for each i from 0 to the lastb
+    remember the byte at the i of text as c
+    if the c is more than 64
+      if the c is less than 91
+        calculate the c plus 32 as c
+    put the byte the c at the i of out
+  do "part of" with the out, 0 and the len as low
+  give back the low
+
+# the versions in a releases feed (the links `/releases/tag/vX.Y.Z`), oldest first, one per line, each once
+define "versions.in" taking feed
+  remember the length of the feed as len
+  remember 0 as from
+  remember "" as found
+  remember 1 as going
+  repeat while the going is 1
+    do "position of" with "/releases/tag/", the feed and the from as at
+    if the at is missing
+      calculate 0 plus 0 as going
+    otherwise
+      calculate the at plus 14 as begin
+      remember the begin as end_at
+      remember 1 as walking
+      repeat while the walking is 1
+        if the end_at is less than the len
+          remember 1 as more
+        otherwise
+          calculate 0 plus 0 as walking
+        if the walking is 1
+          remember the byte at the end_at of feed as c
+          if the c is 34
+            calculate 0 plus 0 as walking
+          if the c is 60
+            calculate 0 plus 0 as walking
+          if the c is 39
+            calculate 0 plus 0 as walking
+          if the c is 32
+            calculate 0 plus 0 as walking
+          if the c is 10
+            calculate 0 plus 0 as walking
+          if the c is 9
+            calculate 0 plus 0 as walking
+          if the c is 13
+            calculate 0 plus 0 as walking
+          if the walking is 1
+            calculate the end_at plus 1 as end_at
+      do "part of" with the feed, the begin and the end_at as tag
+      if the byte at 0 of tag is 118
+        remember the length of the tag as tlen
+        do "part of" with the tag, 1 and the tlen as tag
+      do "versions.parse" with the tag as v
+      if the v is missing
+        remember 0 as skip
+      otherwise
+        do "versions.has" with the found and the tag as seen
+        if the seen is 0
+          do "join of" with the found and the tag as found
+          do "join of" with the found and "\n" as found
+      remember the end_at as from
+  do "versions.sort" with the found as sorted
+  give back the sorted
+
+# the pin of a lock file text: `VERSION MODEL` from a first line `neno VERSION model SHA256`, else the unset
+define "versions.pin of" taking lock
+  do "files.line" with the lock and 0 as head_line
+  if the head_line is missing, give back the unset
+  do "position of" with " ", the head_line and 0 as s1
+  if the s1 is missing, give back the unset
+  do "part of" with the head_line, 0 and the s1 as w0
+  if the w0 is not "neno", give back the unset
+  calculate the s1 plus 1 as b1
+  do "position of" with " ", the head_line and the b1 as s2
+  if the s2 is missing, give back the unset
+  do "part of" with the head_line, the b1 and the s2 as ver
+  calculate the s2 plus 1 as b2
+  do "position of" with " ", the head_line and the b2 as s3
+  if the s3 is missing, give back the unset
+  do "part of" with the head_line, the b2 and the s3 as w2
+  if the w2 is not "model", give back the unset
+  calculate the s3 plus 1 as b3
+  remember the length of the head_line as flen
+  do "part of" with the head_line, the b3 and the flen as sha
+  do "position of" with " ", the sha and 0 as extra
+  if the extra is missing
+    remember 0 as fine
+  otherwise
+    give back the unset
+  do "versions.parse" with the ver as v
+  if the v is missing, give back the unset
+  do "join of" with the ver and " " as pin
+  do "join of" with the pin and the sha as pin
+  give back the pin
+
+# the part of the release notes under "Changed from" in the entry (a `## ` heading) that holds the version: from that line to the next heading, without empty lines at its end; else the unset
+define "versions.changed from" taking notes and ver
+  do "files.lines" with the notes as count
+  if the count is 0, give back the unset
+  remember 0 as inside
+  remember 0 as on
+  remember "" as got
+  remember 0 as lines
+  calculate the count minus 1 as lastn
+  for each k from 0 to the lastn
+    do "files.line" with the notes and the k as row
+    remember 0 as heading
+    remember the length of the row as rlen
+    if the rlen is more than 2
+      do "part of" with the row, 0 and 3 as lead
+      if the lead is "## "
+        remember 1 as heading
+    if the heading is 1
+      if the on is 1
+        remember 1000000 as k2
+      otherwise
+        do "position of" with the ver, the row and 0 as at
+        if the at is missing
+          remember 0 as inside
+        otherwise
+          remember 1 as inside
+    otherwise
+      if the on is 0
+        if the inside is 1
+          if the rlen is more than 11
+            do "part of" with the row, 0 and 12 as lead2
+            if the lead2 is "Changed from"
+              remember 1 as on
+      if the on is 1
+        do "join of" with the got and the row as got
+        do "join of" with the got and "\n" as got
+        calculate the lines plus 1 as lines
+    if the heading is 1
+      if the on is 1
+        if the lines is more than 0
+          do "versions.trim" with the got as trimmed
+          if the trimmed is "", give back the unset
+          give back the trimmed
+  if the lines is 0, give back the unset
+  do "versions.trim" with the got as trimmed
+  if the trimmed is "", give back the unset
+  give back the trimmed
+
+# the lines without the empty ones at the end and without the last line feed
+define "versions.trim" taking text
+  remember the length of the text as len
+  remember 1 as going
+  repeat while the going is 1
+    if the len is 0
+      calculate 0 plus 0 as going
+    otherwise
+      calculate the len minus 1 as lastb
+      remember the byte at the lastb of text as c
+      if the c is 10
+        remember the lastb as len
+      otherwise
+        if the c is 32
+          remember the lastb as len
+        otherwise
+          calculate 0 plus 0 as going
+  do "part of" with the text, 0 and the len as trimmed
+  give back the trimmed
+
+# the first eight characters of a hash and the three dots, as the Rust shell shortens a hash
+define "versions.short" taking sha
+  remember the length of the sha as n
+  remember 8 as cut
+  if the n is less than 8
+    remember the n as cut
+  do "part of" with the sha, 0 and the cut as head
+  do "join of" with the head and "…" as out
+  give back the out
+
+# the sha256 of a file as hex, or the unset when it cannot be read
+define "versions.file sha" taking name
+  do "cache.read file" with the name as data
+  if the data is missing, give back the unset
+  do "lock.sha of" with the data as hex
+  give back the hex
+
+# where a build with this program stands against the lock file's pin (versions::gate of the Rust shell). The answer is "go" (build here), "run EXE" (the pin names another installed version: run it with the same arguments)
+# or "!" and a note (the build is refused). The model's hash is read only when the pin names this version.
+define "versions.gate" taking lock, repin, home and model
+  do "versions.pin of" with the lock as pin
+  if the pin is missing, give back "go"
+  if the repin is 1, give back "go"
+  do "position of" with " ", the pin and 0 as sp
+  remember the length of the pin as pl
+  calculate the sp plus 1 as after
+  do "part of" with the pin, 0 and the sp as pv
+  do "part of" with the pin, the after and the pl as pm
+  do "versions.mine" with 0 as mine
+  if the pv is the mine
+    remember 0 as fine
+  otherwise
+    if the home is missing, give back "!cannot find the home folder: set NENO_HOME"
+    do "join of" with the home and "/versions/" as exe
+    do "join of" with the exe and the pv as exe
+    do "join of" with the exe and "/bin/neno" as exe
+    do "files.kind" with the exe as kind
+    if the kind is 1
+      do "join of" with "run " and the exe as run
+      give back the run
+    do "join of" with "!this project is pinned to Neno " and the pv as note
+    do "join of" with the note and ": run `neno update --to " as note
+    do "join of" with the note and the pv as note
+    do "join of" with the note and "`, or `neno build --repin` to move it to " as note
+    do "join of" with the note and the mine as note
+    give back the note
+  if the model is missing, give back "go"
+  do "versions.file sha" with the model as sha
+  if the sha is missing, give back "go"
+  if the sha is the pm, give back "go"
+  do "versions.short" with the pm as spm
+  do "versions.short" with the sha as ssha
+  do "join of" with "!this project is pinned to model " and the spm as note
+  do "join of" with the note and " but this build would use model " as note
+  do "join of" with the note and the ssha as note
+  do "join of" with the note and ": use the pinned model (--model), or `neno build --repin` to move the pin" as note
+  give back the note
+
+# after a successful build the pin goes first in the lock file (written when there is none, moved by --repin only); says what it did as the Rust shell does
+define "versions.write pin" taking lockname, model and repin
+  do "versions.file sha" with the model as sha
+  if the sha is missing, give back 0
+  do "cache.read file" with the lockname as old
+  if the old is missing
+    make a buffer of 0 bytes as old
+  do "versions.mine" with 0 as mine
+  do "lock.pin move" with the old, the mine, the sha and the repin as moved
+  if the moved is missing, give back 0
+  do "cache.write file" with the lockname and the moved as r
+  do "lock.pin version" with the old as before
+  if the before is missing
+    do "join of" with "neno: pinned to Neno " and the mine as m
+  otherwise
+    if the before is the mine
+      remember "neno: pin updated in " as m
+    otherwise
+      do "join of" with "neno: pin moved from Neno " and the before as m
+      do "join of" with the m and " to Neno " as m
+      do "join of" with the m and the mine as m
+      do "join of" with the m and " in " as m
+  if the before is missing
+    do "join of" with the m and " in " as m
+  do "join of" with the m and the lockname as m
+  do "join of" with the m and "\n" as m
+  remember the length of the m as ml
+  ask the system for call 64 with 1, the m and the ml as put
+  give back 1
+
+# the value after a flag in the options that follow `build FILE -o OUT` (one option or value on each line), else the unset
+define "versions.tail value" taking tail and flag
+  do "join of" with the tail and "\n" as all
+  remember 0 as k
+  repeat while the k is less than 100
+    do "files.line" with the all and the k as one
+    if the one is missing, give back the unset
+    if the one is the flag
+      calculate the k plus 1 as k1
+      do "files.line" with the all and the k1 as val
+      give back the val
+    calculate the k plus 1 as k
+  give back the unset
+
+# 1 when the flag is one of the options, else 0
+define "versions.tail has" taking tail and flag
+  do "join of" with the tail and "\n" as all
+  remember 0 as k
+  repeat while the k is less than 100
+    do "files.line" with the all and the k as one
+    if the one is missing, give back 0
+    if the one is the flag, give back 1
+    calculate the k plus 1 as k
+  give back 0
+
+# one build as `neno build` of the Rust shell does it: the pin of the project (first line of FILE.lock) decides whether this version builds or the pinned one does; a first good build writes the pin.
+# tool is the build tool of this version, tail what follows `build FILE -o OUT` on its command line (it starts with a line feed). errfd is a descriptor that gets the error output of the build (0 for the caller's own). Gives the end code.
+define "versions.build" taking tool, name, out, tail and errfd
+  do "join of" with the name and ".lock" as lockname
+  do "cache.read file" with the lockname as lock
+  if the lock is missing
+    make a buffer of 0 bytes as lock
+  do "versions.tail has" with the tail and "--repin" as rp
+  do "versions.tail value" with the tail and "--model" as modelfile
+  do "versions.home" with 0 as home
+  do "versions.gate" with the lock, the rp, the home and the modelfile as gate
+  if the byte at 0 of gate is 33
+    remember the length of the gate as gl
+    do "part of" with the gate, 1 and the gl as note
+    do "join of" with "neno: " and the note as line
+    do "join of" with the line and "\n" as line
+    remember the length of the line as n
+    remember 2 as fd
+    if the errfd is more than 0
+      remember the errfd as fd
+    ask the system for call 64 with the fd, the line and the n as put
+    give back 2
+  do "join of" with "build\n" and the name as list
+  do "join of" with the list and "\n-o\n" as list
+  do "join of" with the list and the out as list
+  if the byte at 0 of gate is 114
+    remember the length of the gate as gl
+    do "part of" with the gate, 4 and the gl as exe
+    do "versions.pin of" with the lock as pin
+    do "position of" with " ", the pin and 0 as sp
+    do "part of" with the pin, 0 and the sp as pv
+    do "versions.mine" with 0 as mine
+    do "join of" with "neno: this project is pinned to Neno " and the pv as m
+    do "join of" with the m and ": building with it (the active version is " as m
+    do "join of" with the m and the mine as m
+    do "join of" with the m and ")" as m
+    log the m
+    do "versions.tail has" with the tail and "--yes" as hy
+    if the hy is 1
+      do "join of" with the list and "\n--yes" as list
+    do "versions.tail has" with the tail and "--show" as hs
+    if the hs is 1
+      do "join of" with the list and "\n--show" as list
+    do "versions.tail has" with the tail and "--explain" as he
+    if the he is 1
+      do "join of" with the list and "\n--explain" as list
+    if the modelfile is missing
+      remember 0 as fine
+    otherwise
+      do "join of" with the list and "\n--model\n" as list
+      do "join of" with the list and the modelfile as list
+    do "versions.tail value" with the tail and "--plugins" as pv2
+    if the pv2 is missing
+      remember 0 as fine
+    otherwise
+      do "join of" with the list and "\n--plugins\n" as list
+      do "join of" with the list and the pv2 as list
+    do "versions.tail value" with the tail and "--jobs" as jv
+    if the jv is missing
+      remember 0 as fine
+    otherwise
+      do "join of" with the list and "\n--jobs\n" as list
+      do "join of" with the list and the jv as list
+    do "versions.tail value" with the tail and "--target" as tv
+    if the tv is missing
+      remember 0 as fine
+    otherwise
+      do "join of" with the list and "\n--target\n" as list
+      do "join of" with the list and the tv as list
+    do "proc.errto" with the errfd as z0
+    do "proc.spawn" with the exe, the list, 0 and 1 as pid
+    do "proc.errto" with 0 as z1
+    if the pid is less than 1
+      do "join of" with the exe and ": the program could not be started" as line
+      do "join of" with "neno: " and the line as line
+      do "join of" with the line and "\n" as line
+      remember the length of the line as n
+      remember 2 as fd
+      if the errfd is more than 0
+        remember the errfd as fd
+      ask the system for call 64 with the fd, the line and the n as put
+      give back 2
+    do "proc.wait" with the pid as code
+    if the code is 0
+      do "lock.first line" with the lock as head
+      do "cache.read file" with the lockname as after
+      if the after is missing
+        make a buffer of 0 bytes as after
+      do "lock.restore pin" with the after and the head as fixed
+      if the fixed is the after
+        remember 0 as fine
+      otherwise
+        do "cache.write file" with the lockname and the fixed as r
+    give back the code
+  do "join of" with the list and the tail as list
+  do "proc.errto" with the errfd as z2
+  do "proc.spawn" with the tool, the list, 0 and 1 as pid
+  do "proc.errto" with 0 as z3
+  if the pid is less than 1
+    remember 2 as fd
+    if the errfd is more than 0
+      remember the errfd as fd
+    ask the system for call 64 with the fd, "neno: the build tool could not be started\n" and 42 as put
+    give back 2
+  do "proc.wait" with the pid as code
+  if the code is 0
+    if the modelfile is missing
+      remember 0 as fine
+    otherwise
+      do "versions.write pin" with the lockname, the modelfile and the rp as done
+  give back the code

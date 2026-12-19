@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 418" width="800" height="418" role="img" aria-labelledby="t d">
 <title id="t">Neno roadmap</title>
-<desc id="d">Three steps on a line. 0.2 is out: the model writes all the code, with no C. 0.2.1 next: a Mac runtime layer, a tool for AI agents (neno_build), an x86-64 model, more of the tool in Neno. 0.3 planned: the model reads a small program's text and attaches the lines under each line, a GGUF file that llama.cpp runs, and a thin layer of naming, checks and linking written in Neno.</desc>
+<desc id="d">Three steps on a line. 0.2 is out: the model writes all the code, with no C. Next: a Mac runtime layer, a tool for AI agents (neno_build), an x86-64 model, more of the tool in Neno. 0.3 planned: the model reads a small program's text and attaches the lines under each line, a GGUF file that llama.cpp runs, and a thin layer of naming, checks and linking written in Neno.</desc>
 <rect x="0" y="0" width="800" height="418" rx="16" fill="#14161b"/>
 <text x="28" y="38" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="19" fill="#ece9e4" font-weight="bold">Where Neno goes</text>
 <line x1="147.0" y1="112" x2="653.0" y2="112" stroke="#3a3f4b" stroke-width="3"/>
@@ -21,7 +21,7 @@
 <circle cx="48" cy="312" r="2.5" fill="#5ad07a"/>
 <text x="60" y="316" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#c3c8d4">Linux arm64 and x86-64</text>
 <circle cx="400.0" cy="112" r="13" fill="#14161b" stroke="#5eb4ea" stroke-width="3"/>
-<text x="400.0" y="86" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="20" fill="#f2f4f8" font-weight="bold" text-anchor="middle">0.2.1</text>
+<text x="400.0" y="86" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="20" fill="#f2f4f8" font-weight="bold" text-anchor="middle">next</text>
 <rect x="281" y="142" width="238" height="226" rx="10" fill="#1e2128" stroke="#323744" stroke-width="1"/>
 <text x="297" y="168" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#5eb4ea" font-weight="bold" letter-spacing="1">Next</text>
 <circle cx="301" cy="190" r="2.5" fill="#5eb4ea"/>
