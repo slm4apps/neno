@@ -205,7 +205,7 @@ A `.nmw` file is plain little endian binary, not a pickle or any format that can
 
 The loader checks the marker, checks that the header describes exactly the number of bytes that
 follow, and only then reads the weights. A damaged, cut short or foreign file gives a one line
-message and exit 2, never a crash. The engine is plain Rust with no dependencies. The model
+message and exit 2, never a crash. The engine is written in Neno, with no dependencies. The model
 reads your lines one at a time. A line that does not fit in the context length stored in the
 model file gets the message "this line is too long for the model"; split the line.
 

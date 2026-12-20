@@ -53,8 +53,8 @@ This is where the built program serves requests, usually on the internet.
 
 ### 3. The supply chain
 
-- The shell has **no third party packages**: its lock file lists one package, `neno` itself. The
-  inference engine is plain Rust. There is nothing to be hijacked in a package registry.
+- The shell has **no third party packages**: the shell and its inference engine are written in Neno
+  and built by Neno. There is nothing to be hijacked in a package registry.
 - A built program needs no C library, no SQLite and no other library.
 - The model file `.nmw` is **not a pickle** and cannot run code. It is a small binary file: a marker,
   five numbers and a list of floating point weights. The loader checks the marker and that the header

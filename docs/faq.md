@@ -103,7 +103,7 @@ under about 10 percent are noise. The full tables are in `docs/benchmarks.md`.
 
 ## Do I need a GPU or the internet to build?
 
-No. The model runs on the CPU, inside the `neno` tool, in plain Rust with no dependencies. The model
+No. The model runs on the CPU, inside the `neno` tool, in an engine written in Neno with no dependencies. The model
 file is about 2 MB. New lines take tens of milliseconds each, and a line
 the model has read before comes from a cache. Building does not use the network.
 
