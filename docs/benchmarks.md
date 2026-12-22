@@ -1,20 +1,20 @@
 # Benchmarks
 
-All numbers here were taken on one phone, on the jobs listed below.
+All numbers here were measured with Neno 0.1 on one mid-range Android phone, on the jobs listed below.
 The comparison uses one small link shortener (make a link, follow it, look it up, miss), built five ways.
 
 ## Neno alone
 
-From the three-app phone run (todo, link shortener, pet store; a list of 10 rows; `wrk` 10 seconds per step).
+Neno 0.1, from the three-app phone run (todo, link shortener, pet store; a list of 10 rows; `wrk` 10 seconds per step).
 
 About 1,750 read requests a second from 4 to 64 connections, 1.5 ms median at 4 connections, 35 ms median at 64.
-Idle memory about 4.2 MB, start to first answer 71 to 115 ms.
+Idle memory about 0.7 MB, start to first answer 51 to 101 ms. About 850 writes a second, each saved to the store.
 
-<img src="img/speed.svg" alt="Four figures for a built Neno program on one phone: binary 1.27 to 1.31 MB, idle memory about 4.2 MB, about 1,750 read requests a second, start to first answer 71 to 115 ms." width="800">
+<img src="img/speed.svg" alt="Four figures measured with Neno 0.1 for a built program on one phone: binary 918 KB, idle memory about 0.7 MB, about 1,750 read requests a second, start to first answer 51 to 101 ms." width="800">
 
 ## Next to other servers
 
-<img src="img/compare.svg" alt="Requests a second on the same phone. Look-ups that miss, 16 clients: Neno 1,705, Rust 1,602, Go 1,385, Express 527, Flask 209. Look-ups that hit, 64 clients: Rust 2,006, Go 1,954, Neno 1,613, Express 485, Flask 197." width="800">
+<img src="img/compare.svg" alt="Requests a second, measured with Neno 0.1 on one phone. Look-ups that miss, 16 clients: Neno 1,705, Rust 1,602, Go 1,385, Express 527, Flask 209. Look-ups that hit, 64 clients: Rust 2,006, Go 1,954, Neno 1,613, Express 485, Flask 197." width="800">
 
 Reads (look up, miss): Neno is in the same band as Rust and Go, about three times Express and about eight times Flask.
 

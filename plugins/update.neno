@@ -15,20 +15,20 @@ define "update.which" taking name
   do "args.env value" with "PATH" as dirs
   if the dirs is missing, give back the unset
   remember the length of the dirs as len
-  remember 0 as from
+  remember 0 as source
   remember 0 as i
   repeat while the i is less than the len
     remember the byte at the i of dirs as c
     if the c is 58
-      do "part of" with the dirs, the from and the i as one
+      do "part of" with the dirs, the source and the i as one
       do "update.try" with the one and the name as found
       if the found is missing
         remember 0 as nothing
       otherwise
         give back the found
-      calculate the i plus 1 as from
+      calculate the i plus 1 as source
     calculate the i plus 1 as i
-  do "part of" with the dirs, the from and the len as one
+  do "part of" with the dirs, the source and the len as one
   do "update.try" with the one and the name as found
   give back the found
 
@@ -42,11 +42,11 @@ define "update.try" taking dir and name
 
 # 1 when a name is set in the environment to something (a test server is named)
 define "update.test server" taking unused
-  do "args.env value" with "NENO_RELEASE_BASE" as a
-  if the a is missing
+  do "args.env value" with "NENO_RELEASE_BASE" as mixed
+  if the mixed is missing
     remember 0 as one
   otherwise
-    if the length of the a is more than 0, give back 1
+    if the length of the mixed is more than 0, give back 1
   do "args.env value" with "NENO_MODEL_URL" as b
   if the b is missing, give back 0
   if the length of the b is more than 0, give back 1
@@ -85,32 +85,32 @@ define "update.fetch" taking url, dest and quick
   if the curl is missing
     remember 0 as nocurl
   otherwise
-    do "join of" with "-fsSL\n--proto\n" and the proto as a
-    do "join of" with the a and "\n--tlsv1.2\n--retry\n" as a
-    do "join of" with the a and the retry as a
-    do "join of" with the a and "\n--connect-timeout\n" as a
-    do "join of" with the a and the conn as a
-    do "join of" with the a and "\n--max-time\n" as a
-    do "join of" with the a and the secs as a
-    do "join of" with the a and "\n-o\n" as a
-    do "join of" with the a and the dest as a
-    do "join of" with the a and "\n" as a
-    do "join of" with the a and the url as a
-    do "update.quiet" with the curl and the a as code
+    do "join of" with "-fsSL\n--proto\n" and the proto as mixed
+    do "join of" with the mixed and "\n--tlsv1.2\n--retry\n" as mixed
+    do "join of" with the mixed and the retry as mixed
+    do "join of" with the mixed and "\n--connect-timeout\n" as mixed
+    do "join of" with the mixed and the conn as mixed
+    do "join of" with the mixed and "\n--max-time\n" as mixed
+    do "join of" with the mixed and the secs as mixed
+    do "join of" with the mixed and "\n-o\n" as mixed
+    do "join of" with the mixed and the dest as mixed
+    do "join of" with the mixed and "\n" as mixed
+    do "join of" with the mixed and the url as mixed
+    do "update.quiet" with the curl and the mixed as code
     if the code is 0, give back 0
     give back 1
   do "update.which" with "wget" as wget
   if the wget is missing, give back 2
-  remember "-q\n--tries=3\n--timeout=60" as a
+  remember "-q\n--tries=3\n--timeout=60" as mixed
   if the quick is 1
-    remember "-q\n--tries=1\n--timeout=3" as a
+    remember "-q\n--tries=1\n--timeout=3" as mixed
   if the proto is "=https"
-    do "join of" with the a and "\n--https-only\n--secure-protocol=TLSv1_2" as a
-  do "join of" with the a and "\n-O\n" as a
-  do "join of" with the a and the dest as a
-  do "join of" with the a and "\n" as a
-  do "join of" with the a and the url as a
-  do "update.quiet" with the wget and the a as code
+    do "join of" with the mixed and "\n--https-only\n--secure-protocol=TLSv1_2" as mixed
+  do "join of" with the mixed and "\n-O\n" as mixed
+  do "join of" with the mixed and the dest as mixed
+  do "join of" with the mixed and "\n" as mixed
+  do "join of" with the mixed and the url as mixed
+  do "update.quiet" with the wget and the mixed as code
   if the code is 0, give back 0
   give back 1
 
@@ -225,10 +225,10 @@ define "update.list" taking unused
   if the home is missing
     do "versions.err" with "cannot find the home folder: set NENO_HOME" as z
     give back 2
-  do "versions.installed" with the home as have
+  do "versions.installed" with the home as available
   do "versions.active" with the home as act
   log "installed:"
-  do "files.lines" with the have as count
+  do "files.lines" with the available as count
   if the count is 0
     do "versions.mine" with 0 as mine
     do "join of" with "  (only the program you are running, " and the mine as say
@@ -239,7 +239,7 @@ define "update.list" taking unused
   if the count is more than 0
     calculate the count minus 1 as lastn
     for each k from 0 to the lastn
-      do "files.line" with the have and the k as one
+      do "files.line" with the available and the k as one
       do "join of" with "  " and the one as say
       if the act is the one
         do "join of" with the say and "  (active)" as say
@@ -257,7 +257,7 @@ define "update.list" taking unused
     for each k from 0 to the lasta
       do "files.line" with the av and the k as one
       do "join of" with "  " and the one as say
-      do "versions.has" with the have and the one as isin
+      do "versions.has" with the available and the one as isin
       if the isin is 1
         do "join of" with the say and "  (installed)" as say
       log the say
@@ -355,14 +355,14 @@ define "update.install in" taking home, ver, host and tmp
   do "join of" with the stage and "/models" as mdir
   do "files.make folders" with the mdir as made
   do "join of" with the mdir and "/default.nmw" as dest
-  do "versions.installed" with the home as have
-  do "files.lines" with the have as count
+  do "versions.installed" with the home as available
+  do "files.lines" with the available as count
   remember 0 as copied
   if the count is more than 0
     calculate the count minus 1 as lastn
     for each k from 0 to the lastn
       if the copied is 0
-        do "files.line" with the have and the k as one
+        do "files.line" with the available and the k as one
         do "join of" with the home and "/versions/" as src
         do "join of" with the src and the one as src
         do "join of" with the src and "/models/default.nmw" as src
@@ -409,7 +409,7 @@ define "update.install in" taking home, ver, host and tmp
 
 # `neno update [--to X.Y.Z]`: the arguments are one per line
 define "update.run" taking args
-  remember the unset as to
+  remember the unset as target
   remember the length of the args as alen
   if the alen is more than 0
     do "update.nth" with the args and 0 as a0
@@ -420,11 +420,11 @@ define "update.run" taking args
         remember 0 as bad
       otherwise
         if the a2 is missing
-          remember the a1 as to
-    if the to is missing
+          remember the a1 as target
+    if the target is missing
       do "versions.err" with "usage: neno update [--to X.Y.Z]" as z
       give back 2
-    do "versions.valid note" with the to as vnote
+    do "versions.valid note" with the target as vnote
     if the vnote is missing
       remember 0 as fine
     otherwise
@@ -435,9 +435,18 @@ define "update.run" taking args
     do "versions.err" with "cannot find the home folder: set NENO_HOME" as z
     give back 2
   do "files.make folders" with the home as made
+  do "update.adopt flat" with the home as adopted
+  if the adopted is missing
+    remember 0 as fine
+  otherwise
+    do "join of" with "neno: the install in " and the home as say
+    do "join of" with the say and " is now Neno " as say
+    do "join of" with the say and the adopted as say
+    do "join of" with the say and ", kept beside the new one" as say
+    log the say
   do "versions.active" with the home as cur
-  remember the to as ver
-  if the to is missing
+  remember the target as ver
+  if the target is missing
     do "update.available" with 0 as av
     if the av is missing
       do "versions.err" with "the list of releases could not be reached (offline?)" as z
@@ -467,8 +476,8 @@ define "update.run" taking args
     do "join of" with the say and " is already the active version" as say
     log the say
     give back 0
-  do "versions.installed" with the home as have
-  do "versions.has" with the have and the ver as isin
+  do "versions.installed" with the home as available
+  do "versions.has" with the available and the ver as isin
   if the isin is 1
     do "join of" with "neno: Neno " and the ver as say
     do "join of" with the say and " is already installed" as say
@@ -511,6 +520,99 @@ define "update.run" taking args
   give back 0
 
 # argument k of the list (one per line), or the unset
+# an install from before 0.2.1 (0.1.0, 0.2.0) keeps its files straight in the home folder: they move into versions/X.Y.Z (X.Y.Z asked
+# from the program itself), so the old version stays installed and runnable beside the new one. Nothing moves when bin/neno is a link
+# or versions/X.Y.Z is there already. Gives the version moved, else the unset. Also `neno adopt-flat` (install.sh runs it)
+define "update.adopt flat" taking home
+  do "join of" with the home and "/bin/neno" as exe
+  do "files.kind" with the exe as kind
+  if the kind is not 1, give back the unset
+  do "update.version of" with the exe as ver
+  if the ver is missing, give back the unset
+  do "join of" with the home and "/versions/" as vdir
+  do "join of" with the vdir and the ver as vdir
+  do "files.kind" with the vdir as vkind
+  if the vkind is not 0, give back the unset
+  do "join of" with the vdir and "/bin" as vbin
+  do "files.make folders" with the vbin as z
+  do "join of" with the vdir and "/models" as vmod
+  do "files.make folders" with the vmod as z
+  do "update.move in" with the home, the vdir and "bin/neno" as r
+  if the r is not 0, give back the unset
+  do "update.move in" with the home, the vdir and "tools" as z
+  do "update.move in" with the home, the vdir and "examples" as z
+  do "update.move in" with the home, the vdir and "assets" as z
+  do "update.move in" with the home, the vdir and "templates" as z
+  do "update.move in" with the home, the vdir and "models/default.nmw" as z
+  # the plugins the installer put there (listed in plugins/.installed); plugins you wrote stay where they are
+  do "join of" with the home and "/plugins/.installed" as listname
+  do "files.read" with the listname as list
+  if the list is missing
+    remember 0 as fine
+  otherwise
+    do "join of" with the vdir and "/plugins" as vplug
+    do "files.make folders" with the vplug as z
+    do "files.lines" with the list as count
+    remember 0 as i
+    repeat while the i is less than the count
+      do "files.line" with the list and the i as name
+      remember the length of the name as nlen
+      if the nlen is more than 0
+        do "join of" with "plugins/" and the name as rel
+        do "update.move in" with the home, the vdir and the rel as z
+      calculate the i plus 1 as i
+    do "files.remove file" with the listname as z
+    do "join of" with the home and "/plugins" as pdir
+    do "update.remove empty" with the pdir as z
+  do "join of" with the home and "/LICENSE" as f1
+  do "files.remove file" with the f1 as z
+  do "join of" with the home and "/THIRD_PARTY_NOTICES.md" as f2
+  do "files.remove file" with the f2 as z
+  do "join of" with the home and "/.bundle" as f3
+  do "files.remove file" with the f3 as z
+  do "versions.switch" with the home and the ver as note
+  give back the ver
+
+# moves home/rel to vdir/rel: 0 when it moved or was not there
+define "update.move in" taking home, vdir and rel
+  do "join of" with the home and "/" as src
+  do "join of" with the src and the rel as src
+  do "files.kind" with the src as kind
+  if the kind is 0, give back 0
+  do "join of" with the vdir and "/" as dest
+  do "join of" with the dest and the rel as dest
+  do "files.rename" with the src and the dest as r
+  give back the r
+
+# removes the folder when it is empty (a folder with files in it stays)
+define "update.remove empty" taking fpath
+  do "files.flag" with 2 as rmdir
+  do "files.cwd" with 0 as cwd
+  do "sys.cstring" with the fpath as zname
+  ask the system for call 35 with the cwd, the zname and the rmdir as r
+  give back the r
+
+# the version a neno program says it is (the first line of `PROGRAM --version` is "neno X.Y.Z"), else the unset
+define "update.version of" taking exe
+  do "proc.pipe" with 0 as rfd
+  do "proc.pipe out" with 0 as wfd
+  do "proc.spawn" with the exe, "--version", 0 and the wfd as pid
+  do "proc.close" with the wfd as z
+  do "proc.read all" with the rfd as said
+  do "proc.close" with the rfd as z
+  if the pid is less than 1, give back the unset
+  do "proc.wait" with the pid as code
+  do "files.line" with the said and 0 as top
+  if the top is missing, give back the unset
+  remember the length of the top as n
+  if the n is less than 6, give back the unset
+  do "part of" with the top, 0 and 5 as head
+  if the head is not "neno ", give back the unset
+  do "part of" with the top, 5 and the n as ver
+  do "versions.valid note" with the ver as vnote
+  if the vnote is missing, give back the ver
+  give back the unset
+
 define "update.nth" taking list and k
   do "files.lines" with the list as count
   remember the length of the list as len
@@ -522,7 +624,7 @@ define "update.nth" taking list and k
 # the seconds since 1970
 define "update.now" taking unused
   make a buffer of 16 bytes as tv
-  ask the system for call 169 with the tv and 0 as r
+  ask the system for call 169 with the tv, 0 and 0 as r
   do "files.get" with the tv, 0 and 8 as secs
   give back the secs
 
@@ -570,7 +672,7 @@ define "update.stamp put" taking checked, latest and noticed
   join "checked " and the checked as text
   do "join of" with the text and "\n" as text
   if the latest is missing
-    remember 0 as none
+    remember 0 as nothing
   otherwise
     do "join of" with the text and "latest " as text
     do "join of" with the text and the latest as text
@@ -589,7 +691,7 @@ define "update.check now" taking unused
   remember the old as latest
   do "update.available" with 1 as av
   if the av is missing
-    remember 0 as none
+    remember 0 as nothing
   otherwise
     do "files.lines" with the av as count
     if the count is more than 0
@@ -600,17 +702,10 @@ define "update.check now" taking unused
   do "update.stamp put" with the t, the latest and the noticed as z
   give back 0
 
-# after a build: one line (on the error output) when the last check found a newer release, at most once a day, and a new check in the background when the last one is a day old. Off with NENO_NO_UPDATE_CHECK=1
+# after a build: one line (on the error output) when the last check found a newer release, at most once a day, and a new check in the background when the last one is a day old. Off with NENO_UPDATE_CHECK=off
 define "update.notice" taking unused
-  do "args.env value" with "NENO_NO_UPDATE_CHECK" as off
-  if the off is missing
-    remember 0 as fine
-  otherwise
-    if the length of the off is more than 0
-      if the off is "0"
-        remember 0 as fine
-      otherwise
-        give back 0
+  do "args.switch" with "NENO_UPDATE_CHECK" as check
+  if the check is "off", give back 0
   do "update.stamp num" with "checked" as checked
   do "update.stamp get" with "latest" as latest
   do "update.stamp num" with "noticed" as noticed
@@ -618,11 +713,11 @@ define "update.notice" taking unused
   do "versions.mine" with 0 as mine
   do "versions.parse" with the mine as mn
   if the latest is missing
-    remember 0 as none
+    remember 0 as nothing
   otherwise
     do "versions.parse" with the latest as ln
     if the ln is missing
-      remember 0 as none
+      remember 0 as nothing
     otherwise
       if the ln is more than the mn
         calculate the t minus the noticed as since
@@ -632,7 +727,7 @@ define "update.notice" taking unused
           do "join of" with "neno: Neno " and the latest as say
           do "join of" with the say and " is available (this is " as say
           do "join of" with the say and the mine as say
-          do "join of" with the say and "): run `neno update` (`NENO_NO_UPDATE_CHECK=1` turns this line off)\n" as say
+          do "join of" with the say and "): run `neno update` (`NENO_UPDATE_CHECK=off` turns this line off)\n" as say
           remember the length of the say as sn
           ask the system for call 64 with 2, the say and the sn as put
           do "update.stamp put" with the checked, the latest and the t as z

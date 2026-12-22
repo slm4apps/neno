@@ -29,7 +29,7 @@ define "rl.say" taking text
 # microseconds since 1970
 define "rl.now" taking unused
   make a buffer of 16 bytes as tv
-  ask the system for call 169 with the tv and 0 as r
+  ask the system for call 169 with the tv, 0 and 0 as r
   do "files.get" with the tv, 0 and 8 as secs
   do "files.get" with the tv, 8 and 4 as usec
   calculate the secs times 1000000 as us
@@ -187,7 +187,7 @@ define "rl.vars" taking home, buildtool, engine, stage0
     do "join of" with the v and the buildtool as v
   do "join of" with the v and "\nNENO_ENGINE=" as v
   do "join of" with the v and the engine as v
-  do "join of" with the v and "\nNENO_NO_UPDATE_CHECK=1" as v
+  do "join of" with the v and "\nNENO_UPDATE_CHECK=off" as v
   give back the v
 
 # the three builds of one file name compared: gives 1 when all the given stages are the same bytes

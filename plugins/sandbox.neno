@@ -59,7 +59,7 @@ define "sandbox.say" taking text
 # microseconds since 1970
 define "sandbox.now" taking unused
   make a buffer of 16 bytes as tv
-  ask the system for call 169 with the tv and 0 as r
+  ask the system for call 169 with the tv, 0 and 0 as r
   do "files.get" with the tv, 0 and 8 as secs
   do "files.get" with the tv, 8 and 4 as usec
   calculate the secs times 1000000 as us
@@ -95,12 +95,92 @@ define "sandbox.bwrap works" taking scratch
   if the code is 0, give back 1
   give back 0
 
+# the message when the guard cannot start (docs/safety.md, "Sandbox errors and how to fix them"): what, its cause, its fix and the two ways to run without the sandbox. how is the end of the first line.
+define "sandbox.note" taking what, how, cause and fix
+  do "join of" with "neno-sandbox: " and the what as t
+  do "join of" with the t and the how as t
+  do "join of" with the t and "\n  cause: " as t
+  do "join of" with the t and the cause as t
+  do "join of" with the t and "\n  fix: " as t
+  do "join of" with the t and the fix as t
+  do "join of" with the t and "\n  or run without the sandbox: add --direct (neno run, neno dev, neno test), or set NENO_SANDBOX=off for every run; see \"Sandbox errors and how to fix them\" in docs/safety.md" as t
+  do "sandbox.say" with the t as z
+  give back 0
+
+# Linux without a working bwrap: the run goes on with only the time limit and the scratch folder; says why and how to fix it. plain is 1 when NENO_SANDBOX=plain is set
+define "sandbox.linux note" taking plain
+  remember ", so there is no file guard: only the time limit and a scratch folder apply" as how
+  if the plain is 1
+    do "sandbox.note" with "NENO_SANDBOX=plain is set", the how, "you asked for no bwrap guard" and "unset NENO_SANDBOX to use bwrap again" as z
+    give back 0
+  do "proc.spawn" with "/bin/sh", "-c\ncommand -v bwrap >/dev/null 2>&1", 0 and 1 as pid
+  remember 1 as found
+  if the pid is less than 1
+    remember 0 as found
+  otherwise
+    do "proc.wait" with the pid as code
+    if the code is not 0
+      remember 0 as found
+  if the found is 0
+    do "sandbox.note" with "bwrap (bubblewrap) is not installed", the how, "the Linux file guard of the sandbox is bwrap" and "install it: sudo apt install bubblewrap (Debian, Ubuntu), sudo dnf install bubblewrap (Fedora), sudo pacman -S bubblewrap (Arch)" as z
+    give back 0
+  do "files.read" with "/proc/sys/kernel/apparmor_restrict_unprivileged_userns" as restrict
+  remember 0 as apparmor
+  if the restrict is "1\n"
+    remember 1 as apparmor
+  if the apparmor is 1
+    do "sandbox.note" with "bwrap is installed but could not start", the how, "this system blocks user namespaces for normal users: kernel.apparmor_restrict_unprivileged_userns = 1 (the default on Ubuntu 23.10 and later)" and "allow it for bwrap with an AppArmor profile, or for every program: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 (lost at reboot unless put in /etc/sysctl.d/)" as z
+    give back 0
+  do "sandbox.note" with "bwrap is installed but could not start", the how, "this system or container does not let normal users make user namespaces (for example kernel.unprivileged_userns_clone = 0 on older Debian, a seccomp or AppArmor policy, or a container started without them)" and "allow user namespaces on the host or container (for Docker: --security-opt seccomp=unconfined, or run neno on the host)" as z
+  give back 0
+
+# macOS: 0 when the Seatbelt guard can start; else says the cause and the fix and gives back 1 (the program is then not started, end code 125)
+define "sandbox.mac fault" taking scratch and sbfile
+  remember ": the program was not started" as how
+  do "files.kind" with "/usr/bin/sandbox-exec" as kind
+  if the kind is not 1
+    do "sandbox.note" with "/usr/bin/sandbox-exec (the macOS sandbox tool) was not found", the how, "this macOS has no sandbox-exec, or it was removed" and "reinstall or update macOS" as z
+    give back 1
+  do "files.kind" with the sbfile as pkind
+  if the pkind is not 1
+    join "the sandbox profile " and the sbfile as m1
+    do "join of" with the m1 and " is missing" as m2
+    do "sandbox.note" with the m2, the how, "the Neno install is incomplete" and "install Neno again (./install.sh) so tools/sandbox/neno.sb is put back" as z
+    give back 1
+  do "join of" with "-D\nSCRATCH=" and the scratch as a1
+  do "join of" with the a1 and "\n-f\n" as a2
+  do "join of" with the a2 and the sbfile as a3
+  do "join of" with the a3 and "\n/usr/bin/true" as a4
+  do "proc.pipe" with 0 as rfd
+  do "proc.pipe out" with 0 as wfd
+  do "proc.errto" with the wfd as z
+  do "proc.spawn" with "/usr/bin/sandbox-exec", the a4, 0 and 1 as pid
+  do "proc.errto" with 0 as z
+  do "proc.close" with the wfd as z
+  do "proc.read all" with the rfd as said
+  do "proc.close" with the rfd as z
+  remember 1 as code
+  if the pid is more than 0
+    do "proc.wait" with the pid as code
+  if the code is 0, give back 0
+  remember the length of the said as slen
+  if the slen is more than 1
+    calculate the slen minus 1 as cut
+    if the byte at the cut of said is 10
+      do "part of" with the said, 0 and the cut as said
+  otherwise
+    remember "sandbox-exec failed" as said
+  join "the macOS sandbox could not start (" and the said as m1
+  do "join of" with the m1 and ")" as m2
+  do "sandbox.note" with the m2, the how, "neno itself runs inside another sandbox (some apps, editors, CI runners and AI agent shells do this), and macOS refuses to start this one inside it" and "run neno from a normal Terminal window" as z
+  give back 1
+
 define "sandbox.run" taking binary, arglist, secs, sbfile and fdout
   do "args.mac" with 0 as mac
   do "files.private" with "neno-sandbox" as made
   if the made is missing
-    do "sandbox.say" with "neno-sandbox: could not make a scratch folder" as z
-    give back 1
+    do "sandbox.note" with "could not make the scratch folder", ": the program was not started", "the temporary folder is full or not writable, or neno itself runs inside another sandbox that forbids writing there" and "free space in that folder, or run neno from a normal Terminal window" as z
+    give back 125
   do "files.realpath" with the made as real
   remember the made as scratch
   if the real is missing
@@ -115,6 +195,10 @@ define "sandbox.run" taking binary, arglist, secs, sbfile and fdout
   remember 0 as guard
   if the mac is 1
     remember 2 as guard
+    do "sandbox.mac fault" with the scratch and the sbfile as fault
+    if the fault is not 0
+      do "files.remove tree" with the scratch as z
+      give back 125
     do "join of" with the cmd and "\n/usr/bin/sandbox-exec\n-D\nSCRATCH=" as c1
     do "join of" with the c1 and the scratch as c2
     do "join of" with the c2 and "\n-f\n" as c3
@@ -141,7 +225,7 @@ define "sandbox.run" taking binary, arglist, secs, sbfile and fdout
       do "join of" with the c4 and "\n--die-with-parent\n--new-session\n" as c5
       do "join of" with the c5 and the binary as cmd
     otherwise
-      do "sandbox.say" with "neno-sandbox: no file or network guard on this Linux (bwrap not available or not allowed): only the timeout and a scratch directory" as z
+      do "sandbox.linux note" with the plain as z
       do "join of" with the cmd and "\n" as c1
       do "join of" with the c1 and the binary as cmd
   if the length of the arglist is more than 0
@@ -179,7 +263,7 @@ define "sandbox.run" taking binary, arglist, secs, sbfile and fdout
         do "proc.sleep" with 10 as z
   do "sandbox.kill group" with the pid as z
   if the state is 2
-    ask the system for call 260 with the pid, the st and 0 and 0 as r
+    ask the system for call 260 with the pid, the st, 0 and 0 as r
     join "neno-sandbox: timeout after " and the secs as m1
     do "join of" with the m1 and "s, process group killed" as m2
     do "sandbox.say" with the m2 as z

@@ -18,9 +18,9 @@ Contents: [before you start](#before-you-start), [the secret](#the-secret), [TLS
 
 ## Before you start
 
-- The sandbox is for `neno run`. For a deployed program, run it as its own user that has no other
+- The sandbox is for `neno run`, `neno dev` and `neno test` (`docs/safety.md` says how to turn it off and how to fix its errors). For a deployed program, run it as its own user that has no other
   files to lose, and in a folder it may write to and nothing else.
-- `neno build` makes programs for Linux on arm64 and on x86-64. Those are the places to deploy to
+- `neno build` makes programs for a Mac with Apple silicon and for Linux on arm64 and on x86-64. Linux is the place to deploy to
   (`docs/faq.md`). The program is one file and needs no library, so it also runs in an empty container
   (`docs/docker.md`).
 - Test the program the way a visitor would, including the requests that should be refused

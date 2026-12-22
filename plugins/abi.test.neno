@@ -1,6 +1,17 @@
 # Test of the abi plugin against the earlier Rust shell's abi_table.rs (155 ops; the table text abi.txt is made from it).
 # The wanted values are the rows of the Rust table: d_port 1 0 0 is op 0, for_each 2 1 0 is op 29, fail_with 0 0 1 is op 153, v_dot_sum 2 0 3 is op 154.
 use the abi plugin
+use the args plugin
+
+# the data file is read by its full path: `neno test` starts the program in the sandbox's scratch folder, not the plugins folder
+define "plugin path" taking name
+  do "args.env value" with "NENO_PLUGINS" as folder
+  remember the length of the folder as plen
+  if the plen is 0
+    remember "plugins" as folder
+  join the folder and "/" as p
+  join the p and the name as p
+  give back the p
 
 define "same" taking name, got and want
   if the got is the want
@@ -14,7 +25,8 @@ define "same" taking name, got and want
   give back 1
 
 when the program starts
-  do "cache.read file" with "abi.txt" as t
+  do "plugin path" with "abi.txt" as p
+  do "cache.read file" with the p as t
   do "abi.lines" with the t as n
   do "same" with "155 ops", the n and 155 as r
   do "abi.name" with the t and 0 as v

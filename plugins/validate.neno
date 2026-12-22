@@ -11,6 +11,7 @@
 use the bytes plugin
 use the system plugin
 use the args plugin
+use the cache plugin
 
 # where a table file of the plugins folder is: NENO_PLUGINS/NAME when that setting is given (`neno test` runs tests in the sandbox folder), else NAME in this folder
 define "validate.spot" taking fname
@@ -21,19 +22,19 @@ define "validate.spot" taking fname
   give back the spot
 
 define "validate.load" taking unused
-  do "validate.spot" with "abi.txt" as at
+  do "validate.spot" with "abi.txt" as offset
   do "validate.spot" with "validate.txt" as vt
-  do "sys.read file" with the at as abi
-  do "sys.read file" with the vt as rules
+  do "cache.read file" with the offset as abi
+  do "cache.read file" with the vt as rules
   if the abi is missing, give back the unset
   if the rules is missing, give back the unset
   join the abi and "\n" as both
   join the both and the rules as tables
   give back the tables
 
-define "validate.eol" taking text and at
+define "validate.eol" taking text and offset
   remember the length of the text as len
-  remember the at as i
+  remember the offset as i
   repeat while the i is less than the len
     if the byte at the i of text is 10, give back the i
     calculate the i plus 1 as i
@@ -42,35 +43,35 @@ define "validate.eol" taking text and at
 # line number k of the text (counting from 0) or the unset
 define "validate.line" taking text and k
   remember the length of the text as len
-  remember 0 as at
+  remember 0 as offset
   remember 0 as n
-  repeat while the at is less than the len
-    do "validate.eol" with the text and the at as eol
+  repeat while the offset is less than the len
+    do "validate.eol" with the text and the offset as eol
     if the n is the k
-      do "part of" with the text, the at and the eol as piece
+      do "part of" with the text, the offset and the eol as piece
       give back the piece
-    calculate the eol plus 1 as at
+    calculate the eol plus 1 as offset
     calculate the n plus 1 as n
   give back the unset
 
 # word number k of a line (counting from 0, words are separated by one space), or the unset
 define "validate.word" taking line and k
   remember the length of the line as len
-  remember 0 as at
+  remember 0 as offset
   remember 0 as n
-  repeat while the at is less than the len
-    do "validate.word end" with the line and the at as end
+  repeat while the offset is less than the len
+    do "validate.word end" with the line and the offset as end
     if the n is the k
-      do "part of" with the line, the at and the end as piece
+      do "part of" with the line, the offset and the end as piece
       give back the piece
-    calculate the end plus 1 as at
+    calculate the end plus 1 as offset
     calculate the n plus 1 as n
   give back the unset
 
 # the place of the next space at or after `at`, or the length of the line
-define "validate.word end" taking line and at
+define "validate.word end" taking line and offset
   remember the length of the line as len
-  remember the at as i
+  remember the offset as i
   repeat while the i is less than the len
     if the byte at the i of line is 32, give back the i
     calculate the i plus 1 as i
@@ -114,17 +115,17 @@ define "validate.unhex" taking text
     calculate the j plus 2 as j
   make a buffer of the pairs bytes as out
   remember 0 as k
-  remember 0 as at
+  remember 0 as offset
   repeat while the k is less than the pairs
-    remember the byte at the at of text as hi
-    calculate the at plus 1 as next
+    remember the byte at the offset of text as hi
+    calculate the offset plus 1 as next
     remember the byte at the next of text as lo
-    do "validate.nibble" with the hi as a
+    do "validate.nibble" with the hi as mixed
     do "validate.nibble" with the lo as b
-    calculate the a times 16 as a16
+    calculate the mixed times 16 as a16
     calculate the a16 plus the b as value
     put the byte the value at the k of out
-    calculate the at plus 2 as at
+    calculate the offset plus 2 as offset
     calculate the k plus 1 as k
   give back the out
 
@@ -143,15 +144,15 @@ define "validate.string" taking text and k
 
 # the place where the line that starts with `key` begins in the tables, or the unset
 define "validate.find row" taking tables and key
-  remember 0 as from
+  remember 0 as source
   remember the length of the tables as len
-  repeat while the from is less than the len
-    do "position of" with the key, the tables and the from as spot
+  repeat while the source is less than the len
+    do "position of" with the key, the tables and the source as spot
     if the spot is missing, give back the unset
     if the spot is 0, give back 0
     calculate the spot minus 1 as before
     if the byte at the before of tables is 10, give back the spot
-    calculate the spot plus 1 as from
+    calculate the spot plus 1 as source
   give back the unset
 
 # word k of the table line that starts at `spot`, as a number (the unset when the line has fewer words)
@@ -248,22 +249,22 @@ define "validate.debug" taking s
 
 # the head of a finding for a chunk: `PATH: chunk I`
 define "validate.cn" taking label and i
-  join the label and ": chunk " as a
-  join the a and the i as b
+  join the label and ": chunk " as mixed
+  join the mixed and the i as b
   give back the b
 
 # the head of a finding for a chunk with its name: `PATH: chunk I `NAME``
 define "validate.cp" taking label, i and name
-  do "validate.cn" with the label and the i as a
-  join the a and " `" as b
+  do "validate.cn" with the label and the i as mixed
+  join the mixed and " `" as b
   join the b and the name as c
   join the c and "`" as d
   give back the d
 
 # the findings so far, then the head, the rest and a line feed
 define "validate.say" taking out, head and rest
-  join the out and the head as a
-  join the a and the rest as b
+  join the out and the head as mixed
+  join the mixed and the rest as b
   join the b and "\n" as c
   give back the c
 
@@ -283,13 +284,13 @@ define "validate.listed" taking tables, name and k
 
 # the place where line number `row` begins in the text
 define "validate.offset" taking text and row
-  remember 0 as at
+  remember 0 as offset
   remember 0 as n
   repeat while the n is less than the row
-    do "validate.eol" with the text and the at as eol
-    calculate the eol plus 1 as at
+    do "validate.eol" with the text and the offset as eol
+    calculate the eol plus 1 as offset
     calculate the n plus 1 as n
-  give back the at
+  give back the offset
 
 # the number of lines of the unit that begins at line `row`, with all its children
 define "validate.span" taking text and row
@@ -338,28 +339,28 @@ define "validate.condkids" taking text and tables
   do "validate.line" with the text and 1 as ops
   remember the length of the ops as oplen
   if the ops is ".", remember 0 as oplen
-  remember 0 as at
+  remember 0 as offset
   remember 0 as kid
-  repeat while the at is less than the oplen
-    do "validate.word end" with the ops and the at as end
-    do "part of" with the ops, the at and the end as name
+  repeat while the offset is less than the oplen
+    do "validate.word end" with the ops and the offset as end
+    do "part of" with the ops, the offset and the end as name
     do "validate.chunk" with the tables, the name and 2 as ck
     if the name is "repeat_while"
       if the kid is less than the nkids, put the byte 1 at the kid of flags
     if the ck is more than 0, calculate the kid plus the ck as kid
-    calculate the end plus 1 as at
+    calculate the end plus 1 as offset
   give back the flags
 
 # what is wrong with the condition of a `repeat_while`, from the line of chunk names of the condition unit: 0 nothing, 1 a chunk that is neither a value nor a test, 2 it does not end in a test
 define "validate.cond check" taking ops
   if the ops is ".", give back 2
   remember the length of the ops as oplen
-  remember 0 as at
+  remember 0 as offset
   remember 0 as verdict
   remember 0 as lasttest
-  repeat while the at is less than the oplen
-    do "validate.word end" with the ops and the at as end
-    do "part of" with the ops, the at and the end as name
+  repeat while the offset is less than the oplen
+    do "validate.word end" with the ops and the offset as end
+    do "part of" with the ops, the offset and the end as name
     remember 0 as ok
     remember 0 as lasttest
     if the byte at 1 of name is 95
@@ -369,7 +370,7 @@ define "validate.cond check" taking ops
         remember 1 as lasttest
         if the name is "c_push", remember 0 as lasttest
     if the ok is 0, remember 1 as verdict
-    calculate the end plus 1 as at
+    calculate the end plus 1 as offset
   if the verdict is 1, give back 1
   if the lasttest is 0, give back 2
   give back 0
@@ -387,22 +388,22 @@ define "validate.node" taking text, top, label, tables and cond
   remember 0 as nops
   remember 0 as sumstr
   remember 0 as sumkid
-  remember 0 as at
+  remember 0 as offset
   remember 0 as bad
   if the ops is ".", remember 0 as oplen
-  repeat while the at is less than the oplen
-    do "validate.word end" with the ops and the at as end
-    do "part of" with the ops, the at and the end as name
+  repeat while the offset is less than the oplen
+    do "validate.word end" with the ops and the offset as end
+    do "part of" with the ops, the offset and the end as name
     do "validate.chunk" with the tables, the name and 1 as cs
     do "validate.chunk" with the tables, the name and 2 as ck
     if the cs is missing
       remember 1 as bad
-      calculate the oplen plus 0 as at
+      calculate the oplen plus 0 as offset
     otherwise
       calculate the sumstr plus the cs as sumstr
       calculate the sumkid plus the ck as sumkid
       calculate the nops plus 1 as nops
-      calculate the end plus 1 as at
+      calculate the end plus 1 as offset
   if the bad is 1
     do "validate.say" with the out, the label and ": the code is not made of chunks the validator knows" as out
     give back the out
@@ -451,11 +452,11 @@ define "validate.node" taking text, top, label, tables and cond
   remember 0 as seenif
   remember 0 as si
   remember 0 as i
-  remember 0 as at
+  remember 0 as offset
   repeat while the i is less than the nops
-    do "validate.word end" with the ops and the at as end
-    do "part of" with the ops, the at and the end as name
-    calculate the end plus 1 as at
+    do "validate.word end" with the ops and the offset as end
+    do "part of" with the ops, the offset and the end as name
+    calculate the end plus 1 as offset
     do "validate.chunk" with the tables, the name and 1 as cs
     do "validate.chunk" with the tables, the name and 2 as ck
     do "validate.chunk" with the tables, the name and 3 as pops
@@ -739,11 +740,11 @@ define "validate.node" taking text, top, label, tables and cond
       do "validate.say" with the out, the label and ": a condition chain with joiner chunks does not end with `if_then`" as out
   remember 0 as kid
   remember 0 as i
-  remember 0 as at
+  remember 0 as offset
   repeat while the i is less than the nops
-    do "validate.word end" with the ops and the at as end
-    do "part of" with the ops, the at and the end as name
-    calculate the end plus 1 as at
+    do "validate.word end" with the ops and the offset as end
+    do "part of" with the ops, the offset and the end as name
+    calculate the end plus 1 as offset
     do "validate.chunk" with the tables, the name and 2 as ck
     if the name is "repeat_while"
       do "validate.cp" with the label, the i and the name as cp
@@ -808,18 +809,18 @@ define "validate.line check" taking text, label and tables
   remember the length of the ops as oplen
   if the ops is ".", remember 0 as oplen
   remember 0 as sumstr
-  remember 0 as at
+  remember 0 as offset
   remember 0 as bad
-  repeat while the at is less than the oplen
-    do "validate.word end" with the ops and the at as end
-    do "part of" with the ops, the at and the end as name
+  repeat while the offset is less than the oplen
+    do "validate.word end" with the ops and the offset as end
+    do "part of" with the ops, the offset and the end as name
     do "validate.chunk" with the tables, the name and 1 as cs
     if the cs is missing
       remember 1 as bad
-      calculate the oplen plus 0 as at
+      calculate the oplen plus 0 as offset
     otherwise
       calculate the sumstr plus the cs as sumstr
-      calculate the end plus 1 as at
+      calculate the end plus 1 as offset
   if the bad is 1
     do "validate.say" with the out, the label and ": I could not understand this line (the model wrote bytes that are no known chunk); did you mean a different wording?" as out
     give back the out
@@ -844,11 +845,11 @@ define "validate.line check" taking text, label and tables
     do "validate.say" with the out, the label and ": a string contains a zero byte" as out
   remember 0 as depth
   remember 0 as i
-  remember 0 as at
-  repeat while the at is less than the oplen
-    do "validate.word end" with the ops and the at as end
-    do "part of" with the ops, the at and the end as name
-    calculate the end plus 1 as at
+  remember 0 as offset
+  repeat while the offset is less than the oplen
+    do "validate.word end" with the ops and the offset as end
+    do "part of" with the ops, the offset and the end as name
+    calculate the end plus 1 as offset
     do "validate.chunk" with the tables, the name and 3 as pops
     do "validate.cp" with the label, the i and the name as cp
     if the pops is more than the depth

@@ -435,7 +435,7 @@ null
 null
 ],
 "for_range": [
-"b G_for_range_S\nG_for_range_trap: brk #70\nG_for_range_S:\nldp x0, x1, [x27, #-16]!\nldp x2, x3, [x27, #-16]!\ncmp x0, #1\nccmp x2, #1, #0, eq\nb.ne G_for_range_trap\nadd x9, x28, #3329\nsub x3, x3, #1\nstr x3, [x9]\nstr x1, [x9, #16]\nG_for_range_top: add x9, x28, #3329\nldr x3, [x9]\nldr x1, [x9, #16]\nadd x3, x3, #1\nstr x3, [x9]\ncmp x3, x1\nb.le G_for_range_r\nb 16777224\nG_for_range_r: add x10, x28, #3328\nmov x0, #1\nstp x0, x3, [x10]",
+"b G_for_range_S\nG_for_range_trap: brk #70\nG_for_range_S:\nldp x0, x1, [x27, #-16]\ncmp x0, #1\nb.eq G_for_range_a\nmov x16, x20\nstp x0, x1, [x20], #16\nbl 16777228\nsub x20, x20, #16\nldp x0, x1, [x27, #-16]!\nstp x0, x1, [x27, #-16]\nG_for_range_a: ldp x0, x1, [x27, #-32]\ncmp x0, #1\nb.eq G_for_range_g\nmov x16, x20\nstp x0, x1, [x20], #16\nbl 16777232\nsub x20, x20, #16\nldp x0, x1, [x27, #-16]!\nstp x0, x1, [x27, #-32]\nG_for_range_g: ldp x0, x1, [x27, #-16]!\nldp x2, x3, [x27, #-16]!\ncmp x0, #1\nccmp x2, #1, #0, eq\nb.ne G_for_range_trap\nadd x9, x28, #3329\nsub x3, x3, #1\nstr x3, [x9]\nstr x1, [x9, #16]\nG_for_range_top: add x9, x28, #3329\nldr x3, [x9]\nldr x1, [x9, #16]\nadd x3, x3, #1\nstr x3, [x9]\ncmp x3, x1\nb.le G_for_range_r\nb 16777224\nG_for_range_r: add x10, x28, #3328\nmov x0, #1\nstp x0, x3, [x10]",
 [
 [
 "s",
@@ -451,12 +451,22 @@ null
 "b",
 "blk",
 null
+],
+[
+"p",
+"phr",
+null
+],
+[
+"q",
+"phr",
+null
 ]
 ],
 "G_for_range_top"
 ],
 "for_each_in": [
-"b G_for_each_in_S\nG_for_each_in_trap: brk #70\nG_for_each_in_S:\nldp x0, x1, [x27, #-16]!\ncmp x0, #2\nb.ne G_for_each_in_trap\nadd x9, x28, #3329\nstr x1, [x9]\nstr xzr, [x9, #16]\nG_for_each_in_top: add x9, x28, #3329\nldr x1, [x9]\nldr x3, [x9, #16]\nldr x4, [x1]\ncmp x3, x4\nb.lo G_for_each_in_r\nb 16777224\nG_for_each_in_r: add x4, x1, #8\nldrb w5, [x4, x3]\nadd x3, x3, #1\nstr x3, [x9, #16]\nadd x10, x28, #3328\nmov x0, #1\nstp x0, x5, [x10]",
+"b G_for_each_in_S\nG_for_each_in_trap: brk #70\nG_for_each_in_S:\nldp x0, x1, [x27, #-16]!\ncbz x0, G_for_each_in_end\ncmp x0, #2\nb.ne G_for_each_in_trap\nadd x9, x28, #3329\nstr x1, [x9]\nstr xzr, [x9, #16]\nG_for_each_in_top: add x9, x28, #3329\nldr x1, [x9]\nldr x3, [x9, #16]\nldr x4, [x1]\ncmp x3, x4\nb.lo G_for_each_in_r\nG_for_each_in_end: b 16777224\nG_for_each_in_r: add x4, x1, #8\nldrb w5, [x4, x3]\nadd x3, x3, #1\nstr x3, [x9, #16]\nadd x10, x28, #3328\nmov x0, #1\nstp x0, x5, [x10]",
 [
 [
 "s",
@@ -2571,13 +2581,13 @@ null
 "5a03168a5a0317aa360080d2170080d25a0000b500004014",
 null
 ],
-"90590de3c39b9f9e44fc7710fb30c26babfb5fb92e6c3d68846705187b1125e6": [
-"02000014c00820d46007ffa9620fffa91f0400f1400841fa61ffff5489073491630400d1230100f9210900f989073491230140f9210940f963040091230100f97f0001eb4d000054020040148a033491200080d2400d00a9",
-44
+"43450117509e1ce8ed55a1ba61ee72a08ce659d68aceac4ec89a62240d421e91": [
+"02000014c00820d460077fa91f0400f1e0000054f00314aa800681a803004094944200d16007ffa960073fa960077ea91f0400f1e0000054f00314aa800681a804004094944200d16007ffa960073ea96007ffa9620fffa91f0400f1400841fa21fdff5489073491630400d1230100f9210900f989073491230140f9210940f963040091230100f97f0001eb4d000054020040148a033491200080d2400d00a9",
+116
 ],
-"18edd8152411d7c42ea7ea60402f92d799966b2e600fa2191122b0aea332a20c": [
-"02000014c00820d46007ffa91f0800f1a1ffff5489073491210100f93f0900f989073491210140f9230940f9240040f97f0004eb4300005402004014242000918568633863040091230900f98a033491200080d2401500a9",
-32
+"6e2e806c90985256c104079f445819e6ed2bd37fa70dfc7d921f622cbd0e66df": [
+"02000014c00820d46007ffa9800100b41f0800f181ffff5489073491210100f93f0900f989073491210140f9230940f9240040f97f0004eb4300005402004014242000918568633863040091230900f98a033491200080d2401500a9",
+36
 ],
 "9ad92a013b70dbaf59d35efa82e0d54629bff6ff74fe390097db9d308e82b3fc": [
 "fc7bbca9f95301a9f55b02a9f71b00f9fc0310aa0c009a528c030c8b9f020ceb620000549f7e81a8fdffff17f4030caa360080d2170080d223009a5244009a52658004aae51f00f9e20340f94200038b8503038b4400048b5f0004eb82000054461cc1a8a61c81a8fcffff17",

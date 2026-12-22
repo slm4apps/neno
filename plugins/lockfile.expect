@@ -43,3 +43,9 @@ ok write keeps the pin first
 ok write on a pin alone
 ok keys of a messy file, sorted, once each, bad lines dropped
 ok write of nothing is nothing
+ok set plugin keeps its place
+ok set plugin to the unset drops the line
+ok set plugin of an unknown name changes nothing
+ok unused plugins
+ok no unused plugins
+ok keys of one model

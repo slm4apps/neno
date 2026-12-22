@@ -1,0 +1,176 @@
+# The bill splitting of examples/split, written in Neno. Money is held in whole cents, so every figure is exact.
+# A list is a text with commas between the items, such as "Ann, Bob, Cy". A phrase here never changes a list.
+#   split.count     how many items a list has (0 for an empty text)
+#   split.item      the item with a place (0 is the first), without the spaces around it
+#   split.cents     a total such as "123.456" as whole cents (12346), half a cent rounds up
+#   split.tipcents  the tip in cents for a total in cents and a percent such as "12.5"
+#   split.amounts   the cents of every person, as a list: the parts follow the shares, and the cents that are
+#                   left over go one each to the people in order, so the parts always add up to the total
+#   split.money     cents as a text with two places: 1234 gives "12.34"
+#   split.moneys    a list of cents as a list of texts with two places
+#   split.sum       the sum of a list of cents
+#   split.check     "" when the request is good, otherwise a sentence that says what is wrong
+
+define "split.count" taking list
+  remember the length of the list as len
+  if the len is 0, give back 0
+  remember 1 as total
+  calculate the len minus 1 as lastk
+  for each k from 0 to the lastk
+    if the byte at the k of list is 44
+      calculate the total plus 1 as total
+  give back the total
+
+define "split.item" taking list and want
+  remember the length of the list as len
+  remember 0 as seen
+  remember 0 as begin
+  remember the len as finish
+  remember 0 as k
+  repeat while the k is less than the len
+    if the byte at the k of list is 44
+      if the seen is the want
+        remember the k as finish
+        remember the len as k
+      otherwise
+        calculate the seen plus 1 as seen
+        calculate the k plus 1 as begin
+    calculate the k plus 1 as k
+  if the seen is less than the want, give back ""
+  remember 1 as going
+  repeat while the going is 1
+    remember 0 as going
+    if the begin is less than the finish
+      if the byte at the begin of list is 32
+        calculate the begin plus 1 as begin
+        remember 1 as going
+  remember 1 as going
+  repeat while the going is 1
+    remember 0 as going
+    if the finish is more than the begin
+      calculate the finish minus 1 as prev
+      if the byte at the prev of list is 32
+        remember the prev as finish
+        remember 1 as going
+  give back the part of the list from the begin to the finish
+
+# A list with one more item at its end.
+define "split.add" taking list and item
+  if the length of the list is 0, give back the item
+  join the list and "," as out
+  join the out and the item as out
+  give back the out
+
+define "split.cents" taking text
+  calculate the text times 100 as scaled
+  round the scaled to 0 decimals as r
+  calculate the r plus 0 as cents
+  give back the cents
+
+define "split.tipcents" taking cents and percent
+  calculate the percent times 100 as scaled
+  round the scaled to 0 decimals as r
+  calculate the cents times the r as raw
+  calculate the raw times 2 as twice
+  calculate the twice plus 10000 as twice
+  do "whole div" with the twice and 20000 as tip
+  give back the tip
+
+# The weight of the person at a place: the share, or 1 when there is no list of shares.
+define "split.weight" taking shares and spot
+  if the length of the shares is 0, give back 1
+  do "split.item" with the shares and the spot as w
+  calculate the w plus 0 as weight
+  give back the weight
+
+define "split.amounts" taking grand, names and shares
+  do "split.count" with the names as n
+  calculate the n minus 1 as lastk
+  remember 0 as weights
+  for each k from 0 to the lastk
+    do "split.weight" with the shares and the k as w
+    calculate the weights plus the w as weights
+  remember 0 as given
+  for each k from 0 to the lastk
+    do "split.weight" with the shares and the k as w
+    calculate the grand times the w as raw
+    do "whole div" with the raw and the weights as base
+    calculate the given plus the base as given
+  calculate the grand minus the given as left
+  remember "" as out
+  for each k from 0 to the lastk
+    do "split.weight" with the shares and the k as w
+    calculate the grand times the w as raw
+    do "whole div" with the raw and the weights as base
+    if the k is less than the left
+      calculate the base plus 1 as base
+    do "split.add" with the out and the base as out
+  give back the out
+
+define "split.money" taking cents
+  do "whole div" with the cents and 100 as whole
+  calculate the cents remainder 100 as rest
+  join the whole and "." as out
+  if the rest is less than 10
+    join the out and "0" as out
+  join the out and the rest as out
+  give back the out
+
+define "split.moneys" taking list
+  do "split.count" with the list as n
+  remember "" as out
+  if the n is 0, give back ""
+  calculate the n minus 1 as lastk
+  for each k from 0 to the lastk
+    do "split.item" with the list and the k as c
+    do "split.money" with the c as text
+    do "split.add" with the out and the text as out
+  give back the out
+
+define "split.sum" taking list
+  do "split.count" with the list as n
+  remember 0 as total
+  if the n is 0, give back 0
+  calculate the n minus 1 as lastk
+  for each k from 0 to the lastk
+    do "split.item" with the list and the k as c
+    calculate the total plus the c as total
+  give back the total
+
+# 1 when the text is a whole amount of 1 to 999 (digits only).
+define "split.whole" taking text
+  if the text is missing, give back 0
+  remember the length of the text as len
+  if the len is 0, give back 0
+  if the len is more than 3, give back 0
+  do "digit run" with the text and 0 as j
+  if the j is not the len, give back 0
+  calculate the text plus 0 as v
+  if the v is less than 1, give back 0
+  give back 1
+
+define "split.check" taking total, tip, names and shares
+  do "plain number" with the total as ok
+  if the ok is 0, give back "the total must be an amount such as 84.50"
+  if the total is at most 0, give back "the total must be more than 0"
+  if the total is more than 1000000, give back "the total is too large"
+  do "plain number" with the tip as ok
+  if the ok is 0, give back "the tip must be a percent such as 15"
+  if the tip is less than 0, give back "the tip cannot be below 0"
+  if the tip is more than 100, give back "the tip cannot be more than 100 percent"
+  do "split.count" with the names as n
+  if the n is less than 1, give back "add at least one person"
+  if the n is more than 12, give back "at most 12 people"
+  calculate the n minus 1 as lastk
+  for each k from 0 to the lastk
+    do "split.item" with the names and the k as w
+    if the length of the w is 0, give back "every person needs a name"
+    if the length of the w is more than 30, give back "a name is at most 30 letters"
+  if the length of the shares is 0, give back ""
+  do "split.count" with the shares as m
+  if the m is not the n, give back "give one share for each person, or none"
+  for each k from 0 to the lastk
+    do "split.item" with the shares and the k as w
+    do "split.whole" with the w as ok
+    if the ok is 0, give back "a share is a whole amount from 1 to 999"
+  give back ""

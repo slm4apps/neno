@@ -6,13 +6,13 @@
 make a buffer of 8 bytes as em_st
 
 # four bytes little endian of the bytes of a model file
-define "em.word" taking src and at
-  remember the byte at the at of src as b0
-  calculate the at plus 1 as q
+define "em.word" taking src and offset
+  remember the byte at the offset of src as b0
+  calculate the offset plus 1 as q
   remember the byte at the q of src as b1
-  calculate the at plus 2 as q
+  calculate the offset plus 2 as q
   remember the byte at the q of src as b2
-  calculate the at plus 3 as q
+  calculate the offset plus 3 as q
   remember the byte at the q of src as b3
   calculate the b1 shifted left by 8 as t
   calculate the b0 plus the t as v
@@ -23,11 +23,11 @@ define "em.word" taking src and at
   give back the v
 
 # the float32 with these bits as a whole number times 16384, rounded half to even; 4611686018427387904 when it is too big
-define "em.fix" taking bits
-  calculate the bits shifted right by 23 as ex
+define "em.fix" taking bitmask
+  calculate the bitmask shifted right by 23 as ex
   calculate the ex and bits 255 as ex
-  calculate the bits shifted right by 31 as neg
-  calculate the bits and bits 8388607 as man
+  calculate the bitmask shifted right by 31 as neg
+  calculate the bitmask and bits 8388607 as man
   if the ex is 0, give back 0
   calculate the man plus 8388608 as man
   calculate the ex minus 136 as sh
@@ -53,14 +53,14 @@ define "em.fix" taking bits
   give back the v
 
 # count float32 numbers from at of the model file as 16 bit numbers at to of out; gives back the place after the last one read
-define "em.run16" taking src, at, out, to and count
+define "em.run16" taking src, offset, out, target and count
   remember 0 as i
-  remember the at as p
-  remember the to as o
+  remember the offset as p
+  remember the target as o
   calculate 0 minus 32768 as low
   repeat while the i is less than the count
-    do "em.word" with the src and the p as bits
-    do "em.fix" with the bits as v
+    do "em.word" with the src and the p as mask
+    do "em.fix" with the mask as v
     if the v is more than 32767
       put the byte 1 at 0 of em_st
     if the v is less than the low
@@ -77,14 +77,14 @@ define "em.run16" taking src, at, out, to and count
   give back the p
 
 # the same for 32 bit numbers
-define "em.run32" taking src, at, out, to and count
+define "em.run32" taking src, offset, out, target and count
   remember 0 as i
-  remember the at as p
-  remember the to as o
+  remember the offset as p
+  remember the target as o
   calculate 0 minus 2147483648 as low
   repeat while the i is less than the count
-    do "em.word" with the src and the p as bits
-    do "em.fix" with the bits as v
+    do "em.word" with the src and the p as mask
+    do "em.fix" with the mask as v
     if the v is more than 2147483647
       put the byte 1 at 0 of em_st
     if the v is less than the low
@@ -96,29 +96,29 @@ define "em.run32" taking src, at, out, to and count
     calculate the i plus 1 as i
   give back the p
 
-define "em.put4" taking out, at and u
+define "em.put4" taking out, offset and u
   calculate the u and bits 255 as b0
-  put the byte the b0 at the at of out
+  put the byte the b0 at the offset of out
   calculate the u shifted right by 8 as v
   calculate the v and bits 255 as b1
-  calculate the at plus 1 as q
+  calculate the offset plus 1 as q
   put the byte the b1 at the q of out
   calculate the u shifted right by 16 as v
   calculate the v and bits 255 as b2
-  calculate the at plus 2 as q
+  calculate the offset plus 2 as q
   put the byte the b2 at the q of out
   calculate the u shifted right by 24 as v
   calculate the v and bits 255 as b3
-  calculate the at plus 3 as q
+  calculate the offset plus 3 as q
   put the byte the b3 at the q of out
   give back 0
 
 # a times b at 40 bits after the point, a and b not below 0 and below 2 to the 42; b is taken in two halves so no product passes 62 bits
-define "em.mul" taking a and b
+define "em.mul" taking mixed and b
   calculate the b shifted right by 20 as hi
   calculate the b and bits 1048575 as lo
-  calculate the a times the hi as x
-  calculate the a times the lo as y
+  calculate the mixed times the hi as x
+  calculate the mixed times the lo as y
   calculate the y plus 524288 as y
   calculate the y shifted right by 20 as y
   calculate the x plus the y as x
@@ -154,7 +154,7 @@ define "em.inv" taking k
   give back 45812984491
 
 # the table of 2^-(i/1024) times 16384: 1,024 numbers of 16 bits at to of out
-define "em.table" taking out and to
+define "em.table" taking out and target
   remember 0 as i
   repeat while the i is less than 1024
     calculate the i times 762123384786 as t
@@ -175,7 +175,7 @@ define "em.table" taking out and to
     calculate the tot plus 33554432 as tot
     calculate the tot shifted right by 26 as u
     calculate the i times 2 as o
-    calculate the to plus the o as o
+    calculate the target plus the o as o
     calculate the u and bits 255 as b0
     calculate the u shifted right by 8 as b1
     put the byte the b0 at the o of out
@@ -196,8 +196,8 @@ define "em.stp" taking j
   give back 22786611987162
 
 # cos and sin of the angle a (56 bit fixed, from 0 up to 2 pi) at 14 bits after the point, rounded, as 16 bit numbers: cos at cp and sin at sp of out
-define "em.angle" taking out, cp, sp and a
-  calculate the a shifted right by 16 as r
+define "em.angle" taking out, cp, sp and mixed
+  calculate the mixed shifted right by 16 as r
   remember 0 as quad
   repeat while the r is at least 1727108826179
     calculate the r minus 1727108826179 as r
@@ -261,22 +261,22 @@ define "em.angle" taking out, cp, sp and a
   give back 0
 
 # the cos table, then the sin table: 16,384 positions of 8 numbers each, from at of out
-define "em.rope" taking out and at
+define "em.rope" taking out and offset
   remember 0 as j
   repeat while the j is less than 8
     do "em.stp" with the j as stp
-    remember 0 as a
+    remember 0 as mixed
     remember 0 as pos
     repeat while the pos is less than 16384
       calculate the pos times 8 as n
       calculate the n plus the j as n
       calculate the n times 2 as cp
-      calculate the at plus the cp as cp
+      calculate the offset plus the cp as cp
       calculate the cp plus 262144 as sp
-      do "em.angle" with the out, the cp, the sp and the a as z
-      calculate the a plus the stp as a
-      if the a is at least 452751216129820178
-        calculate the a minus 452751216129820178 as a
+      do "em.angle" with the out, the cp, the sp and the mixed as z
+      calculate the mixed plus the stp as mixed
+      if the mixed is at least 452751216129820178
+        calculate the mixed minus 452751216129820178 as mixed
       calculate the pos plus 1 as pos
     calculate the j plus 1 as j
   give back 0

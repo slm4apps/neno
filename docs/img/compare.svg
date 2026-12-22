@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 352" width="800" height="352" role="img">
-<title>Neno against Rust, Go, Express and Flask: requests a second</title>
+<title>Neno 0.1 against Rust, Go, Express and Flask on one phone: requests a second</title>
 <rect width="800" height="352" rx="18" fill="#15130F"/>
 <text x="28" y="38" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="22" font-weight="700" fill="#F6F1E7">Neno against the frameworks</text>
-<text x="28" y="60" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#B9B1A0">requests a second, higher is better</text>
+<text x="28" y="60" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#B9B1A0">Neno 0.1 on one phone, requests a second, higher is better</text>
 <rect x="28" y="70" width="358" height="236" rx="14" fill="#201C16" stroke="#FF5A1F" stroke-opacity=".22"/>
 <text x="48" y="102" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#F6F1E7">Look-ups that miss</text>
 <text x="48" y="122" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#B9B1A0">16 clients</text>

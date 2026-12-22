@@ -262,7 +262,7 @@ define "grp.mask" taking enc
   give back 4193280
 
 # the word number i (kind, string number, encoding as given): finds its fields in grp_raw (n bytes) and zeroes them; gives back the O lines found (each ends with a newline)
-define "grp.fields" taking n and i and hl and x86
+define "grp.fields" taking n, i, hl and x86
   make a buffer of 0 bytes as found
   do "grp.word" with the hl and 3 as kind
   do "grp.word" with the hl and 4 as si
@@ -311,11 +311,11 @@ define "grp.fields" taking n and i and hl and x86
   give back the found
 
 # the place that the loop label points to: the text is assembled once more with one branch to the label after it (hex text of the longer one is given), and the branch is read back.
-define "grp.loop at" taking short and long and x86
+define "grp.loop at" taking short, long and x86
   remember the length of the short as sl
   calculate the sl shifted right by 1 as n
   do "grp.unhex" with the long as m
-  calculate the n plus 0 as at
+  calculate the n plus 0 as offset
   if the x86 is 0
     do "grp.w32" with the n as w
     calculate the w and bits 67108863 as off
@@ -323,8 +323,8 @@ define "grp.loop at" taking short and long and x86
     if the sign is 1
       calculate the off minus 67108864 as off
     calculate the off times 4 as off4
-    calculate the n plus the off4 as at
-    give back the at
+    calculate the n plus the off4 as offset
+    give back the offset
   calculate the m minus the n as tail
   calculate the tail minus 1 as k
   calculate the n plus 1 as p
@@ -337,15 +337,15 @@ define "grp.loop at" taking short and long and x86
       calculate the b shifted left by the sh as bs
       calculate the v plus the bs as v
       calculate the sh plus 8 as sh
-  calculate the k times 8 as bits
-  calculate the bits minus 1 as top
+  calculate the k times 8 as mask
+  calculate the mask minus 1 as top
   calculate the v shifted right by the top as sign
   if the sign is 1
     remember 1 as one
-    calculate the one shifted left by the bits as full
+    calculate the one shifted left by the mask as full
     calculate the v minus the full as v
-  calculate the m plus the v as at
-  give back the at
+  calculate the m plus the v as offset
+  give back the offset
 
 # the G line: G, the name, the bytes as hex and the place of the loop label (-1 when there is none)
 define "grp.blank" taking unused
@@ -353,21 +353,21 @@ define "grp.blank" taking unused
   put the byte 32 at 0 of one
   give back the one
 
-define "grp.gline" taking name, hexed and at
+define "grp.gline" taking name, hexed and offset
   do "grp.blank" with 0 as right
   do "join of" with "G " and the name as left
   do "join of" with the left and the right as total
   do "join of" with the total and the hexed as whole
-  do "join of" with the whole and the right as more
-  if the at is less than 0
-    do "join of" with the more and "-1" as last
+  do "join of" with the whole and the right as extra
+  if the offset is less than 0
+    do "join of" with the extra and "-1" as last
     give back the last
-  do "grp.dec" with the at as ats
-  do "join of" with the more and the ats as last
+  do "grp.dec" with the offset as ats
+  do "join of" with the extra and the ats as last
   give back the last
 
 # one operation: the file of the group; logs the G line and the O lines
-define "grp.one" taking folder and name and x86
+define "grp.one" taking folder, name and x86
   do "join of" with the folder and "/" as slashed
   do "join of" with the slashed and the name as named
   do "join of" with the named and ".asm" as whole
@@ -405,7 +405,7 @@ define "grp.one" taking folder and name and x86
     log the msg
     give back 0
   do "grp.unhex" with the hx as n
-  calculate 0 minus 1 as at
+  calculate 0 minus 1 as offset
   if the length of the loop is more than 0
     if the x86 is 0
       do "join of" with the text and "\nb " as longtext
@@ -416,7 +416,7 @@ define "grp.one" taking folder and name and x86
       do "asm.hex" with the longtext as lhx
     otherwise
       do "ix.hex" with the longtext as lhx
-    do "grp.loop at" with the hx, the lhx and the x86 as at
+    do "grp.loop at" with the hx, the lhx and the x86 as offset
     do "grp.unhex" with the hx as n
   make a buffer of 0 bytes as olines
   remember 0 as i
@@ -426,7 +426,7 @@ define "grp.one" taking folder and name and x86
     do "join of" with the olines and the found as olines
     calculate the i plus 1 as i
   do "grp.hex" with the n as hexed
-  do "grp.gline" with the name, the hexed and the at as line
+  do "grp.gline" with the name, the hexed and the offset as line
   log the line
   if the length of the olines is more than 0
     calculate the length of the olines minus 1 as ol

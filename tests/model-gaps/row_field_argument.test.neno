@@ -1,0 +1,23 @@
+# Regression (0.2.2, x86-64 translation): a whole-number row field passed as an argument to a phrase that
+# writes a buffer byte. Before the fix, `v_field` returned the field as text "1". `put the byte` needs a number tag,
+# so the program stopped with exit 73 ("a buffer, list or reply is full") on linux-x86 and macOS arm64. The runtime
+# phrase now returns whole numbers as numbers, as `v_body_field` already did. This test should pass with the
+# 0.2.1 model. Each run needs a new folder because the table is replayed from store.log; `neno test` runs it in scratch.
+use the test plugin
+
+there is a table fixups with place as a number, target as a number and kind as a number
+make a buffer of 100 bytes as out
+define "put word" taking buf, pos and v
+  put the byte the v at the pos of buf
+define "open" taking p
+  add a row to fixups with place as the p, target as 6 and kind as 0
+when the program starts
+  do "open" with 1
+  find all the fixrows in fixups
+  for each fix in fixrows
+    do "put word" with the out, the place of the fix and 7
+  remember the byte at 1 of out as b1
+  do "test.same" with "a row field passed to put word writes byte 1", the b1 and 7 as x
+  remember the byte at 0 of out as b0
+  do "test.same" with "byte 0 is left as it was", the b0 and 0 as x
+  do "test.done" as x

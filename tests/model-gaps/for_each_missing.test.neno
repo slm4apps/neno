@@ -1,0 +1,21 @@
+# Gap (0.2.2, missing file read, 20 Dec 2026): `for each X in V` when V has no value. This is not a model gap: the model
+# builds the line right. The 0.1 C runtime (op_for_each_in: `if (!list) return`) and the L3 evaluator ran no pass over a missing value. The 0.2
+# group for_each_in (tools/native/groups.py, groups_x86.py) traps when the value is not a buffer, so the program stops with exit 73 ("a buffer,
+# list or reply is full"). examples/tools/sum-bytes.neno with no input.bin fails the same way (tools/tests/lang011/run.py proof2).
+# The read itself is right: a file that is not there gives no value, and programs test that with `is missing` (tools/tests/lang011/b_bytes.neno),
+# so the fix is not an empty buffer from the read. Expected to FAIL until the for_each_in group is changed.
+use the test plugin
+
+when the program starts
+  read the bytes of the file "no-such-input.bin" as data
+  do "test.missing" with "a file that is not there gives no value", the data as x
+  remember 0 as total
+  for each b in the data
+    calculate the total plus the b as total
+  do "test.same" with "for each over a missing file runs no pass", the total and 0 as x
+  remember the setting "NENO_TEST_NO_SUCH_SETTING" as nothing
+  remember 0 as passes
+  for each c in the nothing
+    calculate the passes plus 1 as passes
+  do "test.same" with "for each over an unset setting runs no pass", the passes and 0 as x
+  do "test.done" as x

@@ -14,18 +14,18 @@
 # A model file is checked before anything is read from it, so a damaged or foreign file gives a message. A header whose numbers could not fit any file that a buffer holds (d above 65536, layers above 4096, vocab above 1048576) is called a size that does not match, as the Rust u128 sum would find.
 use the cache plugin
 
-define "modelio.same" taking a and b
-  if the a is the b
+define "modelio.same" taking mixed and b
+  if the mixed is the b
     give back 1
   give back 0
 
 # floor of a divided by b for numbers below 2^32 and b above 0 (long division, one bit at a time)
-define "modelio.quotient" taking a and b
+define "modelio.quotient" taking mixed and b
   remember 0 as q
   remember 0 as r
   for each i from 0 to 31
     calculate 31 minus the i as k
-    calculate the a shifted right by the k as t
+    calculate the mixed shifted right by the k as t
     calculate the t and bits 1 as bit
     calculate the r times 2 as r
     calculate the r plus the bit as r
@@ -76,10 +76,10 @@ define "modelio.floats" taking raw
   calculate the ff times the d as fd
   calculate the fd times 3 as gud
   calculate the lay plus the gud as lay
-  calculate the lay times the layers as all
+  calculate the lay times the layers as whole
   calculate the vocab times the d as emb
   calculate the emb plus the d as head
-  calculate the head plus the all as total
+  calculate the head plus the whole as total
   give back the total
 
 define "modelio.params" taking raw
@@ -183,31 +183,31 @@ define "modelio.tensor floats" taking raw and i
   give back the n
 
 define "modelio.tensor offset" taking raw and i
-  remember 27 as at
+  remember 27 as offset
   remember 0 as j
   repeat while the j is less than the i
     do "modelio.tensor floats" with the raw and the j as n
     calculate the n times 4 as step
-    calculate the at plus the step as at
+    calculate the offset plus the step as offset
     calculate the j plus 1 as j
-  give back the at
+  give back the offset
 
 define "modelio.weight bits" taking raw, i and k
-  do "modelio.tensor offset" with the raw and the i as at
+  do "modelio.tensor offset" with the raw and the i as offset
   calculate the k times 4 as step
-  calculate the at plus the step as spot
+  calculate the offset plus the step as spot
   do "cache.get32" with the raw and the spot as v
   give back the v
 
-define "modelio.sign" taking bits
-  calculate the bits shifted right by 31 as s
+define "modelio.sign" taking mask
+  calculate the mask shifted right by 31 as s
   give back the s
 
 # |f| times 2^24, cut toward zero; below 2^-102 it is 0; the unset from 2^23 up (and for infinity and not a number)
-define "modelio.fixed" taking bits
-  calculate the bits shifted right by 23 as e
+define "modelio.fixed" taking mask
+  calculate the mask shifted right by 23 as e
   calculate the e and bits 255 as ex
-  calculate the bits and bits 8388607 as mant
+  calculate the mask and bits 8388607 as mant
   if the ex is less than 102, give back 0
   if the ex is more than 149, give back the unset
   calculate the mant plus 8388608 as m

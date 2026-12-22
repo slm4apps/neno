@@ -1,0 +1,80 @@
+# w1 (0.2.2 FIXES): 500 links with a unique text field `code`, the way the shortener makes them (one add, then `set code`). A lookup by code and a clash on the same code must give the right answers,
+# through the hash index store_uh (state slot 36 counts the slots used; it must hold one slot per code, which shows the index was built, not a scan).
+use the test plugin
+use the store plugin
+use the json plugin
+use the system plugin
+
+# a text with the quote marks written as '
+define "mk" taking src
+  remember the length of the src as len
+  make a buffer of the len bytes as out
+  calculate the len minus 1 as last
+  for each i from 0 to the last
+    remember the byte at the i of src as c
+    if the c is 39
+      remember 34 as c
+    put the byte the c at the i of out
+  give back the out
+
+when the program starts
+  # a clean start: no log left by an earlier run
+  do "sys.here" with 0 as here
+  do "sys.cstring" with "t_unique500.log" as zname
+  ask the system for call 35 with the here, the zname and 0 as rm
+  do "store.open" with "t_unique500.log" and "links:code#t#u,url,hits#n" as opened
+  do "test.same" with "store opens", the opened and 1 as x
+  remember 0 as n
+  repeat while the n is less than 500
+    join "{'url':'http://example.com/p" and the n as p1
+    join the p1 and "'}" as p2
+    do "mk" with the p2 as jbody
+    do "store.add" with "links" and the jbody as row
+    calculate the n plus 1 as id
+    join "c" and the n as code
+    do "store.set" with "links", the id, "code" and the code as changed
+    calculate the n plus 1 as n
+  do "store.count" with "links" as cnt
+  do "test.same" with "500 links", the cnt and 500 as x
+  do "store.get" with 36 as used
+  do "test.same" with "one index slot per code", the used and 500 as x
+  do "store.get" with 40 as full
+  do "test.same" with "the index is not full", the full and 0 as x
+  # lookups: first, middle, last, none
+  do "store.find" with "links", "code" and "c0" as f1
+  do "json.field" with the f1 and "id" as id1
+  do "test.same" with "first code found", the id1 and 1 as x
+  do "store.find" with "links", "code" and "c250" as f2
+  do "json.field" with the f2 and "id" as id2
+  do "test.same" with "middle code found", the id2 and 251 as x
+  do "store.find" with "links", "code" and "c499" as f3
+  do "json.field" with the f3 and "id" as id3
+  do "test.same" with "last code found", the id3 and 500 as x
+  do "store.find" with "links", "code" and "c500" as f4
+  do "test.missing" with "a code that is not there gives nothing", the f4 as x
+  do "store.find all is" with "links", "code" and "c321" as l1
+  do "json.count" with the l1 as lc1
+  do "test.same" with "the list form holds one row", the lc1 and 1 as x
+  # clashes: the same code on a new row and on another row is refused, the row's own code is not a clash
+  do "mk" with "{'url':'http://dup','code':'c123'}" as dup
+  do "store.add" with "links" and the dup as rd
+  do "test.missing" with "adding an existing code is refused", the rd as x
+  do "store.error" as er
+  do "test.same" with "the refusal says already exists", the er and "already exists" as x
+  do "store.set" with "links", 10, "code" and "c200" as r2
+  do "test.missing" with "set code to the code of another row is refused", the r2 as x
+  do "store.set" with "links", 10, "code" and "c9" as r3
+  do "store.find" with "links", "code" and "c9" as f5
+  do "json.field" with the f5 and "id" as id5
+  do "test.same" with "setting the row's own code again is no clash", the id5 and 10 as x
+  do "store.add" with "links" and "{}" as r4
+  do "store.count" with "links" as cnt2
+  do "test.same" with "an add without a code still works", the cnt2 and 501 as x
+  # a reopen builds the index again from the log
+  do "store.open" with "t_unique500.log" and "links:code#t#u,url,hits#n" as again
+  do "store.find" with "links", "code" and "c400" as f6
+  do "json.field" with the f6 and "id" as id6
+  do "test.same" with "found after a reopen", the id6 and 401 as x
+  do "store.get" with 36 as used2
+  do "test.same" with "the reopened index holds the 500 codes", the used2 and 500 as x
+  do "test.done" as x

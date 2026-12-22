@@ -32,14 +32,14 @@ when the program starts
   do "test.same" with "money zero", the m and "12.05" as z
   do "split.money" with 7 as m
   do "test.same" with "money cents", the m and "0.07" as z
-  do "split.amounts" with 10000, "A,B,C" and "" as a
-  do "test.same" with "100 in three", the a and "3334,3333,3333" as z
-  do "split.amounts" with 10001, "A,B,C" and "" as a
-  do "test.same" with "10001 in three", the a and "3334,3334,3333" as z
-  do "split.amounts" with 10000, "A,B,C" and "1,2,3" as a
-  do "test.same" with "shares 1 2 3", the a and "1667,3333,5000" as z
-  do "split.amounts" with 5, "A,B,C" and "" as a
-  do "test.same" with "five cents in three", the a and "2,2,1" as z
+  do "split.amounts" with 10000, "A,B,C" and "" as mixed
+  do "test.same" with "100 in three", the mixed and "3334,3333,3333" as z
+  do "split.amounts" with 10001, "A,B,C" and "" as mixed
+  do "test.same" with "10001 in three", the mixed and "3334,3334,3333" as z
+  do "split.amounts" with 10000, "A,B,C" and "1,2,3" as mixed
+  do "test.same" with "shares 1 2 3", the mixed and "1667,3333,5000" as z
+  do "split.amounts" with 5, "A,B,C" and "" as mixed
+  do "test.same" with "five cents in three", the mixed and "2,2,1" as z
   do "split.moneys" with "3334,3333,3333" as m
   do "test.same" with "moneys", the m and "33.34,33.33,33.33" as z
   do "split.sum" with "3334,3333,3333" as t
@@ -64,20 +64,20 @@ when the program starts
   do "test.same" with "bad share", the c and "a share is a whole amount from 1 to 999" as z
   remember 0 as wrong
   for each g from 1 to 300
-    do "split.amounts" with the g, "A,B,C" and "" as a
-    do "split.sum" with the a as t
+    do "split.amounts" with the g, "A,B,C" and "" as mixed
+    do "split.sum" with the mixed as t
     if the t is not the g
       calculate the wrong plus 1 as wrong
-    do "split.amounts" with the g, "A,B,C,D,E,F,G" and "" as a
-    do "split.sum" with the a as t
+    do "split.amounts" with the g, "A,B,C,D,E,F,G" and "" as mixed
+    do "split.sum" with the mixed as t
     if the t is not the g
       calculate the wrong plus 1 as wrong
-    do "split.amounts" with the g, "A,B,C,D,E" and "1,2,3,4,5" as a
-    do "split.sum" with the a as t
+    do "split.amounts" with the g, "A,B,C,D,E" and "1,2,3,4,5" as mixed
+    do "split.sum" with the mixed as t
     if the t is not the g
       calculate the wrong plus 1 as wrong
-    do "split.amounts" with the g, "A,B" and "7,999" as a
-    do "split.sum" with the a as t
+    do "split.amounts" with the g, "A,B" and "7,999" as mixed
+    do "split.sum" with the mixed as t
     if the t is not the g
       calculate the wrong plus 1 as wrong
   do "test.same" with "every split adds up to its total", the wrong and 0 as z

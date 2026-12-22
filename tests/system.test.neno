@@ -22,32 +22,32 @@ when the program starts
   do "sys.write file" with "t_sys_hello", the hello and 5 as wrote
   do "sys.read file" with "t_sys_hello" as got
   remember the length of the got as gotlen
-  do "test.same" with "t_sys_hello_length" and the gotlen and 5 as x
+  do "test.same" with "t_sys_hello_length", the gotlen and 5 as x
   remember the byte at 0 of got as b
-  do "test.same" with "t_sys_hello_byte_0" and the b and 104 as x
+  do "test.same" with "t_sys_hello_byte_0", the b and 104 as x
   remember the byte at 1 of got as b
-  do "test.same" with "t_sys_hello_byte_1" and the b and 101 as x
+  do "test.same" with "t_sys_hello_byte_1", the b and 101 as x
   remember the byte at 2 of got as b
-  do "test.same" with "t_sys_hello_byte_2" and the b and 108 as x
+  do "test.same" with "t_sys_hello_byte_2", the b and 108 as x
   remember the byte at 3 of got as b
-  do "test.same" with "t_sys_hello_byte_3" and the b and 108 as x
+  do "test.same" with "t_sys_hello_byte_3", the b and 108 as x
   remember the byte at 4 of got as b
-  do "test.same" with "t_sys_hello_byte_4" and the b and 111 as x
+  do "test.same" with "t_sys_hello_byte_4", the b and 111 as x
 
   do "sys.write file" with "t_sys_empty", the emptydata and 0 as wrote
   do "sys.read file" with "t_sys_empty" as emptyread
   remember the length of the emptyread as emptylen
-  do "test.same" with "t_sys_empty_length" and the emptylen and 0 as x
+  do "test.same" with "t_sys_empty_length", the emptylen and 0 as x
 
   do "sys.write file" with "t_sys_overwrite", the hello and 5 as wrote
   do "sys.write file" with "t_sys_overwrite", the shortdata and 2 as wrote
   do "sys.read file" with "t_sys_overwrite" as shorter
   remember the length of the shorter as shorterlen
-  do "test.same" with "t_sys_overwrite_length" and the shorterlen and 2 as x
+  do "test.same" with "t_sys_overwrite_length", the shorterlen and 2 as x
   remember the byte at 0 of shorter as b
-  do "test.same" with "t_sys_overwrite_byte_0" and the b and 104 as x
+  do "test.same" with "t_sys_overwrite_byte_0", the b and 104 as x
   remember the byte at 1 of shorter as b
-  do "test.same" with "t_sys_overwrite_byte_1" and the b and 105 as x
+  do "test.same" with "t_sys_overwrite_byte_1", the b and 105 as x
 
   do "sys.write file" with "t_sys_dir/../t_sys_refused", the hello and 5 as wrote
   do "sys.read file" with "t_sys_dir/../t_sys_refused" as refused

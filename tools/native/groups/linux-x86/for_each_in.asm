@@ -8,6 +8,8 @@ G_for_each_in_S:
 sub r15, 16
 mov rax, [r15]
 mov rcx, [r15+8]
+test rax, rax
+jz G_for_each_in_end
 cmp rax, 2
 jne G_for_each_in_trap
 lea rdi, [r14+973078529]
@@ -18,7 +20,7 @@ mov rcx, [rdi]
 mov rsi, [rdi+16]
 cmp rsi, [rcx]
 jb G_for_each_in_r
-.byte 0xe9
+G_for_each_in_end: .byte 0xe9
 .long 973078530
 G_for_each_in_r: movzx eax, byte ptr [rcx+rsi+8]
 inc rsi

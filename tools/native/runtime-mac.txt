@@ -2,10 +2,11 @@ R mac 11
 U 1 1 1
 d_define
 x636c6f636b207573
-U 21 18 1
-sys_begin v_held sys_with v_num sys_with sys_end_as v_num remember_as v_num remember_as v_num v_num for_range v_held v_num times_as v_held v_held plus_as v_held give_back
+U 23 19 1
+sys_begin v_held sys_with v_num sys_with v_num sys_with sys_end_as v_num remember_as v_num remember_as v_num v_num for_range v_held v_num times_as v_held v_held plus_as v_held give_back
 x313639
 x72745f6c6762
+x30
 x30
 x6e7a72
 x30
@@ -53,15 +54,20 @@ d_define d_param d_param
 x776169745f72656164
 x6664
 x73656373
-U 19 15 0
-v_held v_num put_byte v_num v_num put_byte v_held v_num times_as sys_begin v_held sys_with v_num sys_with v_held sys_with sys_end_as v_num give_back
-x6664
-x30
+U 28 20 0
+do_begin v_held do_with do_end_as do_begin v_held do_with v_num do_with v_held do_with do_end_as v_num v_num put_byte v_held v_num times_as sys_begin v_held sys_with v_num sys_with v_held sys_with sys_end_as v_held give_back
+x776169742073656373
+x73656373
+x6e7a73
+x726b2e7075743332
 x72745f706664
+x30
+x6664
+x7a
 x31
 x34
 x72745f706664
-x73656373
+x6e7a73
 x31303030
 x6e7a6d73
 x323330
@@ -69,21 +75,26 @@ x72745f706664
 x31
 x6e7a6d73
 x72
-x31
+x72
 U 3 3 1
 d_define d_param d_param
 x776169745f7772697465
 x6664
 x73656373
-U 19 15 0
-v_held v_num put_byte v_num v_num put_byte v_held v_num times_as sys_begin v_held sys_with v_num sys_with v_held sys_with sys_end_as v_num give_back
-x6664
-x30
-x72745f706664
-x34
-x34
-x72745f706664
+U 28 20 0
+do_begin v_held do_with do_end_as do_begin v_held do_with v_num do_with v_held do_with do_end_as v_num v_num put_byte v_held v_num times_as sys_begin v_held sys_with v_num sys_with v_held sys_with sys_end_as v_num give_back
+x776169742073656373
 x73656373
+x6e7a73
+x726b2e7075743332
+x72745f706664
+x30
+x6664
+x7a
+x34
+x34
+x72745f706664
+x6e7a73
 x31303030
 x6e7a6d73
 x323330
@@ -96,11 +107,16 @@ U 2 2 1
 d_define d_param
 x776169745f7365636f6e6473
 x73656373
-U 17 11 0
-v_held v_num put_byte sys_begin v_num sys_with v_num sys_with v_num sys_with v_num sys_with v_held sys_with sys_end_as v_num give_back
+U 26 16 0
+do_begin v_held do_with do_end_as do_begin v_held do_with v_num do_with v_held do_with do_end_as sys_begin v_num sys_with v_num sys_with v_num sys_with v_num sys_with v_held sys_with sys_end_as v_num give_back
+x776169742073656373
 x73656373
-x30
+x6e7a73
+x726b2e7075743332
 x72745f7473
+x30
+x6e7a73
+x7a
 x3933
 x30
 x30
@@ -112,12 +128,13 @@ x31
 U 1 1 1
 d_define
 x636c6f636b207365636f6e6473
-U 15 11 2
-v_num make_buffer sys_begin v_held sys_with v_num sys_with sys_end_as v_num remember_as v_num remember_as repeat_while v_held give_back
+U 17 12 2
+v_num make_buffer sys_begin v_held sys_with v_num sys_with v_num sys_with sys_end_as v_num remember_as v_num remember_as repeat_while v_held give_back
 x3136
 x7473
 x313639
 x7473
+x30
 x30
 x7263
 x30
@@ -147,10 +164,11 @@ U 2 2 1
 d_define d_param
 x73657276652e6e6f77
 x756e75736564
-U 38 35 0
-sys_begin v_held sys_with v_num sys_with sys_end_as v_num v_byte_at remember_as v_num v_byte_at remember_as v_num v_byte_at remember_as v_num v_byte_at remember_as v_held v_num shl_as v_held v_num shl_as v_held v_num shl_as v_held v_held plus_as v_held v_held plus_as v_held v_held plus_as v_held give_back
+U 40 36 0
+sys_begin v_held sys_with v_num sys_with v_num sys_with sys_end_as v_num v_byte_at remember_as v_num v_byte_at remember_as v_num v_byte_at remember_as v_num v_byte_at remember_as v_held v_num shl_as v_held v_num shl_as v_held v_num shl_as v_held v_held plus_as v_held v_held plus_as v_held v_held plus_as v_held give_back
 x313639
 x73657276655f636c6b
+x30
 x30
 x72
 x30

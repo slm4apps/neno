@@ -98,7 +98,7 @@ define "w32s" taking p
   give back the v
 
 # the sum of n products of the half words at p of w and the words at q of act
-define "dwa" taking n and p and q
+define "dwa" taking n, p and q
   remember 0 as s
   remember 0 as i
   repeat while the i is less than the n
@@ -112,7 +112,7 @@ define "dwa" taking n and p and q
   give back the s
 
 # the sum of n products of the half words at p of k and the words at q of act
-define "dka" taking n and p and q
+define "dka" taking n, p and q
   remember 0 as s
   remember 0 as i
   repeat while the i is less than the n
@@ -126,7 +126,7 @@ define "dka" taking n and p and q
   give back the s
 
 # the sum of n products of the half words at p of v and the words at q of act
-define "dva" taking n and p and q
+define "dva" taking n, p and q
   remember 0 as s
   remember 0 as i
   repeat while the i is less than the n
@@ -212,7 +212,7 @@ define "mv" taking wpos, xpos, rows, cols and ypos
   calculate the cols times 2 as step
   remember 0 as row
   repeat while the row is less than the rows
-    do "dwa" with the cols and the wp and the xpos as v
+    do "dwa" with the cols, the wp and the xpos as v
     calculate the v plus 17592186052608 as y
     calculate the y shifted right by 14 as y
     calculate the y minus 1073741824 as y
@@ -465,7 +465,7 @@ define "attn" taking li and pos
     remember 0 as t
     remember 4096 as sp
     repeat while the t is less than the n
-      do "dka" with 16 and the kp and the qpos as s1
+      do "dka" with 16, the kp and the qpos as s1
       calculate the s1 plus 1125899906842624 as s2
       calculate the s2 shifted right by 13 as s2
       calculate the s2 minus 137438953472 as sc
@@ -535,7 +535,7 @@ define "attn" taking li and pos
       calculate the c1 plus the dd as c1
       calculate the c1 times 32768 as vp
       calculate the lb plus the vp as vp
-      do "dva" with the n and the vp and the pa0 as y
+      do "dva" with the n, the vp and the pa0 as y
       calculate the y plus the hden as y
       calculate the y plus the dbig as y
       do "fdiv" with the y and the den as yy
@@ -677,7 +677,7 @@ define "step" taking tok, pos, dh and nl
   remember 0 as v
   repeat while the v is less than 265
     calculate the v times 128 as wp
-    do "dwa" with 64 and the wp and the hp as l
+    do "dwa" with 64, the wp and the hp as l
     if the dh is 2
       calculate the v times 8 as lo
       calculate the lo plus 135168 as lo

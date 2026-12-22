@@ -7,28 +7,28 @@ use the lockfile plugin
 make a buffer of 4194304 bytes as gd_out
 
 # writes the 32 bit number v at position at of gd_out
-define "gd.put32" taking at and v
+define "gd.put32" taking offset and v
   calculate the v and bits 255 as b
-  put the byte the b at the at of gd_out
+  put the byte the b at the offset of gd_out
   calculate the v shifted right by 8 as t
   calculate the t and bits 255 as b
-  calculate the at plus 1 as q
+  calculate the offset plus 1 as q
   put the byte the b at the q of gd_out
   calculate the v shifted right by 16 as t
   calculate the t and bits 255 as b
-  calculate the at plus 2 as q
+  calculate the offset plus 2 as q
   put the byte the b at the q of gd_out
   calculate the v shifted right by 24 as t
   calculate the t and bits 255 as b
-  calculate the at plus 3 as q
+  calculate the offset plus 3 as q
   put the byte the b at the q of gd_out
   give back 0
 
 # the text, as its length and its characters, at position at of gd_out; gives back the position after it
-define "gd.puttext" taking at and text
+define "gd.puttext" taking offset and text
   remember the length of the text as n
-  do "gd.put32" with the at and the n as z
-  calculate the at plus 4 as q
+  do "gd.put32" with the offset and the n as z
+  calculate the offset plus 4 as q
   if the n is more than 0
     copy the n bytes from 0 of text to the q of gd_out
   calculate the q plus the n as q
@@ -79,11 +79,11 @@ define "gd.int" taking text
   give back the v
 
 # the code of a group: the length, then the bytes of the hex text, at position at of gd_out; gives back the position after it
-define "gd.code" taking at and hx
+define "gd.code" taking offset and hx
   remember the length of the hx as hl
   calculate the hl shifted right by 1 as n
-  do "gd.put32" with the at and the n as z
-  calculate the at plus 4 as q
+  do "gd.put32" with the offset and the n as z
+  calculate the offset plus 4 as q
   remember 0 as k
   repeat while the k is less than the n
     calculate the k times 2 as p
@@ -113,20 +113,20 @@ define "gd.has at" taking text
 # the table of the target (its name) from the text of native.txt into gd_out; gives back its length
 define "gd.table" taking text and target
   remember the length of the text as tlen
-  remember 0 as at
+  remember 0 as offset
   remember 0 as inside
   remember 0 as skipping
   remember 0 as groups
   remember 4 as out
   remember 0 as pat
   remember 0 as places
-  repeat while the at is less than the tlen
-    do "lock.line end" with the text and the at as fin
-    do "part of" with the text, the at and the fin as line
-    calculate the fin plus 1 as at
+  repeat while the offset is less than the tlen
+    do "lock.line end" with the text and the offset as fin
+    do "part of" with the text, the offset and the fin as line
+    calculate the fin plus 1 as offset
     remember the byte at 0 of line as kind
     if the kind is 82
-      calculate the tlen plus 0 as at
+      calculate the tlen plus 0 as offset
     if the kind is 84
       do "gd.field" with the line and 1 as name
       remember 0 as inside

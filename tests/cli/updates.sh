@@ -16,7 +16,7 @@ check() { # NAME GOT WANT
   if [ "$2" == "$3" ]; then echo "ok $1"; else echo "bad $1"; echo "  got $2"; echo "  want $3"; BAD=$((BAD+1)); fi; }
 has() { grep -q -- "$2" "$1" && echo yes || echo no; }
 unset NENO_HOME NENO_MODEL NENO_PLUGINS NENO_RELEASE_BASE NENO_MODEL_URL NENO_VERSION
-export NENO_NO_MODIFY_PATH=1 NENO_NO_UPDATE_CHECK=1
+export NENO_NO_MODIFY_PATH=1 NENO_UPDATE_CHECK=off
 [ "$(uname -s)" = Linux ] || export NENO_SKIP_HOST_CHECK=1
 MSHA=$(shasum -a 256 "$MODEL" 2>/dev/null | cut -d' ' -f1); [ -n "$MSHA" ] || MSHA=$(sha256sum "$MODEL" | cut -d' ' -f1)
 
@@ -24,10 +24,11 @@ MSHA=$(shasum -a 256 "$MODEL" 2>/dev/null | cut -d' ' -f1); [ -n "$MSHA" ] || MS
 mkdir -p "$T/dist" "$T/home" "$T/linkbin"
 for v in 0.2.0 0.2.1; do
   d="$T/tree-$v"; mkdir -p "$d/tools/release"
-  ( cd "$REPO" && tar -cf - neno.neno tools/sandbox plugins examples assets LICENSE THIRD_PARTY_NOTICES.md install.sh ) | tar -xf - -C "$d"
+  ( cd "$REPO" && tar -cf - neno.neno tools/sandbox plugins examples assets templates LICENSE THIRD_PARTY_NOTICES.md install.sh ) | tar -xf - -C "$d"
   cp "$REPO/tools/release/bundle.sh" "$d/tools/release/"
   # the programs of this release: neno is built from the tree with this version number (it is written in plugins/front.neno); the build tool and the engine are the release folder's own
-  sed -i.bak "s/neno 0\\.2\\.1\\\\nedition/neno $v\\\\nedition/" "$d/plugins/front.neno"; rm -f "$d"/plugins/*.bak
+  sed -i.bak "s/neno 0\\.2\\.2\\\\nedition/neno $v\\\\nedition/" "$d/plugins/front.neno"
+  sed -i.bak "s/^  give back \"0\\.2\\.2\"\$/  give back \"$v\"/" "$d/plugins/versions.neno"; rm -f "$d"/plugins/*.bak   # versions.mine: the version the lock pins
   mkdir -p "$d/rel/$RT/bin"
   cp "$NENO_RELEASE_DIR/$RT/bin/neno-build" "$NENO_RELEASE_DIR/$RT/bin/neno-engine" "$d/rel/$RT/bin/"
   "$NENO" build "$d/neno.neno" --model "$MODEL" --plugins "$d/plugins" --target "$RT" --yes -o "$d/rel/$RT/bin/neno" >"$T/neno-$v.log" 2>&1
@@ -148,7 +149,7 @@ check remove-twice-exit "$?" 2
 # ---- 6. the pinned version is gone: the plan's message; update --to brings it back; --repin moves the pin ----
 (cd "$P" && "$N" build app.neno -o app2 $BT >"$T/b4.log" 2>&1)
 check unpinned-missing-exit "$?" 2
-check unpinned-missing-text "$(grep -c 'this project is pinned to Neno 0.2.0: run `neno update --to 0.2.0`, or `neno build --repin` to move it to 0.2.1' "$T/b4.log")" 1
+check unpinned-missing-text "$(grep -c 'this project is pinned to Neno 0.2.0: run `neno update --to 0.2.0` to install it, or `neno build app.neno --repin` to move the pin to 0.2.1' "$T/b4.log")" 1
 check unpinned-missing-no-output "$([ -e "$P/app2" ] && echo yes || echo no)" no
 "$N" update --to 0.2.0 >"$T/u2.log" 2>&1
 check update-to-exit "$?" 0
@@ -180,7 +181,7 @@ check unknown-release-nothing "$(ls -A "$NH/versions" | tr '\n' ' ')" "0.2.0 0.2
 # ---- 8. the update notice ----
 "$N" use 0.2.0 >/dev/null 2>&1
 rm -f "$NH/cache/update-check"
-unset NENO_NO_UPDATE_CHECK
+unset NENO_UPDATE_CHECK
 (cd "$P" && "$N" build fresh.neno -o f1 $BT >"$T/n0.out" 2>"$T/n0.err")
 check notice-first-build-quiet "$(has "$T/n0.err" 'is available')" no
 for i in $(seq 1 40); do grep -q '^latest' "$NH/cache/update-check" 2>/dev/null && break; sleep 0.25; done
@@ -193,9 +194,17 @@ check notice-once-a-day "$(has "$T/n2.err" 'is available')" no
 # off: no line, and the stamp is left alone
 sed -i.bak 's/^noticed .*/noticed 0/' "$NH/cache/update-check"; rm -f "$NH/cache/update-check.bak"
 cp "$NH/cache/update-check" "$T/stamp.before"
+# the old name NENO_NO_UPDATE_CHECK was removed in 0.2.2: it stops with a note that names the new setting
 (cd "$P" && NENO_NO_UPDATE_CHECK=1 "$N" build fresh.neno -o f4 $BT >"$T/n3.out" 2>"$T/n3.err")
-check notice-off-quiet "$(has "$T/n3.err" 'is available')" no
+check notice-old-name-exit "$?" 2
+check notice-old-name-text "$(has "$T/n3.err" 'NENO_NO_UPDATE_CHECK was removed in 0.2.2: set NENO_UPDATE_CHECK=off instead')" yes
 cmp -s "$NH/cache/update-check" "$T/stamp.before"; check notice-off-untouched "$?" 0
+(cd "$P" && NENO_UPDATE_CHECK=off "$N" build fresh.neno -o f4 $BT >"$T/n3b.out" 2>"$T/n3b.err")
+check notice-switch-off-quiet "$(has "$T/n3b.err" 'is available')" no
+cmp -s "$NH/cache/update-check" "$T/stamp.before"; check notice-switch-off-untouched "$?" 0
+(cd "$P" && NENO_UPDATE_CHECK=maybe "$N" build fresh.neno -o f4 $BT >"$T/n3c.out" 2>"$T/n3c.err")
+check notice-switch-unknown-exit "$?" 2
+check notice-switch-unknown-text "$(has "$T/n3c.err" 'NENO_UPDATE_CHECK=maybe is not a value it takes: set it to off')" yes
 # offline: nothing printed, the build still passes, and fast
 rm -f "$NH/cache/update-check"
 t0=$(date +%s)
@@ -204,7 +213,7 @@ check notice-offline-build-exit "$?" 0
 check notice-offline-quiet "$(cat "$T/n4.err")" ""
 check notice-offline-fast "$([ $(( $(date +%s) - t0 )) -lt 10 ] && echo yes)" yes
 NENO_RELEASE_BASE="http://127.0.0.1:1" "$N" update-check; check update-check-offline-exit "$?" 0
-export NENO_NO_UPDATE_CHECK=1
+export NENO_UPDATE_CHECK=off
 "$N" use 0.2.1 >/dev/null 2>&1
 
 # ---- 9. install.sh --version (and NENO_VERSION): a release other than the script's own, checked against SHA256SUMS ----

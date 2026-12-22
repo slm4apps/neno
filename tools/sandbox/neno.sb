@@ -13,3 +13,6 @@
 (allow network-bind (local ip "localhost:*"))
 (allow network-inbound (local ip "localhost:*"))
 (allow network-outbound (remote ip "localhost:*"))
+; Terminal programs (boxy, life): read and set the settings of the terminal they were started in, and read its size. Nothing else on a tty.
+(allow file-ioctl (require-all (regex #"^/dev/ttys[0-9]+$")
+                               (ioctl-command 1078490131 2152231956 1074295912)))  ; TIOCGETA, TIOCSETA, TIOCGWINSZ

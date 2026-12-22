@@ -1,0 +1,80 @@
+# neno test: skip needs the 0.2.3 model (trained in 0.2.3; a required check of its training gate)
+# Model gap (t1, FIXES 0.2.2): `V is not missing`. The 0.2.1 model reads it as `V is missing` (or as `is not V`) and builds it inverted, with no error:
+# `if the name in the query is not missing, reply ...` answered "none" when the name was sent and "has" when it was not. Every case checks BOTH answers
+# (a value that is there, a value that is not) so a test that always answers the same way fails. Expected to FAIL until the 0.2.3 model is trained with the sentence.
+# A missing value here is a command line argument or a setting that is not there; a value that is there is a held text, a held number, a held empty text
+# (sent but empty is NOT missing) and a held row field. No plugin line and no train row use these lines.
+use the test plugin
+
+when the program starts
+  # case present-text
+  remember "ready" as seen
+  remember 0 as answer
+  if the seen is not missing, remember 1 as answer
+  do "test.same" with "a held text is not missing", the answer and 1 as x
+
+  # case absent-argument
+  remember 1 as answer
+  if the argument 9 is not missing, remember 0 as answer
+  do "test.same" with "a missing argument is not 'not missing'", the answer and 1 as x
+
+  # case both-answers-argument
+  remember 0 as sent
+  remember 0 as unsent
+  if the argument 9 is not missing, remember 1 as unsent
+  if the argument 9 is missing, remember 1 as sent
+  do "test.same" with "an absent argument takes only the missing branch", the sent and 1 as x
+  do "test.same" with "an absent argument never takes the not missing branch", the unsent and 0 as x
+
+  # case empty-is-present
+  remember "" as blank
+  remember 0 as answer
+  if the blank is not missing, remember 1 as answer
+  do "test.same" with "an empty text was sent, so it is not missing", the answer and 1 as x
+
+  # case number-is-present
+  remember 0 as zero
+  remember 0 as answer
+  if the zero is not missing, remember 1 as answer
+  do "test.same" with "the number 0 is not missing", the answer and 1 as x
+
+  # case setting-absent-and-present
+  remember 0 as answer
+  if the setting "NENO_SURELY_NOT_SET_QQ" is not missing, remember 1 as answer
+  do "test.same" with "a setting that is not set is missing", the answer and 0 as x
+  if the setting "PATH" is not missing, remember 2 as answer
+  do "test.same" with "a setting that is set is not missing", the answer and 2 as x
+
+  # case block-and-otherwise
+  remember "x" as name
+  remember 0 as answer
+  if the name is not missing
+    remember 5 as answer
+  otherwise
+    remember 6 as answer
+  do "test.same" with "the block runs when the value is there", the answer and 5 as x
+  if the argument 9 is not missing
+    remember 7 as answer
+  otherwise
+    remember 8 as answer
+  do "test.same" with "otherwise runs when the value is not there", the answer and 8 as x
+
+  # case chain-and-or
+  remember "a" as first_one
+  remember 0 as answer
+  if the first_one is not missing and the argument 9 is not missing, remember 1 as answer
+  do "test.same" with "and needs both there", the answer and 0 as x
+  if the first_one is not missing or the argument 9 is not missing, remember 3 as answer
+  do "test.same" with "or needs one there", the answer and 3 as x
+  if the argument 9 is missing and the first_one is not missing, remember 4 as answer
+  do "test.same" with "missing and not missing together", the answer and 4 as x
+
+  # case still-is-not
+  remember "a" as word
+  remember 0 as answer
+  if the word is not "b", remember 1 as answer
+  do "test.same" with "is not with a text still compares", the answer and 1 as x
+  if the word is not "a", remember 9 as answer
+  do "test.same" with "is not with the same text is false", the answer and 1 as x
+
+  do "test.done" as x

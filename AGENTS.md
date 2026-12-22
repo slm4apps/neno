@@ -3,7 +3,7 @@
 This project, or a project that uses it, has `.neno` files. Neno is an English-like language for
 backend servers. A small language model is the compiler: it writes the machine code for each line of
 your file, and it wrote the routines underneath (HTTP, JSON, storage, passwords, tokens), which are Neno
-programs too. There is no C runtime and no C compiler in the build. The `neno` tool reads your file one
+programs too. The `neno` tool reads your file one
 line at a time, checks what the model wrote, places it and links one native executable that serves HTTP.
 It runs on Linux on arm64 and on x86-64. The language is Turing complete (`for each`, `repeat while`,
 variables, `define`). A short version of this page, for pasting into other projects, is `llms.txt`.

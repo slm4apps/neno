@@ -2,7 +2,7 @@
 # Parity of the Neno front end with the Rust shell: the same command lines, the same output on both streams and the same exit code.
 # usage: tests/cli/front.sh RUST_NENO NENO_NENO MODEL.nmw ; run from the repository root. `neno new` is compared as a whole folder tree.
 R=$(cd $(dirname $1) && pwd)/$(basename $1); N=$(cd $(dirname $2) && pwd)/$(basename $2); M=$3; W=$(mktemp -d)
-export NENO_NO_UPDATE_CHECK=1 NENO_ASSETS=$PWD/assets NENO_TEMPLATES=$PWD/templates/new NENO_HOME=$W/home
+export NENO_UPDATE_CHECK=off NENO_ASSETS=$PWD/assets NENO_TEMPLATES=$PWD/templates/new NENO_HOME=$W/home
 mkdir -p $W/home/models; cp "$M" $W/home/models/default.nmw
 bad=0; total=0
 cases=("--version" "-V" "version" "help" "--help" "-h" "build --help" "run -h" "new --help" "info --help" "selftest --help" "" "frob" "new" "new a b" "info" "info /no/such" "info README.md" "info $M" "build" "build x.neno --jobs 0" "build x.neno -j" "build x.neno -j 3 --time" "build x.neno --plugins" "build x.neno --target" "build x.neno --target foo" "build x.neno --time abc" "build x.neno --bogus" "build a.neno b.neno" "build --yes" "build x.neno -o" "build x.neno --model /no/such.nmw" "frobnicate --version")

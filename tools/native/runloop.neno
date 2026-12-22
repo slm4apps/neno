@@ -164,23 +164,42 @@ define "store start"
     ask the system for call 94 with 1 as nzx
   give back the r
 
-# ---- waits: a wait is the system's ppoll (call 73) on the connection (or on nothing for seconds)
+# ---- waits: a wait is the system's ppoll (call 73) on the connection (or on nothing for seconds). The seconds and the connection are written as 4 bytes (0.2.2: one byte stopped a wait of more than 255 seconds)
+# the seconds of a wait: a whole number from 0 to 86400, or a text of one; anything else ends the program with the message and status 1, also inside a request
+define "wait secs" taking secs
+  if the secs is missing, do "wait bad" as nzz
+  do "to number" with the secs and 2 as nzv
+  if the nzv is missing, do "wait bad" as nzz
+  if the nzv is less than 0, do "wait bad" as nzz
+  if the nzv is more than 86400, do "wait bad" as nzz
+  give back the nzv
+
+define "wait bad"
+  remember "neno: wait: the seconds must be a whole number from 0 to 86400\n" as nzm
+  remember the length of the nzm as nzml
+  ask the system for call 64 with 2, the nzm and the nzml as nzw
+  ask the system for call 94 with 1 as nzx
+  give back 0
+
 define "wait_read" taking fd and secs
-  put the byte the fd at 0 of rt_pfd
+  do "wait secs" with the secs as nzs
+  do "rk.put32" with the rt_pfd, 0 and the fd as z
   put the byte 1 at 4 of rt_pfd
-  put the byte the secs at 0 of rt_ts
+  do "rk.put32" with the rt_ts, 0 and the nzs as z
   ask the system for call 73 with the rt_pfd, 1, the rt_ts, 0 and 8 as r
-  give back 1
+  give back the r
 
 define "wait_write" taking fd and secs
-  put the byte the fd at 0 of rt_pfd
+  do "wait secs" with the secs as nzs
+  do "rk.put32" with the rt_pfd, 0 and the fd as z
   put the byte 4 at 4 of rt_pfd
-  put the byte the secs at 0 of rt_ts
+  do "rk.put32" with the rt_ts, 0 and the nzs as z
   ask the system for call 73 with the rt_pfd, 1, the rt_ts, 0 and 8 as r
   give back 1
 
 define "wait_seconds" taking secs
-  put the byte the secs at 0 of rt_ts
+  do "wait secs" with the secs as nzs
+  do "rk.put32" with the rt_ts, 0 and the nzs as z
   ask the system for call 73 with 0, 0, the rt_ts, 0 and 8 as r
   give back 1
 
@@ -570,7 +589,7 @@ define "v_argument" taking n
       if the nzarg is "--", remember 1 as nzseen
   give back the unset
 
-# the loop: listen on the port (all addresses, as the C), wait, accept, serve the connection to its end, again
+# the loop: listen on the port (all addresses, as the C), wait up to a second, accept only when the wait says a connection is waiting (a blocking accept held the loop, and so the background tasks, until a client came), serve the connection to its end, run the background tasks, again
 define "run loop"
   do "env of" with "NENO_PORT" as nzpe
   if the nzpe is missing, remember the rt_port as nzpe
@@ -600,15 +619,16 @@ define "run loop"
   remember 1 as going
   repeat while the going is 1
     do "wait_read" with the nzs and 1 as w
-    put the byte 16 at 0 of rt_pl
-    put the byte 0 at 1 of rt_pl
-    put the byte 0 at 2 of rt_pl
-    put the byte 0 at 3 of rt_pl
-    ask the system for call 242 with the nzs, the rt_pa, the rt_pl and 2048 as nzk
-    if the nzk is more than 2
-      remember the nzk as rt_conn
-      do "caller text" as nzz
-      do "serve.conn" with the nzk as z
+    if the w is more than 0
+      put the byte 16 at 0 of rt_pl
+      put the byte 0 at 1 of rt_pl
+      put the byte 0 at 2 of rt_pl
+      put the byte 0 at 3 of rt_pl
+      ask the system for call 242 with the nzs, the rt_pa, the rt_pl and 2048 as nzk
+      if the nzk is more than 2
+        remember the nzk as rt_conn
+        do "caller text" as nzz
+        do "serve.conn" with the nzk as z
     do "run tasks" as z
   give back 0
 
@@ -1177,10 +1197,12 @@ define "d_unique"
     do "decl add" with "#u" as z
   give back 1
 
-# `the FIELD of NAME`: a field of a held row
+# `the FIELD of NAME`: a field of a held row. Like a body field, return canonical whole numbers as numbers
+# for native operations that need a numeric tag. Keep other text (including leading zeroes) and missing values.
 define "v_field" taking fname and row
   if the row is missing, give back the unset
   do "json.field" with the row and the fname as nzv
+  do "whole or text" with the nzv as nzv
   give back the nzv
 
 # 0.2 prim: the field name is a value taken at run time (as the C op_v_field_named: a name that is unset gives the unset; letters and digits only reach the field, the rest is _)
@@ -1203,6 +1225,7 @@ define "v_field_named" taking fname and row
     calculate the nzk plus 1 as nzk
   remember the part of the rt_fnb from 0 to the nzn as nzid
   do "json.field" with the row and the nzid as nzv
+  do "whole or text" with the nzv as nzv
   give back the nzv
 
 # the caller address of the connection just taken (dotted, as the C inet_ntop), kept for `v_caller_address`: the unset for an address that is not IPv4
@@ -1287,7 +1310,6 @@ define "c text" taking value
 
 define "reply_text" taking value
   if the rt_done is 1, give back 1
-  do "c text" with the value as value
   if the value is missing, remember "" as value
   do "reply send" with "text/plain; charset=utf-8" and the value as nzx
   give back 1

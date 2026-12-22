@@ -3,7 +3,7 @@
 # with and without --write, on every case of tools/tests/lint/lint_test.py, on every .neno under examples/ plugins/ tests/, and on the faulty command lines.
 # usage: tests/cli/lint.sh RUST_NENO NENO_NENO ; run from the repository root.
 R=$(cd $(dirname $1) && pwd)/$(basename $1); N=$(cd $(dirname $2) && pwd)/$(basename $2)
-W=$(mktemp -d); export NENO_NO_UPDATE_CHECK=1 NENO_ASSETS=$PWD/assets NENO_HOME=$W/home
+W=$(mktemp -d); export NENO_UPDATE_CHECK=off NENO_ASSETS=$PWD/assets NENO_HOME=$W/home
 mkdir -p $W/c $W/home
 python3 - "$W/c" <<'PY'
 import sys, importlib.util

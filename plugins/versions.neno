@@ -11,10 +11,11 @@ use the bytes plugin
 use the cache plugin
 use the lockfile plugin
 use the proc plugin
+use the lift plugin
 
 # the version this program is
 define "versions.mine" taking unused
-  give back "0.2.1"
+  give back "0.2.2"
 
 # prints a message on the error output
 define "versions.err" taking text
@@ -174,13 +175,13 @@ define "versions.up" taking name
 # the last part of a name
 define "versions.leaf" taking name
   remember the length of the name as len
-  remember 0 as from
+  remember 0 as source
   if the len is 0, give back ""
   calculate the len minus 1 as lastb
   for each i from 0 to the lastb
     if the byte at the i of name is 47
-      calculate the i plus 1 as from
-  do "part of" with the name, the from and the len as leaf
+      calculate the i plus 1 as source
+  do "part of" with the name, the source and the len as leaf
   give back the leaf
 
 # the number of this process
@@ -247,8 +248,8 @@ define "versions.use" taking ver
   otherwise
     do "versions.err" with the bad as z
     give back 2
-  do "versions.installed" with the home as have
-  do "versions.has" with the have and the ver as found
+  do "versions.installed" with the home as available
+  do "versions.has" with the available and the ver as found
   if the found is 0
     do "join of" with "Neno " and the ver as note
     do "join of" with the note and " is not installed: run `neno update --to " as note
@@ -293,8 +294,8 @@ define "versions.remove" taking ver
   otherwise
     do "versions.err" with the bad as z
     give back 2
-  do "versions.installed" with the home as have
-  do "versions.has" with the have and the ver as found
+  do "versions.installed" with the home as available
+  do "versions.has" with the available and the ver as found
   if the found is 0
     do "join of" with "Neno " and the ver as note
     do "join of" with the note and " is not installed (`neno versions` lists what is)" as note
@@ -339,17 +340,17 @@ define "versions.sum of" taking sums and name
             remember 1 as seen
     if the seen is 1
       do "part of" with the row, 0 and the cut as hex
-      remember the cut as at
-      repeat while the at is less than the len
-        if the byte at the at of row is 32
-          calculate the at plus 1 as at
+      remember the cut as offset
+      repeat while the offset is less than the len
+        if the byte at the offset of row is 32
+          calculate the offset plus 1 as offset
         otherwise
-          if the byte at the at of row is 9
-            calculate the at plus 1 as at
+          if the byte at the offset of row is 9
+            calculate the offset plus 1 as offset
           otherwise
             remember the len as stop_at
-            do "part of" with the row, the at and the len as rest
-            remember the len as at
+            do "part of" with the row, the offset and the len as rest
+            remember the len as offset
       remember the length of the rest as rlen
       if the rlen is more than 0
         if the byte at 0 of rest is 42
@@ -379,20 +380,20 @@ define "versions.lower" taking text
 # the versions in a releases feed (the links `/releases/tag/vX.Y.Z`), oldest first, one per line, each once
 define "versions.in" taking feed
   remember the length of the feed as len
-  remember 0 as from
+  remember 0 as source
   remember "" as found
   remember 1 as going
   repeat while the going is 1
-    do "position of" with "/releases/tag/", the feed and the from as at
-    if the at is missing
+    do "position of" with "/releases/tag/", the feed and the source as offset
+    if the offset is missing
       calculate 0 plus 0 as going
     otherwise
-      calculate the at plus 14 as begin
+      calculate the offset plus 14 as begin
       remember the begin as end_at
       remember 1 as walking
       repeat while the walking is 1
         if the end_at is less than the len
-          remember 1 as more
+          remember 1 as extra
         otherwise
           calculate 0 plus 0 as walking
         if the walking is 1
@@ -425,7 +426,7 @@ define "versions.in" taking feed
         if the seen is 0
           do "join of" with the found and the tag as found
           do "join of" with the found and "\n" as found
-      remember the end_at as from
+      remember the end_at as source
   do "versions.sort" with the found as sorted
   give back the sorted
 
@@ -481,8 +482,8 @@ define "versions.changed from" taking notes and ver
       if the on is 1
         remember 1000000 as k2
       otherwise
-        do "position of" with the ver, the row and 0 as at
-        if the at is missing
+        do "position of" with the ver, the row and 0 as offset
+        if the offset is missing
           remember 0 as inside
         otherwise
           remember 1 as inside
@@ -547,7 +548,7 @@ define "versions.file sha" taking name
 
 # where a build with this program stands against the lock file's pin (versions::gate of the Rust shell). The answer is "go" (build here), "run EXE" (the pin names another installed version: run it with the same arguments)
 # or "!" and a note (the build is refused). The model's hash is read only when the pin names this version.
-define "versions.gate" taking lock, repin, home and model
+define "versions.gate" taking lock, repin, home, model and name
   do "versions.pin of" with the lock as pin
   if the pin is missing, give back "go"
   if the repin is 1, give back "go"
@@ -571,7 +572,9 @@ define "versions.gate" taking lock, repin, home and model
     do "join of" with "!this project is pinned to Neno " and the pv as note
     do "join of" with the note and ": run `neno update --to " as note
     do "join of" with the note and the pv as note
-    do "join of" with the note and "`, or `neno build --repin` to move it to " as note
+    do "join of" with the note and "` to install it, or `neno build " as note
+    do "join of" with the note and the name as note
+    do "join of" with the note and " --repin` to move the pin to " as note
     do "join of" with the note and the mine as note
     give back the note
   if the model is missing, give back "go"
@@ -583,7 +586,9 @@ define "versions.gate" taking lock, repin, home and model
   do "join of" with "!this project is pinned to model " and the spm as note
   do "join of" with the note and " but this build would use model " as note
   do "join of" with the note and the ssha as note
-  do "join of" with the note and ": use the pinned model (--model), or `neno build --repin` to move the pin" as note
+  do "join of" with the note and ": use the pinned model (--model), or `neno build " as note
+  do "join of" with the note and the name as note
+  do "join of" with the note and " --repin` to move the pin to this model" as note
   give back the note
 
 # after a successful build the pin goes first in the lock file (written when there is none, moved by --repin only); says what it did as the Rust shell does
@@ -618,24 +623,24 @@ define "versions.write pin" taking lockname, model and repin
 
 # the value after a flag in the options that follow `build FILE -o OUT` (one option or value on each line), else the unset
 define "versions.tail value" taking tail and flag
-  do "join of" with the tail and "\n" as all
+  do "join of" with the tail and "\n" as total
   remember 0 as k
   repeat while the k is less than 100
-    do "files.line" with the all and the k as one
+    do "files.line" with the total and the k as one
     if the one is missing, give back the unset
     if the one is the flag
       calculate the k plus 1 as k1
-      do "files.line" with the all and the k1 as val
+      do "files.line" with the total and the k1 as val
       give back the val
     calculate the k plus 1 as k
   give back the unset
 
 # 1 when the flag is one of the options, else 0
 define "versions.tail has" taking tail and flag
-  do "join of" with the tail and "\n" as all
+  do "join of" with the tail and "\n" as total
   remember 0 as k
   repeat while the k is less than 100
-    do "files.line" with the all and the k as one
+    do "files.line" with the total and the k as one
     if the one is missing, give back 0
     if the one is the flag, give back 1
     calculate the k plus 1 as k
@@ -645,13 +650,19 @@ define "versions.tail has" taking tail and flag
 # tool is the build tool of this version, tail what follows `build FILE -o OUT` on its command line (it starts with a line feed). errfd is a descriptor that gets the error output of the build (0 for the caller's own). Gives the end code.
 define "versions.build" taking tool, name, out, tail and errfd
   do "join of" with the name and ".lock" as lockname
-  do "cache.read file" with the lockname as lock
-  if the lock is missing
-    make a buffer of 0 bytes as lock
+  do "versions.tail has" with the tail and "--no-lock" as nolock
   do "versions.tail has" with the tail and "--repin" as rp
   do "versions.tail value" with the tail and "--model" as modelfile
-  do "versions.home" with 0 as home
-  do "versions.gate" with the lock, the rp, the home and the modelfile as gate
+  remember "go" as gate
+  make a buffer of 0 bytes as lock
+  if the nolock is 0
+    do "versions.tail has" with the tail and "--forget-yes" as fy
+    if the fy is 1
+      do "versions.forget" with the lockname as fr
+      if the fr is missing, give back 2
+    do "lock.read file" with the lockname as lock
+    do "versions.home" with 0 as home
+    do "versions.gate" with the lock, the rp, the home, the modelfile and the name as gate
   if the byte at 0 of gate is 33
     remember the length of the gate as gl
     do "part of" with the gate, 1 and the gl as note
@@ -747,8 +758,37 @@ define "versions.build" taking tool, name, out, tail and errfd
     give back 2
   do "proc.wait" with the pid as code
   if the code is 0
-    if the modelfile is missing
+    if the nolock is 1
       remember 0 as fine
     otherwise
-      do "versions.write pin" with the lockname, the modelfile and the rp as done
+      if the modelfile is missing
+        remember 0 as fine
+      otherwise
+        do "versions.write pin" with the lockname, the modelfile and the rp as done
   give back the code
+
+# --forget-yes: the accepted lines (`--yes`) of the lock file are dropped before the build, the pin and the plugin lines stay; says how many (docs/reference.md, "Lock files")
+define "versions.forget" taking lockname
+  do "lock.read file" with the lockname as old
+  do "lock.keys of" with the old as keys
+  do "lock.key count" with the keys as n
+  if the n is 0
+    do "join of" with "neno: --forget-yes: no accepted lines in " and the lockname as m
+  otherwise
+    make a buffer of 0 bytes as none
+    do "lock.write" with the old and the none as fresh
+    do "cache.write file" with the lockname and the fresh as r
+    if the r is not 0
+      do "join of" with "neno: cannot clear readings in " and the lockname as m
+      do "join of" with the m and ": make its folder writable and retry --forget-yes" as m
+      log the m
+      give back the unset
+    do "lift.decimal" with the n as nt
+    do "join of" with "neno: --forget-yes: " and the nt as m
+    do "join of" with the m and " accepted line(s) forgotten in " as m
+    do "join of" with the m and the lockname as m
+    do "join of" with the m and ": the build asks about them again (add --yes to accept them again)" as m
+  do "join of" with the m and "\n" as m
+  remember the length of the m as ml
+  ask the system for call 64 with 1, the m and the ml as put
+  give back the n

@@ -4,37 +4,37 @@ use the testcmd plugin
 use the files plugin
 
 when the program starts
-  remember the unset as none
+  remember the unset as noneval
   remember "ok a\nok b\ntest.done\n" as good
 
-  do "testcmd.judge" with the good, 0, 0, 1 and the none as f
+  do "testcmd.judge" with the good, 0, 0, 1 and the noneval as f
   do "testcmd.passed" with 0 as p
   do "testcmd.failed" with 0 as n
   do "test.same" with "a clean run: passed", the p and 2 as x
   do "test.same" with "a clean run: failed", the n and 0 as x
   do "test.same" with "a clean run: no failure text", the f and "" as x
 
-  do "testcmd.judge" with the good, 1, 0, 1 and the none as f
+  do "testcmd.judge" with the good, 1, 0, 1 and the noneval as f
   do "testcmd.failed" with 0 as n
   do "test.same" with "exit code 1 fails once", the n and 1 as x
   do "test.same" with "exit code 1 text", the f and "       the program ended with exit code 1\n" as x
 
-  do "testcmd.judge" with the good, 0, 5, 1 and the none as f
+  do "testcmd.judge" with the good, 0, 5, 1 and the noneval as f
   do "test.same" with "a timeout says how long", the f and "       it did not end within 5 s\n" as x
 
-  do "testcmd.judge" with "ok a\n", 0, 0, 1 and the none as f
+  do "testcmd.judge" with "ok a\n", 0, 0, 1 and the noneval as f
   do "testcmd.failed" with 0 as n
   do "test.same" with "no test.done at the end fails", the n and 1 as x
   do "test.same" with "no test.done at the end text", the f and "       it stopped before its end: the last line is not test.done\n" as x
 
-  do "testcmd.judge" with "test.done\n", 0, 0, 1 and the none as f
+  do "testcmd.judge" with "test.done\n", 0, 0, 1 and the noneval as f
   do "test.same" with "no checks", the f and "       it made no checks\n" as x
 
-  do "testcmd.judge" with "ok a\n", 0, 0, 0 and the none as f
+  do "testcmd.judge" with "ok a\n", 0, 0, 0 and the noneval as f
   do "testcmd.failed" with 0 as n
   do "test.same" with "no kit and no expect file fails", the n and 1 as x
 
-  do "testcmd.judge" with "ok a\nbad sum\n  got 3\n  want 4\nok b\ntest.done\n", 0, 0, 1 and the none as f
+  do "testcmd.judge" with "ok a\nbad sum\n  got 3\n  want 4\nok b\ntest.done\n", 0, 0, 1 and the noneval as f
   do "testcmd.passed" with 0 as p
   do "testcmd.failed" with 0 as n
   do "test.same" with "a bad check: passed", the p and 2 as x
@@ -93,5 +93,30 @@ when the program starts
   do "join of" with the dir and "/none" as nofolder
   do "testcmd.find" with the nofolder as nothing
   do "test.missing" with "no such folder", the nothing as x
+  do "testcmd.skipwhy" with "# header\n# neno test: skip needs the 0.2.3 model\nuse the test plugin\n" as why
+  do "test.same" with "a skip line in the header gives its reason", the why and "needs the 0.2.3 model" as x
+  do "testcmd.skipwhy" with "# header\nuse the test plugin\n# neno test: skip too late\n" as late
+  do "test.missing" with "a skip line after the header does not count", the late as x
+  do "testcmd.skipwhy" with "# neno test: skipped\n" as near
+  do "test.missing" with "a line that only starts like the marker does not count", the near as x
+  do "testcmd.skipwhy" with "" as empty
+  do "test.missing" with "an empty file has no skip", the empty as x
+  do "join of" with the dir and "/s.test.neno" as sfile
+  remember "# neno test: skip because\nuse the test plugin\n" as marked
+  remember the length of the marked as mlen
+  do "files.write atomic" with the sfile, the marked and the mlen as z
+  do "join of" with the sfile and "\n" as slist
+  do "testcmd.keep" with the dir and the slist as left
+  do "test.same" with "a folder leaves out a marked test", the left and "" as x
+  do "testcmd.num" with 2 as nskip
+  do "test.same" with "a folder counts a skipped test", the nskip and 1 as x
+  do "testcmd.keep" with the sfile and the slist as onefile
+  do "test.same" with "a file named on its own keeps a marked test", the onefile and the slist as x
+  do "testcmd.num" with 2 as nskip2
+  do "test.same" with "a named file is not counted as skipped", the nskip2 and 0 as x
+  do "testcmd.summary" with 3, 1, 0 and 2 as summary
+  do "test.same" with "skips counted separately in the summary", the summary and "3 files, 1 passed, 0 failed, 2 skipped" as x
+  do "testcmd.summary" with 3, 3, 0 and 0 as oldsummary
+  do "test.same" with "no skips leaves the earlier summary", the oldsummary and "3 files, 3 passed, 0 failed" as x
   do "files.remove tree" with the dir as z
   do "test.done" as x

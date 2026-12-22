@@ -2,13 +2,16 @@
 # It replaces the earlier Rust shell's boxy.rs `play`. The game decides nothing about the work: it only plays.
 # Phrases: "boxy.note" folder gives the note when the game cannot be started (not in a terminal, no game for this system), else the unset; "boxy.run" folder starts the game and gives back its exit code.
 # While the game runs, the terminal does not turn a control and C into a signal (the key reaches the game, q quits), so this program is always there to put the terminal back as it was.
+# "boxy.beside" prog, list and folder is `neno build ... --boxy` and `neno test ... --boxy` (the Rust shell's boxy.rs `beside`): the command runs beside the game and its last lines stand under it; gives back the command's end code.
 use the args plugin
 use the bytes plugin
 use the files plugin
 use the proc plugin
+use the system plugin
 use the terminal plugin
 
 make a buffer of 80 bytes as bx_old
+make a buffer of 8 bytes as bx_win
 
 # the number that reads the terminal settings on this system
 define "boxy.get code" taking unused
@@ -83,8 +86,8 @@ define "boxy.back" taking shown
     put the byte 1 at 0 of which
     ask the system for call 29 with 0, 2147775504 and the which as r2
   otherwise
-    remember 0 as none
-    ask the system for call 29 with 0, 21515 and the none as r2
+    remember 0 as nothing
+    ask the system for call 29 with 0, 21515 and the nothing as r2
   give back the r
 
 define "boxy.run" taking folder
@@ -99,4 +102,375 @@ define "boxy.run" taking folder
   remember 0 as shown
   if the code is not 0, remember 1 as shown
   do "boxy.back" with the shown as z
+  give back the code
+
+# the decimal text of a number (0 or more)
+define "boxy.digits" taking v
+  calculate the v remainder 10 as low
+  calculate the low plus 48 as low
+  make a buffer of 1 bytes as one
+  put the byte the low at 0 of one
+  if the v is less than 10, give back the one
+  calculate the v minus the low as high
+  calculate the high plus 48 as high
+  calculate the high divided by 10 as high
+  do "boxy.digits" with the high as lead
+  do "join of" with the lead and the one as out
+  give back the out
+
+# milliseconds of the real clock: call 169 (gettimeofday) fills the seconds, then the microseconds
+define "boxy.now" taking unused
+  make a buffer of 16 bytes as tv
+  ask the system for call 169 with the tv, 0 and 0 as r
+  do "files.get" with the tv, 0 and 8 as secs
+  do "files.get" with the tv, 8 and 4 as micros
+  calculate the secs times 1000 as ms
+  calculate the micros remainder 1000 as spare
+  calculate the micros minus the spare as micros
+  calculate the micros divided by 1000 as frac
+  calculate the ms plus the frac as ms
+  give back the ms
+
+# the end code of the process when it has ended (the exit code, or 128 plus the signal), else -1: call 260 with 1 (do not wait)
+define "boxy.ended" taking pid
+  make a buffer of 8 bytes as st
+  ask the system for call 260 with the pid, the st, 1 and 0 as r
+  calculate 0 minus 1 as going
+  if the r is 0, give back the going
+  if the r is less than 0, give back 1
+  remember the byte at 0 of st as low
+  remember the byte at 1 of st as high
+  calculate the low and bits 127 as sig
+  if the sig is 0, give back the high
+  calculate the sig plus 128 as code
+  give back the code
+
+# reads the size of the terminal into bx_win (rows at 0, columns at 2); 24 rows of 80 when it cannot be read
+define "boxy.measure" taking unused
+  remember 21523 as want
+  do "args.mac" with 0 as mac
+  if the mac is 1, remember 1074295912 as want
+  ask the system for call 29 with 1, the want and the bx_win as r
+  if the r is not 0
+    put the byte 24 at 0 of bx_win
+    put the byte 0 at 1 of bx_win
+    put the byte 80 at 2 of bx_win
+    put the byte 0 at 3 of bx_win
+  give back the r
+
+# one line on the standard error
+define "boxy.say" taking text
+  do "join of" with the text and "\n" as line
+  remember the length of the line as n
+  ask the system for call 64 with 2, the line and the n as put
+  give back 0
+
+# what the command said so far (an empty text when the file cannot be read)
+define "boxy.said" taking log
+  do "files.read" with the log as said
+  if the said is missing
+    make a buffer of 0 bytes as nothing
+    give back the nothing
+  give back the said
+
+# the list with a space for each line break
+define "boxy.words" taking list
+  remember the length of the list as n
+  make a buffer of the n bytes as out
+  copy the n bytes from 0 of list to 0 of out
+  remember 0 as i
+  repeat while the i is less than the n
+    if the byte at the i of out is 10
+      put the byte 32 at the i of out
+    calculate the i plus 1 as i
+  give back the out
+
+# 1 when the bytes from begin to stop of the text are all spaces, tabs or other blanks
+define "boxy.blank" taking text, begin and stop
+  remember the begin as i
+  repeat while the i is less than the stop
+    remember the byte at the i of text as c
+    if the c is more than 32, give back 0
+    calculate the i plus 1 as i
+  give back 1
+
+# the text without control bytes, at most width letters (a letter of several bytes counts once)
+define "boxy.cut" taking text and width
+  remember the length of the text as n
+  make a buffer of the n bytes as out
+  remember 0 as o
+  remember 0 as shown
+  remember 0 as i
+  repeat while the i is less than the n
+    remember the byte at the i of text as c
+    remember 1 as keep
+    if the c is less than 32, remember 0 as keep
+    if the c is 127, remember 0 as keep
+    if the keep is 1
+      calculate the c and bits 192 as top
+      if the top is not 128
+        calculate the shown plus 1 as shown
+      if the shown is more than the width
+        remember 0 as keep
+        remember the n as i
+    if the keep is 1
+      put the byte the c at the o of out
+      calculate the o plus 1 as o
+    calculate the i plus 1 as i
+  remember the part of the out from 0 to the o as cutout
+  give back the cutout
+
+# how many lines that are not blank the end of the text has, at most room
+define "boxy.tail count" taking said and room
+  remember 0 as found
+  remember the length of the said as upto
+  repeat while the upto is more than 0
+    remember the upto as begin
+    remember 1 as going
+    repeat while the going is 1
+      remember 0 as going
+      if the begin is more than 0
+        calculate the begin minus 1 as before
+        if the byte at the before of said is not 10
+          remember 1 as going
+          remember the before as begin
+    do "boxy.blank" with the said, the begin and the upto as blank
+    if the blank is 0
+      calculate the found plus 1 as found
+    calculate the begin minus 1 as upto
+    if the found is the room, remember 0 as upto
+  give back the found
+
+# an escape code that puts the cursor at the start of the row
+define "boxy.row" taking row
+  make a buffer of 2 bytes as out
+  put the byte 27 at 0 of out
+  put the byte 91 at 1 of out
+  do "boxy.digits" with the row as digits
+  do "join of" with the out and the digits as out
+  do "join of" with the out and ";1H" as out
+  give back the out
+
+# the title and the last lines of what the command said, under the 12 rows of the game (from row 14, at most 6 lines), written at once; the cursor is put back
+define "boxy.panel" taking title, said, rows and cols
+  if the rows is less than 15, give back 0
+  calculate the rows minus 14 as room
+  if the room is more than 6, remember 6 as room
+  calculate the cols minus 1 as width
+  make a buffer of 1 bytes as esc
+  put the byte 27 at 0 of esc
+  do "join of" with the esc and "7" as out
+  do "boxy.row" with 14 as head
+  do "join of" with the out and the head as out
+  do "join of" with the out and the esc as out
+  do "join of" with the out and "[1m" as out
+  do "boxy.cut" with the title and the width as t
+  do "join of" with the out and the t as out
+  do "join of" with the out and the esc as out
+  do "join of" with the out and "[0m" as out
+  do "join of" with the out and the esc as out
+  do "join of" with the out and "[K" as out
+  do "boxy.tail count" with the said and the room as found
+  calculate 14 plus the found as row
+  remember the length of the said as upto
+  repeat while the row is more than 14
+    remember the upto as begin
+    remember 1 as going
+    repeat while the going is 1
+      remember 0 as going
+      if the begin is more than 0
+        calculate the begin minus 1 as before
+        if the byte at the before of said is not 10
+          remember 1 as going
+          remember the before as begin
+    do "boxy.blank" with the said, the begin and the upto as blank
+    if the blank is 0
+      do "boxy.row" with the row as place
+      do "join of" with the out and the place as out
+      remember the part of the said from the begin to the upto as line
+      do "boxy.cut" with the line and the width as shown
+      do "join of" with the out and the shown as out
+      do "join of" with the out and the esc as out
+      do "join of" with the out and "[K" as out
+      calculate the row minus 1 as row
+    calculate the begin minus 1 as upto
+  calculate 14 plus the found as row
+  calculate 14 plus the room as last
+  repeat while the row is less than the last
+    calculate the row plus 1 as row
+    do "boxy.row" with the row as place
+    do "join of" with the out and the place as out
+    do "join of" with the out and the esc as out
+    do "join of" with the out and "[K" as out
+  do "join of" with the out and the esc as out
+  do "join of" with the out and "8" as out
+  remember the length of the out as n
+  ask the system for call 64 with 1, the out and the n as put
+  give back 0
+
+# writes the whole lines of the text after mark to the standard output and gives the new place
+define "boxy.follow" taking said and mark
+  remember the length of the said as stop
+  remember 1 as going
+  repeat while the going is 1
+    remember 0 as going
+    if the stop is more than the mark
+      calculate the stop minus 1 as before
+      if the byte at the before of said is not 10
+        remember 1 as going
+        remember the before as stop
+  if the stop is more than the mark
+    calculate the stop minus the mark as size
+    remember the part of the said from the mark to the stop as piece
+    ask the system for call 64 with 1, the piece and the size as put
+  give back the stop
+
+# runs the command without the game and gives back its end code
+define "boxy.plain" taking prog and list
+  do "proc.spawn" with the prog, the list, 0 and 1 as pid
+  if the pid is less than 1
+    do "boxy.say" with "neno: the command could not be started" as z
+    give back 2
+  do "proc.wait" with the pid as code
+  give back the code
+
+# `neno build ... --boxy`: the command (prog with its arguments, one per line) runs beside the game, its last lines stand under the game.
+# Three seconds after it ends the game closes and everything the command said is shown; its end code is the end code. Who leaves the game early (q) sees the command go on.
+# The game never decides about the work: without a terminal, without a game for this system or without a log file, the command just runs, after a one line note on the standard error.
+define "boxy.beside" taking prog, list and folder
+  do "boxy.game" with the folder as game
+  do "files.kind" with the game as kind
+  do "boxy.tty" with 0 as tty
+  if the tty is 0
+    do "boxy.say" with "neno: --boxy needs a terminal; the command runs without the game" as z
+    do "boxy.plain" with the prog and the list as code
+    give back the code
+  if the kind is 0
+    do "boxy.say" with "neno: boxy has no version for this system yet; the command runs without the game" as z
+    do "boxy.plain" with the prog and the list as code
+    give back the code
+  do "args.env value" with "TMPDIR" as tmp
+  if the tmp is missing, remember "/tmp" as tmp
+  ask the system for call 172 with 0 as me
+  do "boxy.digits" with the me as mine
+  do "join of" with the tmp and "/neno-boxy-" as log
+  do "join of" with the log and the mine as log
+  do "join of" with the log and ".txt" as log
+  do "sys.cstring" with the log as zlog
+  do "files.cwd" with 0 as cwd
+  # O_WRONLY | O_CREAT | O_EXCL: do not follow or replace an existing file.
+  do "args.mac" with 0 as mac
+  remember 193 as wf
+  if the mac is 1, remember 2561 as wf
+  ask the system for call 56 with the cwd, the zlog, the wf and 384 as logfd
+  if the logfd is less than 0
+    do "boxy.say" with "neno: --boxy could not write its log file; the command runs without the game" as z
+    do "boxy.plain" with the prog and the list as code
+    give back the code
+  do "sys.cstring" with "/dev/null" as znull
+  ask the system for call 56 with the cwd, the znull, 0 and 0 as nullfd
+  make a buffer of 80 bytes as tio
+  do "boxy.get code" with 0 as getnum
+  ask the system for call 29 with 2, the getnum and the tio as errtty
+  if the errtty is 0
+    do "proc.errto" with the logfd as z
+  do "proc.spawn" with the prog, the list, the nullfd and the logfd as pid
+  do "proc.errto" with 0 as z
+  ask the system for call 57 with the logfd as z
+  if the nullfd is more than 0
+    ask the system for call 57 with the nullfd as z
+  if the pid is less than 1
+    do "files.remove file" with the log as z
+    do "boxy.say" with "neno: the command could not be started" as z
+    give back 2
+  do "boxy.words" with the list as words
+  do "join of" with "   neno " and the words as tail
+  do "boxy.now" with 0 as start
+  remember 0 as asked
+  remember 0 as player
+  remember 0 as left
+  remember 0 as shown
+  remember 0 as tick
+  remember 24 as rows
+  remember 80 as cols
+  calculate 0 minus 1 as code
+  repeat while the code is less than 0
+    do "boxy.ended" with the pid as code
+    if the code is less than 0
+      do "boxy.now" with 0 as now
+      calculate the now minus the start as spent
+      if the asked is 0
+        if the spent is more than 700
+          remember 1 as asked
+          do "boxy.keep" with 0 as z
+          make a buffer of 0 bytes as noargs
+          do "proc.spawn" with the game, the noargs, 0 and 1 as player
+          if the player is less than 1
+            remember 0 as player
+            do "boxy.back" with 1 as z
+      if the player is more than 0
+        do "boxy.ended" with the player as gone
+        if the gone is at least 0
+          remember 0 as player
+          remember 1 as left
+          do "boxy.back" with 1 as z
+        otherwise
+          calculate the tick remainder 4 as t4
+          if the t4 is 0
+            calculate the tick remainder 20 as t20
+            if the t20 is 0
+              do "boxy.measure" with 0 as z
+              do "files.get" with the bx_win, 0 and 2 as rows
+              do "files.get" with the bx_win, 2 and 2 as cols
+            calculate the spent remainder 1000 as spare
+            calculate the spent minus the spare as secs
+            calculate the secs divided by 1000 as secs
+            do "boxy.digits" with the secs as secstext
+            do "join of" with the secstext and " s" as title
+            do "join of" with the title and the tail as title
+            do "boxy.said" with the log as said
+            do "boxy.panel" with the title, the said, the rows and the cols as z
+          calculate the tick plus 1 as tick
+      if the left is 1
+        do "boxy.said" with the log as said
+        do "boxy.follow" with the said and the shown as shown
+      do "proc.sleep" with 50 as z
+  if the player is more than 0
+    do "boxy.now" with 0 as ended
+    remember "done" as word
+    if the code is not 0, remember "failed" as word
+    do "join of" with the word and ", the game closes in " as word
+    calculate 0 minus 1 as gone
+    remember 1 as staying
+    repeat while the staying is 1
+      do "boxy.now" with 0 as now
+      calculate the now minus the ended as waited
+      calculate 3000 minus the waited as rest
+      if the rest is less than 1, remember 0 as staying
+      do "boxy.ended" with the player as gone
+      if the gone is at least 0, remember 0 as staying
+      if the staying is 1
+        calculate the rest plus 999 as secs
+        calculate the secs remainder 1000 as spare
+        calculate the secs minus the spare as secs
+        calculate the secs divided by 1000 as secs
+        do "boxy.digits" with the secs as secstext
+        do "join of" with the word and the secstext as title
+        do "join of" with the title and " s" as title
+        do "join of" with the title and the tail as title
+        do "boxy.said" with the log as said
+        do "boxy.panel" with the title, the said, the rows and the cols as z
+        do "proc.sleep" with 100 as z
+    if the gone is less than 0
+      do "proc.kill" with the player and 9 as z
+      do "proc.wait" with the player as z
+    do "boxy.back" with 1 as z
+  do "boxy.said" with the log as said
+  remember the length of the said as n
+  if the n is more than 0
+    calculate the n minus 1 as lastbyte
+    if the byte at the lastbyte of said is not 10
+      do "join of" with the said and "\n" as said
+  do "boxy.follow" with the said and the shown as shown
+  do "files.remove file" with the log as z
   give back the code

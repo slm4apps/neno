@@ -1,3 +1,4 @@
+# neno test: skip needs the 0.2.3 model (trained in 0.2.3; a required check of its training gate)
 # Model gap (d): the name after `as` in `round V to N decimals as NAME` is misread (the model writes another name or a part of it).
 # Names are what a user would pick: words, words with an underscore, the runtime phrase locals (total, out, shown), and short names.
 # Expected to FAIL (some of them) with the 0.2.0 model; the data fix is more round rows with varied value kinds and result names.

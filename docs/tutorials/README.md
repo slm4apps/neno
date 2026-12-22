@@ -12,7 +12,7 @@ pause, and the same steps as text you can copy.
 | [A link shortener](#4-a-link-shortener) | a random code, a redirect and a visit counter | [shortener.gif](shortener.gif) | [shortener.mp4](shortener.mp4) |
 | [When a line is not clear](#5-when-a-line-is-not-clear) | what the build says about a loose line, and how to fix it | [unclear.gif](unclear.gif) | [unclear.mp4](unclear.mp4) |
 
-The recordings show Neno 0.1.0 (first two) and 0.1.1 (the others) on macOS (Apple silicon). Neno 0.2.0 installs on Linux (arm64 and x86-64) with the same command. The program files in the folders here build with 0.2.0, and the commands and messages are the same, except step 5 of the last tutorial (marked there).
+The recordings show Neno 0.1.0 (first two) and 0.1.1 (the others) on macOS (Apple silicon). Neno 0.2.2 installs on a Mac with Apple silicon and on Linux (arm64 and x86-64) with the same command; on Windows, use WSL (Ubuntu). The program files in the folders here build with 0.2.0, and the commands and messages are the same, except step 5 of the last tutorial (marked there).
 Neno and its model are also on Hugging Face: [huggingface.co/slm4apps/Neno](https://huggingface.co/slm4apps/Neno).
 More tutorials are on the way.
 
@@ -325,8 +325,7 @@ Stop the server with Ctrl-C.
 
 You need Neno installed (step 1 of the first tutorial). The loose file is [unclear/loose.neno](unclear/loose.neno), the fixed one is [unclear/hello.neno](unclear/hello.neno).
 
-The tool does not guess without telling you. When it cannot read a line with confidence, the build stops, says which line,
-and builds nothing. There are two kinds of answer: a question (it shows the line back) and a refusal (it says what is wrong).
+When the tool flags an uncertain reading, the build stops, says which line needs attention, and builds nothing. A line can also be accepted as a reading you did not intend, so use the documented wording for routes and replies.
 
 **1. Write a file with two loose lines.** Line 4 says `respond`, line 6 says `visits`.
 
@@ -343,15 +342,14 @@ when someone visits /about
 EOF
 ```
 
-**2. Build it.** The exit code is 1. Line 4 is a question (`I am not sure I read this line right`). Line 6 is a refusal
-(`the chunks take 2 strings but the line has 1`).
+**2. Build it.** The exit code is 1. The tool asks about line 4 (`I am not sure I read this line right`). In this example it reads `visits` on line 6 as `GETs` without asking.
 
 ```
 neno build hello.neno
 ```
 
-**3. Fix the refused line.** A route starts with the method word, so `visits` becomes `GETs`. Change line 6 to
-`when someone GETs /about` and build again. Only the question is left.
+**3. Make the route explicit.** A route uses an HTTP method, so change line 6 to
+`when someone GETs /about` and build again. The tool still asks about line 4.
 
 **4. Say the loose line clearly.** Change line 4 from `respond "hi"` to `reply with "hi"` and build again. Now it builds.
 

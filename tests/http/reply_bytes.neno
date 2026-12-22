@@ -1,0 +1,14 @@
+serve on port 8080
+
+# Replies of files read as bytes (tests/http/reply_bytes.sh): a binary file with zero bytes is sent whole, a text file and a JSON reply are unchanged.
+
+when someone GETs /bin
+  read the bytes of the file "x.bin" as data
+  reply with the data
+
+when someone GETs /txt
+  read the bytes of the file "x.txt" as data
+  reply with the data
+
+when someone GETs /json
+  reply with "ok" as JSON

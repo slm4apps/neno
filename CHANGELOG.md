@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.2.2, fixes, same model
+
+Release notes for 0.2.2 are in [`docs/release-0.2.2.md`](docs/release-0.2.2.md). 0.2.2 uses the 0.2.1 model weights (`neno.nmw`, sha256 `40cee7c4...`).
+
+Changed from 0.2.1:
+
+- Builds reuse cached lines, so a second build of the same source is faster, and the build log says "cached" for the lines that came from the cache.
+- `neno build --boxy` and `neno test --boxy` open the game while the command runs; press q to leave.
+- `neno build` on a file with only comments stops with exit 2 and `there is nothing to build`. `neno build SOURCE --model FILE`, where FILE is not a Neno model file, stops with exit 2 and `not a Neno model file`. These are the messages in [`errors.md`](docs/errors.md).
+- A table-row field used directly as a call argument works.
+- `for each X in V` runs zero passes when V is missing (a file that does not exist, a setting that is not set); any other value that is not a list or bytes stops with exit 73.
+- Negated text tests the language does not have (`does not start with`, `doesn't contain`, `ends with` and similar) stop the build with a "did you mean".
+- `wait N seconds` accepts 0 to 86400 seconds. A value outside that range fails with a message that names the range.
+- A range bound held as whole-number text (for example a setting or a field) is used as its number.
+- An app folder with its own `plugins/` folder holding only its plugin (as the chess, poll and split examples do) builds without `--plugins`: the core plugins come from the installed Neno. A `--plugins` folder that lacks one of the core plugins stops with exit 2 and names the missing file.
+- The sandbox can be turned off in one plain way: `--direct` for one `neno run`, `neno dev` or `neno test`, or `NENO_SANDBOX=off` for every run. `neno` then prints one line saying the sandbox is off, how to turn it back on, and where a server listens (all interfaces unless `NENO_HOST` is set). `neno test --direct` is new.
+- Sandbox errors say their cause and the fix ([`safety.md`](docs/safety.md), "Sandbox errors and how to fix them").
+- Settings ([`settings.md`](docs/settings.md)): `NENO_MAX_MEMORY` is new and sets the most memory a program may use (for example `64M` or `2G`; not set means no limit of Neno's own). `NENO_UPDATE_CHECK=off` turns off the update line after a build. `NENO_CACHE=off` builds without the line cache. `NENO_TEMPLATES` names the folder of starter files that `neno new` copies. `NENO_ASSETS`, `NENO_BUILD_TOOL`, `NENO_ENGINE` and `NENO_RELEASE_BASE` are for people who work on Neno.
+- Lock files: `--repin` also records changed plugin hashes and drops unused plugin pins, `--forget-yes` clears remembered `--yes` readings, and `--no-lock` or `NENO_LOCK=off` turns the lock file off.
+- Remove `--lines`, `--cc` and `--sqlite-c` from scripts; no replacement flags are needed. `NENO_NO_UPDATE_CHECK`, `NENO_NO_CACHE` and `NENO_TARGET` are replaced by `NENO_UPDATE_CHECK=off`, `NENO_CACHE=off` and `--target`. Each old name stops with exit 2 and a message.
+- `--target linux-x86_64` is the name of the x86-64 Linux target (the old `linux-x86` still works). `neno build` refuses the options of `neno run` (`--time`, `--forever`, `--watch`, `--direct`, `--log`) with a message naming the option; `neno test` refuses `--target`.
+- `neno help` lists `update`, `versions`, `use`, `remove`, `version` and `-V`, `--repin` and `-j`, and puts `info` and `selftest` under "for model developers".
+- 53 examples build and pass the check assigned to them.
+- The SLM4Apps Discord is linked from the README and the contributing guide.
+
 ## 0.2.1, updates and pinned versions
 
 Release notes for 0.2.1 are in [`docs/release-0.2.1.md`](docs/release-0.2.1.md). The model file is the same as in 0.2.0 (`neno.nmw`, sha256 `40cee7c4...`); 0.2.1 changes the program, the installer and the documents.

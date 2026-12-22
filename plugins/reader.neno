@@ -1232,6 +1232,43 @@ define "rd.isnum" taking cs and ce
   if the q is the ce, give back 1
   give back 0
 
+# a number written with a minus sign or a decimal point (0.2.2, tools/format/lines.py _is_signed_or_decimal): -digits, digits.digits or -digits.digits; the shell names it as the quoted text of the same characters
+define "rd.issd" taking cs and ce
+  remember the cs as p
+  remember 0 as neg
+  remember the byte at the p of rd_src as c
+  if the c is 45
+    remember 1 as neg
+    calculate the p plus 1 as p
+  remember the p as ds
+  remember 1 as go
+  repeat while the go is 1
+    remember 0 as go
+    if the p is less than the ce
+      remember the byte at the p of rd_src as c
+      do "rd.digit" with the c as d
+      if the d is 1
+        calculate the p plus 1 as p
+        remember 1 as go
+  if the p is the ds, give back 0
+  if the p is the ce, give back the neg
+  remember the byte at the p of rd_src as c
+  if the c is not 46, give back 0
+  calculate the p plus 1 as q
+  remember the q as fs
+  remember 1 as go
+  repeat while the go is 1
+    remember 0 as go
+    if the q is less than the ce
+      remember the byte at the q of rd_src as c
+      do "rd.digit" with the c as d
+      if the d is 1
+        calculate the q plus 1 as q
+        remember 1 as go
+  if the q is the fs, give back 0
+  if the q is the ce, give back 1
+  give back 0
+
 # 0x and hex digits that fit 64 bits
 define "rd.ishex" taking cs and ce
   calculate the ce minus the cs as ln
@@ -1336,13 +1373,18 @@ define "rd.name" taking ts, te and mode
           do "rd.tp" with the tk and 3 as ce
           remember 0 as named
           remember 0 as ishex
+          remember 0 as quoted
           if the ce is more than the cs
             remember the byte at the cs of rd_src as c1
             do "rd.isnum" with the cs and the ce as nm
             do "rd.ishex" with the cs and the ce as hx
+            do "rd.issd" with the cs and the ce as sd
             remember the byte at the tk of rd_fl as fg
             if the nm is 1
               remember 1 as named
+            if the sd is 1
+              remember 1 as named
+              remember 1 as quoted
             if the hx is 1
               remember 1 as named
               remember 1 as ishex
@@ -1354,8 +1396,12 @@ define "rd.name" taking ts, te and mode
             calculate the cnt plus 1 as cnt
             if the mode is 1
               do "rd.pb" with the rd_src, the i and the cs as z
+              if the quoted is 1
+                do "rd.put" with 34 as z
               do "rd.put" with 1 as z
               do "rd.pn" with the cnt as z
+              if the quoted is 1
+                do "rd.put" with 34 as z
               do "rd.pb" with the rd_src, the ce and the j as z
             if the mode is 2
               if the ishex is 1

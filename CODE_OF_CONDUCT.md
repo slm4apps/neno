@@ -12,4 +12,4 @@ We want Neno to be a place where people can ask plain questions and get plain an
 This applies to issues, pull requests, discussions and any other space that belongs to the project.
 
 If someone breaks these rules, a maintainer may edit or remove a comment, close a thread, or block the person. To report
-a problem, use the private report form of the repository (`https://github.com/slm4apps/neno`, Security tab, "Report a vulnerability") and say it is a conduct report. We read every report, keep it private, and tell you what we decided.
+a problem, email admin@slm4apps.org, or use the private report form of the repository (`https://github.com/slm4apps/neno`, Security tab, "Report a vulnerability") and say it is a conduct report. We read every report, keep it private, and tell you what we decided.

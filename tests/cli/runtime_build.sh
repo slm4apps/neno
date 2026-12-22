@@ -3,7 +3,7 @@
 # usage: tests/cli/runtime_build.sh RUST_NENO NENO_NENO BUILD_TOOL ENGINE MODEL.nmw ; run from the repository root. Prints EQUAL or DIFFERENT; exit 1 on a difference.
 R=$(cd $(dirname $1) && pwd)/$(basename $1); N=$(cd $(dirname $2) && pwd)/$(basename $2)
 B=$(cd $(dirname $3) && pwd)/$(basename $3); E=$(cd $(dirname $4) && pwd)/$(basename $4); M=$5
-W=$(mktemp -d); export NENO_NO_UPDATE_CHECK=1 NENO_ASSETS=$PWD/assets
+W=$(mktemp -d); export NENO_UPDATE_CHECK=off NENO_ASSETS=$PWD/assets
 mkdir $W/plugins
 for p in server store json reply request rows system bytes text login crypto; do cp plugins/$p.neno $W/plugins/; done
 cp plugins/abi.txt plugins/groups.txt $W/plugins/      # the Neno build reads the operation table and the groups from the plugins folder (the Rust shell has them inside)

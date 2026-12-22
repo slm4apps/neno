@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" width="800" height="450" role="img" aria-labelledby="t d">
+<title id="t">Neno, release by release</title>
+<desc id="d">Three stages. 0.1: the model writes your lines; a C library does the server, JSON, storage and passwords; your C compiler assembles and links; the build tool is Rust. 0.2.0: the server, JSON, storage and login are plugins written in Neno, the assembler and linker are written in Neno, the build tool is still Rust; Linux arm64 and x86-64. 0.2.1: the build tool is written in Neno and builds itself; Mac, Linux arm64 and Linux x86-64.</desc>
+<rect x="0" y="0" width="1200" height="675" rx="24" fill="#14161b"/>
+<text x="40" y="54" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="30" fill="#ece9e4" font-weight="bold" text-anchor="start">What the model writes, release by release</text>
+<rect x="40" y="76" width="22" height="22" rx="5" fill="#ff8a3d" stroke="#ff8a3d"/>
+<text x="72" y="94" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="20" fill="#a3a9b4" text-anchor="start">Neno source, built by the model</text>
+<rect x="409" y="76" width="22" height="22" rx="5" fill="#2a2e38" stroke="#4a5060"/>
+<text x="441" y="94" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="20" fill="#a3a9b4" text-anchor="start">Other languages: C, Rust, a C compiler</text>
+<text x="40" y="152" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="44" fill="#ff8a3d" font-weight="bold" text-anchor="start">0.1</text>
+<text x="40" y="180" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="20" fill="#a3a9b4" text-anchor="start">Model and C runtime</text>
+<rect x="40" y="200" width="360" height="64" rx="10" fill="#ff8a3d" stroke="#ff8a3d"/>
+<text x="56" y="224" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="15" fill="#14161b" text-anchor="start">Your lines</text>
+<text x="56" y="251" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="22" fill="#14161b" font-weight="bold" text-anchor="start">The model</text>
+<rect x="40" y="272" width="360" height="64" rx="10" fill="#2a2e38" stroke="#4a5060"/>
+<text x="56" y="296" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="15" fill="#a3a9b4" text-anchor="start">Server, JSON, storage, passwords</text>
+<text x="56" y="323" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="22" fill="#ece9e4" font-weight="bold" text-anchor="start">C library, the runtime</text>
+<rect x="40" y="344" width="360" height="64" rx="10" fill="#2a2e38" stroke="#4a5060"/>
+<text x="56" y="368" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="15" fill="#a3a9b4" text-anchor="start">Assembler and linker</text>
+<text x="56" y="395" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="22" fill="#ece9e4" font-weight="bold" text-anchor="start">Your C compiler</text>
+<rect x="40" y="416" width="360" height="64" rx="10" fill="#2a2e38" stroke="#4a5060"/>
+<text x="56" y="440" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="15" fill="#a3a9b4" text-anchor="start">Build tool</text>
+<text x="56" y="467" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="22" fill="#ece9e4" font-weight="bold" text-anchor="start">Rust</text>
+<text x="40" y="522" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="20" fill="#ece9e4" text-anchor="start">The model writes the logic of each</text>
+<text x="40" y="549" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="20" fill="#ece9e4" text-anchor="start">line. A C library does HTTP, JSON,</text>
+<text x="40" y="576" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="20" fill="#ece9e4" text-anchor="start">storage and passwords.</text>
+<rect x="40" y="595" width="360" height="40" rx="8" fill="#14161b" stroke="#5eb4ea" stroke-width="1.5"/>
+<text x="220" y="621" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="19" fill="#5eb4ea" font-weight="bold" text-anchor="middle">Mac with Apple silicon</text>
+<polygon points="408,324 408,336 422,348" fill="#ff8a3d"/>
+<text x="430" y="152" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="44" fill="#ff8a3d" font-weight="bold" text-anchor="start">0.2.0</text>
+<text x="430" y="180" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="20" fill="#a3a9b4" text-anchor="start">Model and plugins</text>
+<rect x="430" y="200" width="360" height="64" rx="10" fill="#ff8a3d" stroke="#ff8a3d"/>
+<text x="446" y="224" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="15" fill="#14161b" text-anchor="start">Your lines</text>
+<text x="446" y="251" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="22" fill="#14161b" font-weight="bold" text-anchor="start">The model</text>
+<rect x="430" y="272" width="360" height="64" rx="10" fill="#ff8a3d" stroke="#ff8a3d"/>
+<text x="446" y="296" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="15" fill="#14161b" text-anchor="start">Server, JSON, storage, passwords</text>
+<text x="446" y="323" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="22" fill="#14161b" font-weight="bold" text-anchor="start">Plugins in Neno</text>
+<rect x="430" y="344" width="360" height="64" rx="10" fill="#ff8a3d" stroke="#ff8a3d"/>
+<text x="446" y="368" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="15" fill="#14161b" text-anchor="start">Assembler and linker</text>
+<text x="446" y="395" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="22" fill="#14161b" font-weight="bold" text-anchor="start">Written in Neno</text>
+<rect x="430" y="416" width="360" height="64" rx="10" fill="#2a2e38" stroke="#4a5060"/>
+<text x="446" y="440" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="15" fill="#a3a9b4" text-anchor="start">Build tool</text>
+<text x="446" y="467" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="22" fill="#ece9e4" font-weight="bold" text-anchor="start">Rust</text>
+<text x="430" y="522" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="20" fill="#ece9e4" text-anchor="start">The model writes the whole program.</text>
+<text x="430" y="549" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="20" fill="#ece9e4" text-anchor="start">Server, JSON, storage and login are</text>
+<text x="430" y="576" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="20" fill="#ece9e4" text-anchor="start">plugins. No C compiler.</text>
+<rect x="430" y="595" width="360" height="40" rx="8" fill="#14161b" stroke="#5eb4ea" stroke-width="1.5"/>
+<text x="610" y="621" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="19" fill="#5eb4ea" font-weight="bold" text-anchor="middle">Linux arm64, Linux x86-64</text>
+<polygon points="798,324 798,336 812,348" fill="#ff8a3d"/>
+<text x="820" y="152" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="44" fill="#ff8a3d" font-weight="bold" text-anchor="start">0.2.1</text>
+<text x="820" y="180" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="20" fill="#a3a9b4" text-anchor="start">Neno builds Neno</text>
+<rect x="820" y="200" width="360" height="64" rx="10" fill="#ff8a3d" stroke="#ff8a3d"/>
+<text x="836" y="224" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="15" fill="#14161b" text-anchor="start">Your lines</text>
+<text x="836" y="251" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="22" fill="#14161b" font-weight="bold" text-anchor="start">The model</text>
+<rect x="820" y="272" width="360" height="64" rx="10" fill="#ff8a3d" stroke="#ff8a3d"/>
+<text x="836" y="296" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="15" fill="#14161b" text-anchor="start">Server, JSON, storage, passwords</text>
+<text x="836" y="323" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="22" fill="#14161b" font-weight="bold" text-anchor="start">Plugins in Neno</text>
+<rect x="820" y="344" width="360" height="64" rx="10" fill="#ff8a3d" stroke="#ff8a3d"/>
+<text x="836" y="368" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="15" fill="#14161b" text-anchor="start">Assembler and linker</text>
+<text x="836" y="395" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="22" fill="#14161b" font-weight="bold" text-anchor="start">Written in Neno</text>
+<rect x="820" y="416" width="360" height="64" rx="10" fill="#ff8a3d" stroke="#ff8a3d"/>
+<text x="836" y="440" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="15" fill="#14161b" text-anchor="start">Build tool</text>
+<text x="836" y="467" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="22" fill="#14161b" font-weight="bold" text-anchor="start">Neno, builds itself</text>
+<text x="820" y="522" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="20" fill="#ece9e4" text-anchor="start">The build tool is written in Neno</text>
+<text x="820" y="549" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="20" fill="#ece9e4" text-anchor="start">and builds itself. No Rust. It makes</text>
+<text x="820" y="576" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="20" fill="#ece9e4" text-anchor="start">itself again byte for byte.</text>
+<rect x="820" y="595" width="360" height="40" rx="8" fill="#14161b" stroke="#5eb4ea" stroke-width="1.5"/>
+<text x="1000" y="621" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="19" fill="#5eb4ea" font-weight="bold" text-anchor="middle">Mac, Linux arm64, Linux x86-64</text>
+</svg>

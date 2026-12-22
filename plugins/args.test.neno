@@ -15,8 +15,10 @@ when the program starts
     log "no TMPDIR"
   otherwise
     log "TMPDIR set"
-  do "args.env value" with "NO_SUCH_VARIABLE_XYZ" as none
-  if the none is missing, log "missing"
+  do "args.env value" with "NO_SUCH_VARIABLE_XYZ" as nothing
+  if the nothing is missing, log "missing"
+  do "args.switch" with "NO_SUCH_VARIABLE_XYZ" as sw
+  if the sw is missing, log "switch unset"
   do "args.env value" with "executable_path" as apple
   if the apple is missing, log "missing"
   do "args.env count" with 0 as envs

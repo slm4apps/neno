@@ -3,6 +3,7 @@
 use the units plugin
 use the validate plugin
 use the system plugin
+use the cache plugin
 
 define "same unit" taking text and tables
   do "validate.line" with the text and 0 as head
@@ -35,7 +36,7 @@ define "same unit" taking text and tables
 when the program starts
   do "validate.load" with 0 as tables
   do "validate.spot" with "validate.units.txt" as ut
-  do "sys.read file" with the ut as text
+  do "cache.read file" with the ut as text
   do "units.lines" with the text as total
   remember 1 as row
   remember 0 as units

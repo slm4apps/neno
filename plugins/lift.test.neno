@@ -3,6 +3,17 @@
 # static-routes, kept-in-memory and test001 (the line cache of that build); the others are the cases of the Rust tests and the error cases (a cut code, two bytes that are no group, strings without the zero byte, a marker in the code, tokens after END, nested children, FIX, ASK).
 # groups.txt is the table of the groups of the linux-arm64 target made from assets/native.txt. A case prints "ok NAME" or "bad NAME" and then the two answers.
 use the lift plugin
+use the args plugin
+
+# the data files are read by their full path: `neno test` starts the program in the sandbox's scratch folder, not the plugins folder
+define "plugin path" taking name
+  do "args.env value" with "NENO_PLUGINS" as folder
+  remember the length of the folder as plen
+  if the plen is 0
+    remember "plugins" as folder
+  join the folder and "/" as p
+  join the p and the name as p
+  give back the p
 
 define "same" taking name, got and want
   if the got is the want
@@ -16,8 +27,8 @@ define "same" taking name, got and want
   give back 1
 
 # the place of the next tab from `at`, or `last`
-define "tab at" taking text, at and last
-  remember the at as i
+define "tab at" taking text, offset and last
+  remember the offset as i
   repeat while the i is less than the last
     if the byte at the i of text is 9, give back the i
     calculate the i plus 1 as i
@@ -38,11 +49,11 @@ define "bars" taking text
 define "one case" taking tbl and line
   remember the length of the line as len
   do "tab at" with the line, 0 and the len as t1
-  calculate the t1 plus 1 as from
-  do "tab at" with the line, the from and the len as t2
+  calculate the t1 plus 1 as source
+  do "tab at" with the line, the source and the len as t2
   calculate the t2 plus 1 as from2
   do "part of" with the line, 0 and the t1 as name
-  do "part of" with the line, the from and the t2 as numbers
+  do "part of" with the line, the source and the t2 as numbers
   do "part of" with the line, the from2 and the len as want
   do "lift.tokens" with the numbers as toks
   remember the length of the toks as tl
@@ -53,7 +64,8 @@ define "one case" taking tbl and line
   give back 1
 
 when the program starts
-  do "cache.read file" with "groups.txt" as gtext
+  do "plugin path" with "groups.txt" as p
+  do "cache.read file" with the p as gtext
   do "lift.table" with the gtext as tbl
   do "cache.get32" with the tbl and 0 as v
   do "same" with "155 groups", the v and 155 as r
@@ -70,15 +82,16 @@ when the program starts
   do "same" with "tokens of a text: 4 tokens", the v and 8 as r
   do "cache.get16" with the toks and 6 as v
   do "same" with "tokens of a text: the last", the v and 300 as r
-  do "cache.read file" with "lift.cases.txt" as cases
+  do "plugin path" with "lift.cases.txt" as p
+  do "cache.read file" with the p as cases
   remember the length of the cases as len
-  remember 0 as at
+  remember 0 as offset
   remember 0 as total
-  repeat while the at is less than the len
-    do "lock.line end" with the cases and the at as last
-    if the last is more than the at
-      do "lock.line" with the cases, the at and the last as line
+  repeat while the offset is less than the len
+    do "lock.line end" with the cases and the offset as last
+    if the last is more than the offset
+      do "lock.line" with the cases, the offset and the last as line
       do "one case" with the tbl and the line as r
       calculate the total plus 1 as total
-    calculate the last plus 1 as at
+    calculate the last plus 1 as offset
   do "same" with "cases", the total and 46 as r

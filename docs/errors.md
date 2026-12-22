@@ -17,7 +17,7 @@ missing model or a wrong indent. Those stop the command with exit code 2.
 The tool never refuses a line without saying why, and it never makes up a meaning silently. Every
 example below was produced by running `neno build` with the model this release was checked
 against. The line numbers and the exact confidence figures belong to that run and will differ for
-your lines. Where a path would appear in a message, it is written as `/Users/you/.neno/models/default.nmw`.
+your lines. Where the path of the model file would appear in a message, it is written as `MODEL.nmw`.
 
 Exit code 1 means "the build stopped and nothing was written": kinds 2 and 3. Exit code 2 means
 the command could not run. `docs/reference.md` has the full list.
@@ -173,7 +173,7 @@ A refusal that a plainer wording fixes is still useful to us: it shows which wor
 These stop the command with exit 2 and a message that starts with `neno:`:
 
 ```
-neno: no model file found. Looked for: --model, the NENO_MODEL variable, and /Users/you/.neno/models/default.nmw. Download the model file (a .nmw file) from ...
+neno: no model file found. Looked for: --model, the NENO_MODEL variable, and MODEL.nmw. Download the model file (a .nmw file) from ...
 ```
 
 No model is installed. Install one with `./install.sh --model PATH/TO/MODEL.nmw`, or pass

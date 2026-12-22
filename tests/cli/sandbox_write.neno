@@ -1,0 +1,17 @@
+# Probe of the sandbox: writes one file in the scratch folder and one in a folder outside it, and logs what each write gave. The harness tests/cli/sandbox.sh puts its folder in place of OUTSIDE_DIR.
+use the files plugin
+use the args plugin
+
+when the program starts
+  do "args.env value" with "TMPDIR" as tmp
+  do "files.join" with the tmp and "inside.txt" as inside
+  do "files.write atomic" with the inside, "x" and 1 as r1
+  if the r1 is 1
+    log "scratch: written"
+  otherwise
+    log "scratch: refused"
+  do "files.write atomic" with "OUTSIDE_DIR/outside.txt", "x" and 1 as r2
+  if the r2 is 1
+    log "outside: written"
+  otherwise
+    log "outside: refused"

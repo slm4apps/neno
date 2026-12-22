@@ -1,0 +1,17 @@
+use the test plugin
+use the money plugin
+
+when the program starts
+  do "money.cents" with "12.50" as c
+  do "test.same" with "cents of 12.50", the c and 1250 as z
+  do "money.cents" with "10.005" as c
+  do "test.same" with "half a cent rounds up", the c and 1001 as z
+  do "money.cents" with "7" as c
+  do "test.same" with "whole amount", the c and 700 as z
+  do "money.format" with 1234 as m
+  do "test.same" with "format", the m and "12.34" as z
+  do "money.format" with 1205 as m
+  do "test.same" with "format zero in the cents", the m and "12.05" as z
+  do "money.format" with 7 as m
+  do "test.same" with "format under a unit", the m and "0.07" as z
+  do "test.done" as x

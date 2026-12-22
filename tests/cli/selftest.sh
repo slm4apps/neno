@@ -3,7 +3,7 @@
 # (the Rust engine is f32 on one thread, the Neno one is the integer engine program: `1 CPU thread, f32` against `1 CPU process, integers`, and the time).
 # usage: tests/cli/selftest.sh RUST_NENO NENO_NENO ENGINE MODEL.nmw GOLDEN... ; run from the repository root. A damaged copy of each golden file (one token changed) is tried too.
 R=$(cd $(dirname $1) && pwd)/$(basename $1); N=$(cd $(dirname $2) && pwd)/$(basename $2); E=$(cd $(dirname $3) && pwd)/$(basename $3); M=$4; shift 4
-W=$(mktemp -d); export NENO_NO_UPDATE_CHECK=1 NENO_ASSETS=$PWD/assets NENO_ENGINE=$E
+W=$(mktemp -d); export NENO_UPDATE_CHECK=off NENO_ASSETS=$PWD/assets NENO_ENGINE=$E
 norm() { sed -E 's/ tokens in [0-9.]+s \(.*$/ tokens in T/'; }
 bad=0; total=0
 for g in "$@"; do

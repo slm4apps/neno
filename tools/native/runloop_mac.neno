@@ -1,11 +1,11 @@
 # runloop_mac: the phrases of runloop.neno whose system calls a Mac does not have in the same form (plan item G7). The sections of these units are `R mac N` in assets/native.txt; when the target is macos-arm64 the shell and the linker
 # put each of them in the place of the phrase of runloop.neno with the same name. The Linux targets never see them, so the bytes of the Linux programs do not change.
-# Differences: the clock is gettimeofday (call 169, a Mac has it as 116: seconds and then microseconds, 16 bytes); a wait on a connection is poll (the Mac call number 230, written as it is because the call table has no row for it)
+# Differences: the clock is gettimeofday (call 169, a Mac has it as 116: seconds and then microseconds, 16 bytes; the Mac call has a third value, a place for the machine time, so it is always given as 0: a value left there by an earlier call made the Mac write 8 bytes over that place, for example the token secret); a wait on a connection is poll (the Mac call number 230, written as it is because the call table has no row for it)
 # with milliseconds; a wait of seconds is select (the Mac call number 93, written as it is) with a time of seconds and microseconds.
 # Files: openat takes -2 for "the current folder" and its flags for writing are 1537, not -100 and 577 (read_file_as and write bytes at the end of this file).
 # the microseconds of the real clock (gettimeofday, call 169)
 define "clock us"
-  ask the system for call 169 with the rt_lgb and 0 as nzr
+  ask the system for call 169 with the rt_lgb, 0 and 0 as nzr
   remember 0 as nzsec
   remember 0 as nzns
   for each nzi from 0 to 3
@@ -22,28 +22,31 @@ define "clock us"
   give back the nzus
 
 define "wait_read" taking fd and secs
-  put the byte the fd at 0 of rt_pfd
+  do "wait secs" with the secs as nzs
+  do "rk.put32" with the rt_pfd, 0 and the fd as z
   put the byte 1 at 4 of rt_pfd
-  calculate the secs times 1000 as nzms
+  calculate the nzs times 1000 as nzms
   ask the system for call 230 with the rt_pfd, 1 and the nzms as r
-  give back 1
+  give back the r
 
 define "wait_write" taking fd and secs
-  put the byte the fd at 0 of rt_pfd
+  do "wait secs" with the secs as nzs
+  do "rk.put32" with the rt_pfd, 0 and the fd as z
   put the byte 4 at 4 of rt_pfd
-  calculate the secs times 1000 as nzms
+  calculate the nzs times 1000 as nzms
   ask the system for call 230 with the rt_pfd, 1 and the nzms as r
   give back 1
 
 define "wait_seconds" taking secs
-  put the byte the secs at 0 of rt_ts
+  do "wait secs" with the secs as nzs
+  do "rk.put32" with the rt_ts, 0 and the nzs as z
   ask the system for call 93 with 0, 0, 0, 0 and the rt_ts as r
   give back 1
 
 # the whole seconds of the real clock (the phrase of the text plugin, which uses gettimeofday now; the loop holds the text plugin of the time of its build)
 define "clock seconds"
   make a buffer of 16 bytes as ts
-  ask the system for call 169 with the ts and 0 as rc
+  ask the system for call 169 with the ts, 0 and 0 as rc
   remember 0 as secs
   remember 7 as k
   repeat while the k is at least 0
@@ -55,7 +58,7 @@ define "clock seconds"
 
 # the whole seconds of the clock for the server (the phrase of the server plugin, which uses gettimeofday now; the loop holds the server plugin of the time of its build)
 define "serve.now" taking unused
-  ask the system for call 169 with the serve_clk and 0 as r
+  ask the system for call 169 with the serve_clk, 0 and 0 as r
   remember the byte at 0 of serve_clk as b0
   remember the byte at 1 of serve_clk as b1
   remember the byte at 2 of serve_clk as b2

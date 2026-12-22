@@ -21,28 +21,28 @@ define "abi.number" taking word
 
 define "abi.lines" taking text
   remember the length of the text as len
-  remember 0 as at
+  remember 0 as offset
   remember 0 as n
-  repeat while the at is less than the len
-    do "lock.line end" with the text and the at as stop
-    if the stop is more than the at
+  repeat while the offset is less than the len
+    do "lock.line end" with the text and the offset as stop
+    if the stop is more than the offset
       calculate the n plus 1 as n
-    calculate the stop plus 1 as at
+    calculate the stop plus 1 as offset
   give back the n
 
 # row number i (from 0) of the table, empty lines not counted, or the unset
 define "abi.row" taking text and i
   remember the length of the text as len
-  remember 0 as at
+  remember 0 as offset
   remember 0 as n
-  repeat while the at is less than the len
-    do "lock.line end" with the text and the at as stop
-    if the stop is more than the at
+  repeat while the offset is less than the len
+    do "lock.line end" with the text and the offset as stop
+    if the stop is more than the offset
       if the n is the i
-        do "lock.line" with the text, the at and the stop as row
+        do "lock.line" with the text, the offset and the stop as row
         give back the row
       calculate the n plus 1 as n
-    calculate the stop plus 1 as at
+    calculate the stop plus 1 as offset
   give back the unset
 
 define "abi.name" taking text and i
@@ -76,8 +76,8 @@ define "abi.pops" taking table and op
 
 # the op number of a name, or the unset
 
-define "abi.same" taking a and b
-  if the a is the b
+define "abi.same" taking mixed and b
+  if the mixed is the b
     give back 1
   give back 0
 

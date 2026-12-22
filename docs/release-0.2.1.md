@@ -53,7 +53,7 @@ Measured on the release files:
 | `neno test` over the `.test.neno` files | 361 checks pass and 1 intended fault is reported |
 | CLI and HTTP scripts | 288 checks ok |
 | `tests/cli/updates.sh` (versions, update, pin, notice) | 100 of 100 |
-| `tests/cli/updates_luna.sh` (the same from the documents) | 41 ok |
+| `tests/cli/updates_from_docs.sh` (the same from the documents) | 41 ok |
 
 The model is unchanged, so its gate result stays the one of 0.2.0: 1,800 of 1,800 freshly generated held-out blocks exact, 0 silent. Method and tables: [`safety.md`](safety.md).
 

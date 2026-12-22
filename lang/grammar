@@ -28,6 +28,9 @@ top.use            M7 := "use" "the" NAME "plugin"
 top.remember_text  M7 := "remember" STRING "as" NAME
 top.remember_num   M7 := "remember" INT "as" NAME
 top.make_buffer    M7 := "make" "a" "buffer" "of" INT "bytes" "as" NAME
+# 0.2.2: a number written with a sign or a decimal point stands for the quoted text of the same characters (INT is digits only). A bare 2.5 or -3 is the unit of "2.5" or "-3" (v_str): no new chunk; the text reads as a number in calculate, round and the ordering tests
+top.remember_decimal M7 := "remember" DEC "as" NAME
+top.remember_negative M7 := "remember" NEG "as" NAME
 # 0.2 lang
 top.table_memory   M7 := "there" "is" "a" "table" NAME "with" fields "," "kept" "in" "memory"
 top.cors           M6 := "allow" "requests" "from" STRING
@@ -162,10 +165,14 @@ value.field_named  M7 := "the" "field" "named" value "of" "the" NAME
 value.field_named_new M7 := "the" "field" "named" value "of" "the" "new" NAME
 value.argument     M7 := "the" "argument" value
 value.hex          M7 := HEX
+value.decimal      M7 := DEC
+value.negative     M7 := NEG
 
 # ---- conditions
 cond.none          M3 := "there" "is" "none"
 cond.missing       M2 := value "is" "missing"
+# 0.2.2 (owner fault 20 Dec, FIXES t1): `is not missing` was read by the model as `is missing`. `missing` is reserved, so `is not V` (cond.not_equal) never reads it as a value. refc: V pushed twice then c_equal (a missing value equals nothing, not even itself), no new chunk.
+cond.not_missing   M2 := value "is" "not" "missing"
 cond.empty         M2 := value "is" "empty"
 cond.equal         M2 := value "is" value
 cond.not_equal     M2 := value "is" "not" value

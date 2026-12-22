@@ -11,7 +11,7 @@ make a buffer of 16 bytes as tsb
 
 # the microseconds of the real clock (gettimeofday: seconds then microseconds, 8 bytes each)
 define "now us"
-  ask the system for call 169 with the tsb and 0 as rc
+  ask the system for call 169 with the tsb, 0 and 0 as rc
   remember 0 as secs
   remember 7 as k
   repeat while the k is at least 0

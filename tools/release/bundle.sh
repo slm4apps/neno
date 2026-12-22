@@ -31,7 +31,7 @@
 set -eu
 export COPYFILE_DISABLE=1      # no macOS extended attributes in the tar files
 here="$(cd "$(dirname "$0")/../.." && pwd)"
-ver="0.2.1"
+ver="0.2.2"
 hosts=""
 all=0
 while [ $# -gt 0 ]; do

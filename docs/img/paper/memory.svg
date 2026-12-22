@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 666" width="800" height="666" role="img" aria-labelledby="t d">
+<title id="t">How a Neno program uses memory</title>
+<desc id="d">Five steps: reserve one very large range of addresses with no access, open it in steps of 1 MiB, a phrase clears what it made when it ends, pages are never handed back, and when the system will not open more the program stops with exit 72.</desc>
+<rect x="0" y="0" width="800" height="666" rx="16" fill="#14161b"/>
+<text x="28" y="38" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="19" fill="#ece9e4" font-weight="bold">How a Neno program uses memory</text>
+<line x1="48" y1="136" x2="48" y2="212" stroke="#ff8a3d" stroke-width="2"/>
+<polygon points="42,211 54,211 48,219" fill="#ff8a3d"/>
+<circle cx="48" cy="116" r="17" fill="#ff8a3d"/>
+<text x="48" y="122" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#14161b" font-weight="bold" text-anchor="middle">1</text>
+<rect x="84" y="74" width="688" height="100" rx="10" fill="#1e2128" stroke="#323744"/>
+<text x="104" y="104" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#ece9e4" font-weight="bold">Reserve addresses at start</text>
+<text x="104" y="128" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" fill="#a3a9b4">A very large range with no access: 16 TiB on Linux, 1</text>
+<text x="104" y="146" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" fill="#a3a9b4">TiB on a Mac. It is addresses, not memory. If the system</text>
+<text x="104" y="164" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" fill="#a3a9b4">says no, it asks for one eighth less, down to 1 MiB.</text>
+<rect x="500" y="107" width="264" height="34" rx="8" fill="#14161b" stroke="#323744"/>
+<text x="514" y="129" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#ff8a3d">16 TiB reserved, none used</text>
+<line x1="48" y1="252" x2="48" y2="328" stroke="#ff8a3d" stroke-width="2"/>
+<polygon points="42,327 54,327 48,335" fill="#ff8a3d"/>
+<circle cx="48" cy="232" r="17" fill="#ff8a3d"/>
+<text x="48" y="238" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#14161b" font-weight="bold" text-anchor="middle">2</text>
+<rect x="84" y="190" width="688" height="100" rx="10" fill="#1e2128" stroke="#323744"/>
+<text x="104" y="220" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#ece9e4" font-weight="bold">Open it in steps</text>
+<text x="104" y="244" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" fill="#a3a9b4">The program opens 1 MiB at a time as buffers, texts,</text>
+<text x="104" y="262" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" fill="#a3a9b4">lists and rows need room. Pages it has not touched take</text>
+<text x="104" y="280" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" fill="#a3a9b4">no memory.</text>
+<rect x="500" y="223" width="264" height="34" rx="8" fill="#14161b" stroke="#323744"/>
+<text x="514" y="245" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#5eb4ea">opened 1 MiB at a time</text>
+<line x1="48" y1="368" x2="48" y2="444" stroke="#ff8a3d" stroke-width="2"/>
+<polygon points="42,443 54,443 48,451" fill="#ff8a3d"/>
+<circle cx="48" cy="348" r="17" fill="#ff8a3d"/>
+<text x="48" y="354" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#14161b" font-weight="bold" text-anchor="middle">3</text>
+<rect x="84" y="306" width="688" height="100" rx="10" fill="#1e2128" stroke="#323744"/>
+<text x="104" y="336" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#ece9e4" font-weight="bold">A phrase gives its room back</text>
+<text x="104" y="360" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" fill="#a3a9b4">What a phrase makes is cleared when the phrase ends, and</text>
+<text x="104" y="378" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" fill="#a3a9b4">the room is used again. The value it gives back is</text>
+<text x="104" y="396" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" fill="#a3a9b4">copied out first.</text>
+<rect x="500" y="339" width="264" height="34" rx="8" fill="#14161b" stroke="#323744"/>
+<text x="514" y="361" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#ff8a3d">each request is one phrase</text>
+<line x1="48" y1="484" x2="48" y2="560" stroke="#ff8a3d" stroke-width="2"/>
+<polygon points="42,559 54,559 48,567" fill="#ff8a3d"/>
+<circle cx="48" cy="464" r="17" fill="#ff8a3d"/>
+<text x="48" y="470" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#14161b" font-weight="bold" text-anchor="middle">4</text>
+<rect x="84" y="422" width="688" height="100" rx="10" fill="#1e2128" stroke="#323744"/>
+<text x="104" y="452" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#ece9e4" font-weight="bold">Pages are never handed back</text>
+<text x="104" y="476" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" fill="#a3a9b4">The size a program shows is the most it has needed. Neno</text>
+<text x="104" y="494" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" fill="#a3a9b4">has no limit of its own on the total.</text>
+<rect x="500" y="455" width="264" height="34" rx="8" fill="#14161b" stroke="#323744"/>
+<text x="514" y="477" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#5eb4ea">idle about 0.7 MB on a phone</text>
+<circle cx="48" cy="580" r="17" fill="#ff8a3d"/>
+<text x="48" y="586" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#14161b" font-weight="bold" text-anchor="middle">5</text>
+<rect x="84" y="538" width="688" height="100" rx="10" fill="#1e2128" stroke="#323744"/>
+<text x="104" y="568" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#ece9e4" font-weight="bold">When it runs out</text>
+<text x="104" y="592" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" fill="#a3a9b4">The program stops at once with a reason on standard</text>
+<text x="104" y="610" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" fill="#a3a9b4">error: exit 72 when the range cannot open further, exit</text>
+<text x="104" y="628" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" fill="#a3a9b4">73 when a buffer or list is written past its end.</text>
+<rect x="500" y="571" width="264" height="34" rx="8" fill="#14161b" stroke="#323744"/>
+<text x="514" y="593" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#ff8a3d">NENO_MAX_MEMORY sets a cap</text>
+</svg>

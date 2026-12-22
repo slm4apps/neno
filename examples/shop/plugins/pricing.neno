@@ -1,0 +1,18 @@
+# What an order costs. It uses the money plugin, so the shop file needs no second use line for it.
+#   pricing.line    the cents for a quantity of a product with a price such as "12.50": 10 or more are 10 percent cheaper
+#   pricing.total   the same as a text with two places
+
+use the money plugin
+
+define "pricing.line" taking price and quantity
+  do "money.cents" with the price as item
+  calculate the item times the quantity as raw
+  if the quantity is at least 10
+    calculate the raw times 9 as discounted
+    do "whole div" with the discounted and 10 as raw
+  give back the raw
+
+define "pricing.total" taking price and quantity
+  do "pricing.line" with the price and the quantity as cents
+  do "money.format" with the cents as text
+  give back the text

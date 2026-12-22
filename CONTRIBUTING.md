@@ -4,6 +4,8 @@ Thank you for helping. Small pull requests, passing tests and honest numbers are
 
 ## Ways to help without writing code
 
+Ask questions, share what you're building, or discuss ideas in the [SLM4Apps Discord](https://discord.gg/7276hzrYS). Use the GitHub issue forms below for reports that need tracking.
+
 - **Send a source line that built the wrong thing.** Use the "Miscompile" form. A real line from a real program teaches
   us more than our own test list does.
 - **Send a line that Neno refused or asked about when it should not have.** Use the "Bug" form.

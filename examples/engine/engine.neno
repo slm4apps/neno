@@ -1,5 +1,6 @@
 # engine.neno (the one engine; fast path, the dot-product phrase; examples/engine/engine-slow.neno is the check-only version without it): the whole Neno model in Neno, integers only (F=A=P=14, k cache at 11 bit). stdin: model file (made by plugins/enginemodel.neno), then mode, nl, count, then per case plen, maxnew, tokens (u16).
 # stdout: per case u32 n and n tokens (u16). Mode 2: u32 n and n pairs (token u16, probability u16): the probability of the chosen token, softmax over the 265 logits, in 1/65536. Mode 1 (debug): the first 512 bytes of act (X, H) after the prefix of each case, and for nl=10 the 265 logits (8 bytes each).
+# engine-slow.neno is the version to build with Neno 0.2.2; this file builds with the next model release.
 make a buffer of 8388608 bytes as wm
 make a buffer of 139264 bytes as act
 make a buffer of 20971520 bytes as kc

@@ -3,7 +3,7 @@
 > Neno is an English-like programming language for backend servers. A small language model (about half a
 > million parameters) is the compiler: it reads one source line at a time and writes the machine code of
 > that line, and it wrote the routines underneath (HTTP, JSON, storage, passwords, tokens), which are Neno
-> programs too. There is no C runtime and no C compiler in the build. The `neno` tool checks every answer,
+> programs too. The `neno` tool checks every answer,
 > then links one native executable that serves HTTP. It builds and runs on a Mac with Apple silicon, on Linux on arm64 and on Linux on x86-64. Files end in
 > `.neno`. The language is Turing complete. Test what you write: a build with no message is the model's
 > reading of your lines.

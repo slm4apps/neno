@@ -3,7 +3,7 @@
 # Phrases: "testcmd.find" folder (the test files, one per line, sorted; the file itself when it is a file; the unset when there is none such), "testcmd.kit" source (1 when it uses the test plugin),
 # "testcmd.judge" log, code, timeout, kit and want gives back the failures as the lines of a report (each failure indented by seven spaces, the lines of one failure under it); "testcmd.passed" and "testcmd.failed" the counts of that judge;
 # timeout is 0, or the seconds of the time limit that ran out; want is the text of the .expect file, or the unset. "testcmd.report" fname, passed, failed and lines gives the report text of one file,
-# "testcmd.run" path, tool, tail and flags runs every test and gives the exit code (the run plugin does the building and the running).
+# "testcmd.run" path, tool, tail and flags runs every test and gives the exit code (a folder run leaves out the files whose header comment has `# neno test: skip REASON`: "testcmd.skipwhy", "testcmd.keep", "testcmd.summary") (the run plugin does the building and the running).
 # Known difference to the Rust shell: the files of a folder are sorted by their bytes ("a.b/x" before "a/y"), the Rust shell sorts by folder parts ("a/y" before "a.b/x").
 use the run plugin
 use the files plugin
@@ -12,7 +12,7 @@ use the args plugin
 
 make a buffer of 16 bytes as tc_st
 
-# whole numbers up to 16777215 in tc_st at slot (4 bytes each): 0 passed, 1 failed
+# whole numbers up to 16777215 in tc_st at slot (4 bytes each): 0 passed, 1 failed, 2 skipped
 define "testcmd.num" taking slot
   calculate the slot times 4 as pos
   remember the byte at the pos of tc_st as b0
@@ -79,16 +79,16 @@ define "testcmd.tidy" taking text
 define "testcmd.indent" taking text
   remember the length of the text as len
   do "join of" with "       " and "" as acc
-  remember 0 as from
+  remember 0 as source
   if the len is more than 0
     calculate the len minus 1 as lastb
     for each i from 0 to the lastb
       if the byte at the i of text is 10
-        do "part of" with the text, the from and the i as piece
+        do "part of" with the text, the source and the i as piece
         do "join of" with the acc and the piece as acc
         do "join of" with the acc and "\n       " as acc
-        calculate the i plus 1 as from
-  do "part of" with the text, the from and the len as piece
+        calculate the i plus 1 as source
+  do "part of" with the text, the source and the len as piece
   do "join of" with the acc and the piece as acc
   do "join of" with the acc and "\n" as acc
   give back the acc
@@ -221,11 +221,11 @@ define "testcmd.judge" taking log, code, timeout, kit and want
                 remember 0 as going
               otherwise
                 if the j is less than the count
-                  do "files.line" with the text and the j as more
-                  do "testcmd.starts" with the more and "  " as indented
+                  do "files.line" with the text and the j as extra
+                  do "testcmd.starts" with the extra and "  " as indented
                   if the indented is 1
                     do "join of" with the failure and "\n" as failure
-                    do "join of" with the failure and the more as failure
+                    do "join of" with the failure and the extra as failure
                     calculate the j plus 1 as j
                     calculate the taken plus 1 as taken
                   otherwise
@@ -315,6 +315,67 @@ define "testcmd.find" taking folder
             do "join of" with the found and "\n" as found
   give back the found
 
+# the reason of the line `# neno test: skip REASON` in the header comment (the lines that start with #), or the unset when there is none
+define "testcmd.skipwhy" taking source
+  if the source is missing, give back the unset
+  do "testcmd.tidy" with the source as text
+  do "files.lines" with the text as count
+  if the count is 0, give back the unset
+  calculate the count minus 1 as lastl
+  for each k from 0 to the lastl
+    do "files.line" with the text and the k as one
+    do "testcmd.starts" with the one and "#" as hash
+    if the hash is 0, give back the unset
+    do "testcmd.starts" with the one and "# neno test: skip " as mark
+    if the mark is 1
+      remember the length of the one as len
+      do "part of" with the one, 18 and the len as why
+      give back the why
+  give back the unset
+
+# a folder run leaves out the files marked `# neno test: skip REASON` (each is printed as `skip FILE: REASON`, and counted in slot 2 of tc_st); a file named on its own always runs.
+# gives back the list of the files that stay
+define "testcmd.keep" taking folder and found
+  do "testcmd.setnum" with 2 and 0 as z0
+  do "files.kind" with the folder as gk
+  if the gk is not 2, give back the found
+  do "files.lines" with the found as nfiles
+  remember "" as stay
+  remember 0 as nskip
+  for each q from 1 to the nfiles
+    calculate the q minus 1 as k
+    do "files.line" with the found and the k as qfile
+    do "files.read" with the qfile as qsource
+    do "testcmd.skipwhy" with the qsource as reason
+    if the reason is missing
+      do "join of" with the stay and the qfile as stay
+      do "join of" with the stay and "\n" as stay
+    otherwise
+      join "skip " and the qfile as sk1
+      do "join of" with the sk1 and ": " as sk2
+      do "join of" with the sk2 and the reason as sk3
+      log the sk3
+      calculate the nskip plus 1 as nskip
+  do "testcmd.setnum" with 2 and the nskip as z1
+  give back the stay
+
+# the last line of a run: `N files, P passed, F failed`, and `, S skipped` when some files were skipped
+define "testcmd.summary" taking total, passed, failed and nskip
+  join "" and the total as c1
+  do "join of" with the c1 and " files, " as c2
+  join "" and the passed as c3
+  do "join of" with the c2 and the c3 as c4
+  do "join of" with the c4 and " passed, " as c5
+  join "" and the failed as c6
+  do "join of" with the c5 and the c6 as c7
+  do "join of" with the c7 and " failed" as c8
+  if the nskip is more than 0
+    join "" and the nskip as c9
+    do "join of" with the c8 and ", " as c8
+    do "join of" with the c8 and the c9 as c8
+    do "join of" with the c8 and " skipped" as c8
+  give back the c8
+
 # `neno test`: the code the command ends with. tool and tail start the build (see the run plugin), flags are the five lines of the run plugin
 define "testcmd.run" taking given, tool, tail and flags
   do "testcmd.find" with the given as list
@@ -332,8 +393,16 @@ define "testcmd.run" taking given, tool, tail and flags
   remember 0 as passed
   remember 0 as failed
   remember 0 as bad
-  calculate the count minus 1 as lastl
-  for each k from 0 to the lastl
+  remember the count as total
+  do "testcmd.keep" with the given and the list as list
+  do "files.lines" with the list as count
+  do "testcmd.num" with 2 as skipped
+  if the count is 0
+    do "testcmd.summary" with the total, 0, 0 and the skipped as c0
+    log the c0
+    give back 0
+  for each n from 1 to the count
+    calculate the n minus 1 as k
     do "files.line" with the list and the k as fname
     do "files.read" with the fname as source
     remember "" as lines
@@ -348,7 +417,11 @@ define "testcmd.run" taking given, tool, tail and flags
       do "run.test" with the fname, the tool, the tail and the flags as log
       if the log is missing
         do "run.last note" with 0 as why
-        do "join of" with "it was not built: " and the why as f1
+        do "run.last started" with 0 as built
+        if the built is 1
+          do "join of" with "it was not run: " and the why as f1
+        otherwise
+          do "join of" with "it was not built: " and the why as f1
         do "testcmd.setnum" with 0 and 0 as z3
         do "testcmd.setnum" with 1 and 0 as z4
         do "testcmd.add" with "" and the f1 as lines
@@ -379,14 +452,7 @@ define "testcmd.run" taking given, tool, tail and flags
     calculate the failed plus the nf as failed
     if the nf is more than 0
       calculate the bad plus 1 as bad
-  join "" and the count as c1
-  do "join of" with the c1 and " files, " as c2
-  join "" and the passed as c3
-  do "join of" with the c2 and the c3 as c4
-  do "join of" with the c4 and " passed, " as c5
-  join "" and the failed as c6
-  do "join of" with the c5 and the c6 as c7
-  do "join of" with the c7 and " failed" as c8
+  do "testcmd.summary" with the total, the passed, the failed and the skipped as c8
   log the c8
   if the bad is 0, give back 0
   give back 1

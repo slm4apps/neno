@@ -1,10 +1,11 @@
 # Settings
 
-Every setting of a built Neno program and of the `neno` tool, with its default.
+Every setting of a built Neno program and of the `neno` tool, with its default. Settings for people who work on
+Neno itself are at the end, apart from the others.
 
 - Settings of a built program are environment variables, read once when the program starts.
 - With no settings the program uses the defaults below.
-- The same table is in `README.md` under "Settings".
+- The README lists common settings; the complete table is below.
 
 Example: `NENO_HOST=127.0.0.1 NENO_PORT=9000 NENO_DB=app.log ./app`
 
@@ -14,7 +15,7 @@ Example: `NENO_HOST=127.0.0.1 NENO_PORT=9000 NENO_DB=app.log ./app`
 |---|---|---|
 | `NENO_PORT` | the port in the source | port to listen on; when set it wins over the number in `serve on port` |
 | `NENO_HOST` | `0.0.0.0` (all interfaces) | the IPv4 address to listen on, for example `127.0.0.1` for this machine only |
-| `NENO_DB` | `store.log` in the folder you start the program in | the data file, one append-only file for all tables. Give a name relative to the folder you start the program in |
+| `NENO_DB` | `store.log` in the folder you start the program in | the data file: one append-only file shared by all persistent tables. Give a name relative to the folder you start the program in |
 | `NENO_FILES` | the folder you start the program in | the folder `read the bytes of the file` reads from and `write ... to the file` writes into |
 | `NENO_SECRET` | random for each run | the key that signs tokens; the first 64 bytes are used |
 | `NENO_TOKEN_DAYS` | 30 | how many days a signed token lasts |
@@ -24,7 +25,6 @@ Example: `NENO_HOST=127.0.0.1 NENO_PORT=9000 NENO_DB=app.log ./app`
 | `NENO_MAX_ROWS` | not set | most rows one `find all` returns; the list is cut at the cap. 1 to 1073741824 |
 | `NENO_STATIC_MAX_AGE` | not set | seconds a browser may keep a served file (`Cache-Control: public, max-age=N`); not set means `Cache-Control: no-cache`. 1 to 31536000 |
 | `NENO_BACKLOG` | 128 | connections waiting to be accepted. 1 to 1048576 |
-| `NENO_IDLE_SECS` | 300 | seconds a connection taken over with `take over the connection` may see no reading or writing before it is shut down |
 | `NENO_MAX_MEMORY` | not set (no limit of Neno's own) | the most memory the program may use, written as a whole number with an optional unit: `K`, `M`, `G` or `T` (powers of 1024; a small letter works too), for example `64M` or `2G`. It is rounded up to a whole MiB. Not set, `0` or not a number means no limit. When the program needs more it stops (exit 72, see `docs/reference.md`) |
 | `NENO_MAX_BUFFER` | 67108864 (64 MiB) | most bytes `read the bytes of the file` reads; a bigger file gives no value. 1 to 2147483648. It does not limit `make a buffer of N bytes` (see below) |
 
@@ -60,7 +60,7 @@ These names were settings once. They do nothing now, and this is what each becam
 
 | Old setting | Now |
 |---|---|
-| `NENO_MAX_LOOP` | not restored. The passes of `for each` and `repeat while` are counted by the instruction groups the model writes, not by a phrase of the runtime, so there is no place to count them without changing a group. A loop runs until it ends; use `--time` or a signal to stop a program that loops for ever. |
+| `NENO_MAX_LOOP` | not restored. The passes of `for each` and `repeat while` are counted by the instruction groups the model writes, not by a phrase of a plugin, so there is no place to count them without changing a group. A loop runs until it ends; use `--time` or a signal to stop a program that loops for ever. |
 | `NENO_MAX_BUFFER` on `make a buffer of N bytes` | not restored for the same reason: the buffer group has one fixed ceiling (sizes of 2^47 bytes and more stop the program) and no setting. Only the file read has the setting. |
 | `NENO_MAX_STACK`, `NENO_MAX_HELD` | not needed. A 0.2 handler holds its values in named slots of its own frame, with no table to fill; the only limit is the program stack, 8 MiB. |
 | `NENO_MAX_JSON_VALUES` | not needed. 0.2 keeps no table of the values already quoted; a value carries its own kind. |
@@ -70,18 +70,46 @@ These names were settings once. They do nothing now, and this is what each becam
 | `NENO_MAX_CORS_ORIGIN` | fixed: the three `allow requests from` header lines share 1,024 bytes, which leaves about 880 for the origin. A longer origin stops the program at start with a message (0.1.1 cut it). |
 | `NENO_MAX_SECRET` | fixed at 64 bytes; a longer `NENO_SECRET` is announced on standard error at start. |
 
+## Settings of the `neno` tool that are no longer read
+
+These were removed in 0.2.2. When one of them is set, even to an empty value, `neno` stops with a message
+that names the replacement and exits with code 2, so a script that still sets it is noticed.
+
+| Removed setting | Use instead |
+|---|---|
+| `NENO_NO_UPDATE_CHECK` | `NENO_UPDATE_CHECK=off`, or leave it unset to keep the update check on. |
+| `NENO_NO_CACHE` | `NENO_CACHE=off`, or leave it unset to keep the cache on. |
+| `NENO_TARGET` | `--target` on `neno build`. |
+
 ## Settings of the `neno` tool
 
 | Setting | What it sets |
 |---|---|
 | `NENO_HOME` | the install folder, instead of `~/.neno` |
-| `NENO_MODEL` | the model file when `--model` is not given |
+| `NENO_MODEL` | the model file when `--model` is not given; not set means the model of the running version (`docs/reference.md`, "The model file") |
+| `NENO_TEMPLATES` | the folder of the starter files that `neno new` copies; not set means `templates/new` of the running version |
 | `NENO_PLUGINS` | the folder searched first for `use the NAME plugin` (same as `--plugins`) |
-| `NENO_NO_UPDATE_CHECK` | `1` turns off the one line after a build that says a newer release exists (it shows at most once a day) |
+| `NENO_UPDATE_CHECK` | `off` turns off the one line after a build that says a newer release exists (it shows at most once a day); unset or `on` keeps it (the default). |
 | `NENO_JOBS` | cores used to read lines, instead of half the machine (`--jobs` wins) |
-| `NENO_NO_CACHE` | `1` turns the line cache off |
-| `NENO_TARGET` | the machine to build for: `linux-arm64`, `linux-x86` or `macos-arm64` (same as `--target`) |
-| `neno run --time SECONDS` | how long `neno run` keeps the program up (default 60); `--time 0` or `--forever` runs until Ctrl-C |
-| `neno run --direct` | runs the built program without the sandbox |
+| `NENO_SANDBOX` | `off` (also `0`, `no`, `false`) runs every `neno run`, `neno dev` and `neno test` without the sandbox; unset or `on` turns it back on (the default). On Linux, `plain` keeps the sandbox's time limit and scratch folder without `bwrap`. See `docs/safety.md`, "Turning the sandbox off" |
+| `NENO_CACHE` | `off` builds without the line cache (`~/.neno/cache/lines-ID.bin`, or `NENO_HOME/cache`): every line is read by the model again, nothing is read from or written to the cache, and one line says so; unset or `on` uses it (the default). The cache never changes what a build produces; to clear it, delete the `cache` folder (it is made again) |
+| `NENO_LOCK` | `off` (also `0`, `no`, `false`) turns the lock file off for every `neno build`, `neno run`, `neno dev` and `neno test`: nothing is read or written, so the build is not pinned; unset or `on` turns it back on (the default). `--no-lock` does the same for one command. See `docs/reference.md`, "Lock files" |
 
-The settings of the installer (`NENO_HOME`, `NENO_NO_MODIFY_PATH`, `NENO_MODEL`) are in `README.md` under "Other ways to install".
+`NENO_SANDBOX`, `NENO_LOCK`, `NENO_UPDATE_CHECK` and `NENO_CACHE` take the same words: `off` (also `0`, `no`, `false`) or `on` (also `1`, `yes`, `true`); unset means the default, on. Any other value stops the command with a message that names these values; the one
+exception is `NENO_SANDBOX=plain` on Linux, described above.
+
+Options for one command are flags, not settings: `--time SECONDS` (`--time 0` runs until Ctrl-C; `--forever` is another name for it), `--direct` (no sandbox), `--no-lock`, `--repin` and `--forget-yes`. They are in `docs/reference.md`, under `neno build` and `neno run`.
+
+The settings of the installer (`NENO_HOME`, `NENO_VERSION`, `NENO_NO_MODIFY_PATH`) and its `--model PATH` option for a local
+model file are in `README.md` under "Other ways to install".
+
+## Settings for people who work on Neno
+
+These point the `neno` tool at parts of a build of Neno itself. An installed release finds all of them on its own.
+
+| Setting | What it sets |
+|---|---|
+| `NENO_ASSETS` | the folder of `native.txt` and the other files the compiler uses, instead of `assets/` of the running version |
+| `NENO_BUILD_TOOL` | the build program, instead of `bin/neno-build` of the running version |
+| `NENO_ENGINE` | the engine program, instead of `bin/neno-engine` of the running version |
+| `NENO_RELEASE_BASE` | a folder that `neno update`, `neno versions` and the installer use instead of the release server; meant for tests (`docs/reference.md`) |

@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 666" width="800" height="666" role="img" aria-labelledby="t d">
+<title id="t">How Neno builds its own parts</title>
+<desc id="d">Five steps: the tools neno, neno-build and neno-engine, the plugins, the assembler and the linker are Neno source; the model and shell build them; the result is the program you install; it builds the same source again on each target; the three builds give the same bytes.</desc>
+<rect x="0" y="0" width="800" height="666" rx="16" fill="#14161b"/>
+<text x="28" y="38" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="19" fill="#ece9e4" font-weight="bold">How Neno builds its own parts</text>
+<line x1="48" y1="136" x2="48" y2="212" stroke="#ff8a3d" stroke-width="2"/>
+<polygon points="42,211 54,211 48,219" fill="#ff8a3d"/>
+<circle cx="48" cy="116" r="17" fill="#ff8a3d"/>
+<text x="48" y="122" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#14161b" font-weight="bold" text-anchor="middle">1</text>
+<rect x="84" y="74" width="688" height="100" rx="10" fill="#1e2128" stroke="#323744"/>
+<text x="104" y="104" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#ece9e4" font-weight="bold">Neno source all the way down</text>
+<text x="104" y="128" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" fill="#a3a9b4">The programs neno, neno-build and neno-engine are Neno</text>
+<text x="104" y="146" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" fill="#a3a9b4">source, like the plugins, the assembler (arm64 and</text>
+<text x="104" y="164" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" fill="#a3a9b4">x86-64) and the linker.</text>
+<rect x="500" y="107" width="264" height="34" rx="8" fill="#14161b" stroke="#323744"/>
+<text x="514" y="129" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#ff8a3d">no Rust, no C compiler</text>
+<line x1="48" y1="252" x2="48" y2="328" stroke="#ff8a3d" stroke-width="2"/>
+<polygon points="42,327 54,327 48,335" fill="#ff8a3d"/>
+<circle cx="48" cy="232" r="17" fill="#ff8a3d"/>
+<text x="48" y="238" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#14161b" font-weight="bold" text-anchor="middle">2</text>
+<rect x="84" y="190" width="688" height="100" rx="10" fill="#1e2128" stroke="#323744"/>
+<text x="104" y="220" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#ece9e4" font-weight="bold">The model and shell build them</text>
+<text x="104" y="244" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" fill="#a3a9b4">The model writes the code for every line of that source,</text>
+<text x="104" y="262" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" fill="#a3a9b4">as it does for your program. The shell checks, places</text>
+<text x="104" y="280" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" fill="#a3a9b4">and links.</text>
+<rect x="500" y="223" width="264" height="34" rx="8" fill="#14161b" stroke="#323744"/>
+<text x="514" y="245" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#5eb4ea">same model file as 0.2.0</text>
+<line x1="48" y1="368" x2="48" y2="444" stroke="#ff8a3d" stroke-width="2"/>
+<polygon points="42,443 54,443 48,451" fill="#ff8a3d"/>
+<circle cx="48" cy="348" r="17" fill="#ff8a3d"/>
+<text x="48" y="354" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#14161b" font-weight="bold" text-anchor="middle">3</text>
+<rect x="84" y="306" width="688" height="100" rx="10" fill="#1e2128" stroke="#323744"/>
+<text x="104" y="336" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#ece9e4" font-weight="bold">The result is what you install</text>
+<text x="104" y="360" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" fill="#a3a9b4">The three programs come out as native files, one set for</text>
+<text x="104" y="378" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" fill="#a3a9b4">each target.</text>
+<rect x="500" y="339" width="264" height="34" rx="8" fill="#14161b" stroke="#323744"/>
+<text x="514" y="361" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#ff8a3d">neno, neno-build, neno-engine</text>
+<line x1="48" y1="484" x2="48" y2="560" stroke="#ff8a3d" stroke-width="2"/>
+<polygon points="42,559 54,559 48,567" fill="#ff8a3d"/>
+<circle cx="48" cy="464" r="17" fill="#ff8a3d"/>
+<text x="48" y="470" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#14161b" font-weight="bold" text-anchor="middle">4</text>
+<rect x="84" y="422" width="688" height="100" rx="10" fill="#1e2128" stroke="#323744"/>
+<text x="104" y="452" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#ece9e4" font-weight="bold">It builds itself again</text>
+<text x="104" y="476" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" fill="#a3a9b4">The program that came out builds the same source once</text>
+<text x="104" y="494" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" fill="#a3a9b4">more, on each target.</text>
+<rect x="500" y="455" width="264" height="34" rx="8" fill="#14161b" stroke="#323744"/>
+<text x="514" y="477" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#5eb4ea">built by Neno</text>
+<circle cx="48" cy="580" r="17" fill="#ff8a3d"/>
+<text x="48" y="586" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#14161b" font-weight="bold" text-anchor="middle">5</text>
+<rect x="84" y="538" width="688" height="100" rx="10" fill="#1e2128" stroke="#323744"/>
+<text x="104" y="568" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#ece9e4" font-weight="bold">The bytes are the same</text>
+<text x="104" y="592" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" fill="#a3a9b4">The release build reproduces itself byte for byte on all</text>
+<text x="104" y="610" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" fill="#a3a9b4">three targets.</text>
+<rect x="500" y="571" width="264" height="34" rx="8" fill="#14161b" stroke="#323744"/>
+<text x="514" y="593" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#ff8a3d">Mac, Linux arm64, Linux x86</text>
+</svg>

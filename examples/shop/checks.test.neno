@@ -1,0 +1,20 @@
+use the test plugin
+use the checks plugin
+
+when the program starts
+  do "checks.product" with "Pen", "1.20" and 5 as p
+  do "test.same" with "good product", the p and "" as z
+  do "checks.product" with "", "1.20" and 5 as p
+  do "test.same" with "no name", the p and "a product needs a name" as z
+  do "checks.product" with "Pen", "0" and 5 as p
+  do "test.same" with "zero price", the p and "the price must be an amount such as 12.50" as z
+  calculate 0 minus 1 as below
+  do "checks.product" with "Pen", "1.20" and the below as p
+  do "test.same" with "negative stock", the p and "the stock cannot be below 0" as z
+  do "checks.order" with 2 and 5 as p
+  do "test.same" with "good order", the p and "" as z
+  do "checks.order" with 0 and 5 as p
+  do "test.same" with "no quantity", the p and "the quantity must be at least 1" as z
+  do "checks.order" with 6 and 5 as p
+  do "test.same" with "too many", the p and "there is not enough stock" as z
+  do "test.done" as x

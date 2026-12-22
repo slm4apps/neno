@@ -1,19 +1,66 @@
 # Language guide
 
-A tour of Neno, one idea at a time. The server examples on this page are copied from files in
-`examples/`, and the name of the file is written with them. They were built with the model this
-guide was checked against, so you can type along. The sentences for values, loops and phrases are in `examples/` too, or in
-the tests that ship with the release. The tool is in
-`docs/reference.md`, and every setting and its default is in `docs/settings.md`.
+Neno is a language for backend servers written in plain English sentences. A small model compiles
+each line to machine code, and `neno` links the result into one native program that serves HTTP.
+With Neno you can build a JSON API with tables, logins and signed tokens, a web page with its own
+server, a small command line tool, or a game, all in files that read like this:
 
-Contents: [the shape of a file](#the-shape-of-a-file), [routes and replies](#routes-and-replies),
-[checking what arrives](#checking-what-arrives), [tables](#tables), [rows and JSON](#rows-and-json),
-[before every request](#before-every-request), [accounts and tokens](#accounts-and-tokens),
-[a few more sentences](#a-few-more-sentences), [serving a web page](#serving-a-web-page),
-[values, loops and your own phrases](#values-loops-and-your-own-phrases), [files, settings and arguments](#files-settings-and-arguments), [numbers](#numbers), [text, time and bytes](#text-time-and-bytes),
-[many things at once](#many-things-at-once), [memory](#memory),
-[plugins](#plugins), [programs that are not servers](#programs-that-are-not-servers),
-[how a line is read](#how-a-line-is-read), [habits that help](#habits-that-help).
+```
+serve on port 8080
+
+there is a table notes with title
+
+when someone POSTs /notes
+  add it to notes
+  reply 201 with the new note as JSON
+
+when someone GETs /notes
+  find all the notes in notes
+  reply with the notes as JSON
+```
+
+That is a whole server: it keeps notes in a table, stores a note sent as JSON and lists them all.
+The examples in the rest of this guide are files in `examples/`, or a few lines of one, and each was built
+with the release.
+
+## Install and run in three commands
+
+```
+curl -fsSL https://raw.githubusercontent.com/slm4apps/neno/main/install.sh | sh
+neno run --time 15 ~/.neno/examples/hello.neno
+curl http://127.0.0.1:8080/
+```
+
+Run the first command once, open a new terminal window, run the second, and run the third in another
+window while the second is running. The third answers `Hello, world`. Neno runs on a Mac with Apple
+silicon and on Linux (arm64 and x86-64); on Windows use WSL. `README.md` has the details of the installer,
+and `neno new my-app` makes a small app to start from. The installed examples are in `~/.neno/examples/`;
+the paths in this guide, such as `examples/crud.neno`, are relative to that folder.
+
+## How this guide is organised
+
+It goes from the smallest program to the whole language, and each part builds on the one before. Read
+it in order the first time. Come back to a part by its name.
+
+1. **A first server**: [the shape of a file](#the-shape-of-a-file), [routes and replies](#routes-and-replies),
+   [checking what arrives](#checking-what-arrives).
+2. **Data**: [tables](#tables), [rows and JSON](#rows-and-json), [before every request](#before-every-request),
+   [accounts and tokens](#accounts-and-tokens), [a few more sentences](#a-few-more-sentences),
+   [serving a web page](#serving-a-web-page).
+3. **Programs**: [values, loops and your own phrases](#values-loops-and-your-own-phrases),
+   [files, settings and arguments](#files-settings-and-arguments), [numbers](#numbers),
+   [text, time and bytes](#text-time-and-bytes), [programs that are not servers](#programs-that-are-not-servers).
+4. **Beyond the basics**: [many things at once](#many-things-at-once), [stopping and failing](#stopping-and-failing),
+   [calling the system](#calling-the-system), [stacks](#stacks), [memory](#memory),
+   [low-level sentences](#low-level-sentences), [plugins](#plugins).
+5. **Working with the compiler**: [how a line is read](#how-a-line-is-read), [habits that help](#habits-that-help).
+
+Other pages: the `neno` command and its exit codes in [`reference.md`](reference.md), every setting and its
+default in [`settings.md`](settings.md), what the tool says when a line is not clear in
+[`errors.md`](errors.md), tests in [`testing.md`](testing.md), terminal programs in [`terminal.md`](terminal.md),
+what to check before a program goes public in [`safety.md`](safety.md) and [`production.md`](production.md),
+and answers to common questions in [`faq.md`](faq.md). The sentences themselves are listed in
+[`lang/grammar`](../lang/grammar).
 
 ## The shape of a file
 
@@ -47,17 +94,17 @@ when someone GETs /
 method and path arrives, and its indented lines run in order. Build and run it:
 
 ```
-neno run --time 15 examples/hello.neno
+neno run --time 15 ~/.neno/examples/hello.neno
 ```
 
-`neno run` builds the program, runs it and stops it after 15 seconds. `neno build examples/hello.neno` writes a
+`neno run` builds the program, runs it and stops it after 15 seconds. `neno build ~/.neno/examples/hello.neno` writes a
 program called `hello` into the folder you are in, and you start that with `./hello`. By default a
 built program listens on every network interface. Put `NENO_HOST=127.0.0.1` in front of it to keep
 it to this machine while you try things.
 
 A build of a file prints one line for each source line. This is `examples/hello.neno`:
 
-<img src="img/build.svg" alt="A real build of examples/hello.neno: three source lines on the left, each with the line the tool prints (ok, bytes of code, cached or milliseconds), and the hex bytes the model emitted on the right." width="800">
+<img src="img/build.svg" alt="A real build of examples/hello.neno: three source lines on the left, each with the line the tool prints (ok and the bytes of code, or milliseconds), and the hex bytes the model emitted on the right." width="800">
 
 ## Routes and replies
 
@@ -119,7 +166,9 @@ when someone POSTs /signup
   field is missing. The first missing one is reported.
 - `if ..., reply ...` is a one line condition. A value that was never sent is missing. A value that
   was sent as an empty string is empty. These are not the same, and `is missing` is true only for the
-  first.
+  first. To act on a value that was sent, test `is missing` first:
+  `if the name in the query is missing, reply with "none"`, then the reply for a value that was sent
+  on the next line.
 - `is less than` and `is more than` compare numbers. If either side is not a plain number such as
   `18` or `2.5`, the condition is false.
 
@@ -192,7 +241,12 @@ there is a table links with code as unique, url, hits as a number defaulting to 
 
 A field is text unless you say otherwise. `as a number` and `as true or false` give it that type,
 `as a time` is filled in with the time the row was added, `as unique` asks that no two rows share
-the value, and `defaulting to` gives a value when the request does not send one.
+the value, and `defaulting to` gives a value when the request does not send one. A flag that is on
+until someone turns it off is written `visible as true or false defaulting to true`:
+
+```
+there is a table notes with text, visible as true or false defaulting to true
+```
 
 ## Rows and JSON
 
@@ -232,6 +286,25 @@ when someone POSTs /api/users
   add it to users
   reply 201 with the new user as JSON in "user"
 ```
+
+When the name of a field is itself a value (it came in a request, or a phrase took it), reach the field with
+`the field named`:
+
+```
+when someone PUTs /items/:id/note
+  find the item in items whose id is the id in the path
+  if there is none, reply 404 with "not found"
+  set the field named "note" of the item to "seen"
+  remember the field named "note" of the item as note
+  reply with the note
+```
+
+- `set the field named NAME of the ROW to VALUE` changes one field of a row that a `find` holds, and
+  `set the field named NAME of the new ROW to VALUE` changes the row that `add` just made. NAME can be
+  a quoted name or any value that holds one.
+- `the field named NAME of the ROW` is the value of that field, or missing when the row or the field is not there.
+- To read a field of the row that `add` just made, `find` the row again and read
+  `the field named NAME of the ROW` from the row that `find` holds.
 
 ## Before every request
 
@@ -400,8 +473,8 @@ like any path with no route for that method. Each example folder
 
 ## Values, loops and your own phrases
 
-Neno is Turing complete. These are the sentences. Each is taken from a file in `examples/` or from the
-tests of the release.
+Neno is Turing complete. These are the sentences. Each one builds and runs with the release; some are in
+files in `examples/` and the others are in the tests that ship with it.
 
 `remember` holds a value under a name. Write `the NAME` when you use it:
 
@@ -449,6 +522,14 @@ do "double" with 21 as answer
 - `taking x and y` (or `taking x, y and z`) names the values it takes.
 - A phrase has its own values. It can use the buffers and the `remember` lines made at the top of the file.
 - `do "NAME" with A and B as R` calls it. Write `as R` even when you do not need the answer.
+- A phrase can carry a short description of how it reads, with `said as` after its name. The call
+  stays `do "NAME" with ...`:
+
+  ```
+  define "label" said as "label ITEM" taking item
+    join "<" and the item as t
+    give back the t
+  ```
 
 A buffer is a row of bytes, counted from 0: `make a buffer of 100 bytes as board`,
 `put the byte 35 at 7 of board`, `the byte at 7 of board`, `the length of the text`,
@@ -459,6 +540,19 @@ program stops (`examples/kept-in-memory.neno`):
 
 ```
 there is a table hits with key and count as a number, kept in memory
+```
+
+Rows of such a table are added with `add a row to` and the values they get, and are read back with
+`find all the rows in`:
+
+```
+when someone POSTs /hit
+  add a row to hits with key as the key in the body and count as 1
+  reply with "ok"
+
+when someone GETs /hits
+  find all the rows in hits
+  reply with the rows
 ```
 
 ## Files, settings and arguments
@@ -503,7 +597,8 @@ What a decimal in quotes does, where it is a number and where it is a text:
   `plus`, `minus` or `times` would go past that, the answer is the exact decimal of the digits. It never wraps round.
 - `calculate A divided by B as NAME` gives no value when B is 0, and so does `remainder`.
 - `round the NAME to N decimals as RESULT` rounds half away from zero and holds the number with exactly N places
-  (`to 1 decimal` is the same sentence for one place).
+  (`to 1 decimal` is the same sentence for one place): `remember "9.876" as scaled` then
+  `round the scaled to 1 decimal as r` holds `9.9`.
 - `is less than`, `is more than`, `is at least` and `is at most` compare numbers.
 - On whole numbers, `calculate A and bits B as N`, `or bits`, `xor bits`, `shifted left by` and `shifted right by` work on the bits
   (`calculate 12 and bits 10 as n` gives 8).
@@ -514,25 +609,44 @@ What a decimal in quotes does, where it is a number and where it is a text:
   more than one byte (`é`) counts as that many.
 - A field written `as a time` holds the time the row was added as UTC text, in the form `2026-12-19T10:30:00Z`. The program
   has no time zone: change the zone where the text is shown.
+- `remember the current time as stamp` holds the time now, as the same kind of UTC text.
+
+To take a text apart byte by byte, find where things are and copy the part you need:
+
+```
+when the program starts
+  remember "key: value; next" as line
+  remember the position of ":" in the line from 0 as colon
+  remember the position in the line from 4 of the first byte that is not one of " :" as start
+  remember the position in the line from 4 of the first byte that is one of ";," as stop
+  make a buffer of 5 bytes as word
+  copy 5 bytes from 5 of line to 0 of word
+  log the word
+```
+
+- `the position of ":" in the line from 0` is where the first `:` is, counting from byte 0 (here 3).
+- `the position in the line from 4 of the first byte that is one of ";,"` is where the first byte from that
+  set is (here 10), and `... that is not one of " :"` is where the first byte outside it is (here 5).
+  Each is missing when there is no such byte.
+- `copy 5 bytes from 5 of line to 0 of word` copies bytes 5 to 9 of `line` into `word` from its byte 0 (`word`
+  holds `value`). The copy fails when it would read or write outside either one.
 
 ## Many things at once
 
-Your lines run one at a time and switch only at a wait, so two requests never change a `remember`, a buffer or a table at
-the same moment, and `increase` and `decrease` never lose a count. A request or a task that waits steps aside, and the
-others go on.
+Your lines run one at a time, so two requests never change a `remember`, a buffer or a table at
+the same moment, and `increase` and `decrease` never lose a count.
 
 - `start "NAME" in the background` (or `start "NAME" in the background with A and B`) starts a phrase as a task beside the
   request or the start step that asked for it. Nothing comes back from it. The program ends when the start step and every task
   are done. A task that fails is reported on standard error and the program goes on.
-- `wait N seconds` makes this request or task step aside for N whole seconds while the others run. N is a number from 0 to
-  86400, or a name that holds one. `wait 0 seconds` steps aside once and goes on at once. A word, a number below 0 or a number
-  above 86400 fails the statement with a message (see `fail with the message` below).
-- `wait until C can be read, at most N seconds` and `wait until C can be written, at most N seconds` step aside until the
+- `wait N seconds` pauses processing for N whole seconds. In a server, requests that arrive meanwhile are answered after
+  the pause. N is a number from 0 to 86400, or a name that holds one. `wait 0 seconds` goes on at once. A word, a number
+  below 0 or a number above 86400 fails the statement with a message (see `fail with the message` below).
+- `wait until C can be read, at most N seconds` and `wait until C can be written, at most N seconds` pause until the
   connection or file C has data (or has room) or the time is over. N has the same range.
 - `take over the connection as C` is for a request that wants to write its own reply. The core sends no reply and does not
   close the connection: C holds its number, you write to it with `ask the system for call 64` and close it with call 57.
   Only a request has a connection, so in a start step the statement fails, and taking over twice in one request fails too.
-  A taken over connection that sees no reading or writing for `NENO_IDLE_SECS` (300) seconds is shut down.
 
 ```
 when someone GETs /take
@@ -542,17 +656,31 @@ when someone GETs /take
   ask the system for call 57 with the c as w3
 ```
 
+## Connections and external services
+
+Neno can **receive HTTP requests** through its routes, including REST endpoints and incoming webhooks. `take over the connection` works on the existing inbound connection; it does not open a connection to another service.
+
+For **outbound communication**, Neno does not yet ship a high-level HTTP or HTTPS client. There are two lower-level options:
+
+- A plugin can open a socket and exchange bytes using [system calls](#calling-the-system). The plugin is responsible for implementing the protocol.
+- A program can `use the proc plugin` and call `proc.spawn` to run an installed CLI such as `curl`. Pass the executable path and arguments (one argument per line), then use `proc.wait` to get the exit status. If you need to capture the response, the plugin also provides pipes. This launches the executable directly, not through a shell; `curl` is a separate dependency. Pass a request timeout to the CLI and handle a nonzero exit. The subprocess does not bypass the sandbox: on macOS, the default sandbox allows network connections only to the same machine. See [Safety](safety.md) for platform differences.
+
+For the native outbound HTTP/HTTPS client and remote database plugins, see the [external communication roadmap](../ROADMAP.md#external-communication).
+
 ## Stopping and failing
 
-- `stop with the error V` ends a start step with V on standard error and exit status 1. `stop with the error V and N` ends it
-  with the status N (1 to 255; any other number gives 1). In a request it only prints V, and the reply goes out as planned.
-- `fail with the message V` fails the running statement the way the core's own failures do. In a start step the program ends
-  with V on standard error and exit status 1. In a request the request ends with no reply and the server goes on. In a task
-  or a stack the run ends, V goes to standard error and the program goes on. V is a text or a name that holds one.
+- `stop with the error V` writes V on standard error and ends the program with exit status 1. `stop with the error V and N`
+  ends it with the status N (1 to 255; any other number gives 1).
+- `fail with the message V` writes V on standard error and ends the program the same way; in a start step the exit status
+  is 1. V is a text or a name that holds one.
+- Both end the whole program, so in a server they stop the server. To turn one request down, reply with an error status.
 
 ```
 if the argument 2 is missing, stop with the error "need two" and 3
-fail with the message "request broke"
+fail with the message "the data file is damaged"
+
+when someone GETs /hello
+  if the name in the query is missing, reply 400 with "need a name"
 ```
 
 ## Calling the system
@@ -639,6 +767,26 @@ standard error, and ends with exit 72. When a buffer or a list is written past i
 When the machine itself has no memory left, the system ends the program
 with the signal KILL (a shell shows 137). `docs/production.md` shows how to watch the memory of a program and set a cap.
 
+## Low-level sentences
+
+Most programs never need these. They are here so that every sentence the compiler reads is written down.
+
+```
+when someone GETs /
+  remember the address of the caller as address
+  reply with the address
+```
+
+- `the address of the caller` is the network address of the client that sent the request, as text. Outside a
+  request it is missing.
+- `the sum of N products of the half words at A of FIRST and the words at B of SECOND` multiplies N pairs and
+  adds them up: each signed 16-bit value read from the buffer FIRST (from byte A on) times the signed 32-bit
+  value at the same place in SECOND (from byte B on), little-endian, with a 64-bit sum. It is for number
+  crunching over packed weights, for example
+  `remember the sum of 2 products of the half words at 0 of weights and the words at 0 of inputs as v`.
+  `examples/engine/engine-slow.neno` computes the same sums with a loop over the two buffers, and is the engine
+  example that builds with this release.
+
 ## Plugins
 
 A plugin is a file of Neno sentences (`define` blocks and the values they use) that you put in with one line:
@@ -649,7 +797,8 @@ use the NAME plugin
 
 - The shell looks for `NAME.neno` in the folder of `--plugins` (or `NENO_PLUGINS`), then in `plugins/` beside your
   source, then in `~/.neno/plugins`.
-- Its sha256 is written to the lock file the first time, and a plugin that has changed is refused.
+- Its sha256 is written to the lock file the first time, and a plugin that has changed is refused until you
+  accept it with `neno build FILE.neno --repin` (`docs/reference.md`, "Lock files").
 - You call its phrases with `do "PHRASE" with A and B as R`, using the phrase names the plugin file defines.
 - The default plugins (store, json, crypto, text, bytes, request, reply, rows, login and system) are Neno source built
   into every program: you do not write a `use` line for them. The storage is one of them, and `NENO_DB` names its file.
@@ -665,8 +814,7 @@ A test is a program too: `neno test` runs every file that ends in `.test.neno` (
 
 The compiler is a small model. It reads one line at a time and writes the machine code of that line,
 and it writes the routines underneath your lines too: the server, JSON, storage, passwords and tokens are
-Neno programs that the model wrote, built together with yours. There is no C runtime and no C compiler in the
-build. The shell around the model splits your file, names your text for the model so it never has to copy a
+Neno programs that the model wrote, built together with yours. The shell around the model splits your file, names your text for the model so it never has to copy a
 string, checks every answer, and places the pieces and links them into one program file.
 
 Each line is its own unit, so a block or a string can be as long as you need. A line that is too long
@@ -678,16 +826,43 @@ also carries `X-Content-Type-Options: nosniff` and `Cache-Control: no-cache`. An
 open for the next request unless the client sends `Connection: close`.
 
 - A line the model is not sure about is shown back to you with "did you mean". Nothing is guessed
-  quietly. `neno build FILE --yes` accepts such readings and writes them to a file called `FILE.lock`
+  quietly. `neno build FILE --yes` accepts such readings and writes them to a file called `FILE.neno.lock`
   (the source file name plus `.lock`, for example `notes.neno.lock`), so the same line does not ask
-  again with the same model. The first line of the lock file says which Neno version and model the project was first
-  built with (`neno 0.2.0 model 40cee7c4...`). That pins the project: a build with another model stops and says
-  "this project is pinned to model ...: use the pinned model (--model), or `neno build --repin` to move the pin". With
-  several versions installed (`neno update`, `neno versions`, `neno use X.Y.Z`), `neno build` uses the pinned version
-  while it is installed. `docs/reference.md` lists these commands.
+  again with the same model. The lock file also pins the Neno version, the model and your plugins;
+  `docs/reference.md`, "Lock files", says what is in it, how to update it (`--repin`) and how to turn it off.
 - A line the checks refuse stops the build and says why.
 
 `docs/errors.md` shows what each of these looks like.
+
+## Reserved words
+
+Some words belong to the language, so they cannot be a name. More on [the reserved words page](reserved-words.md).
+
+<!-- reserved-words:begin -->
+<!-- generated from the `reserved` line of lang/grammar by tools/docs/reserved_words.neno; do not edit by hand -->
+78 reserved words. None of them can be the name of a table, a field or a held value; inside a quoted string, or as a key of the JSON a program reads or writes, they are ordinary text.
+
+- `a`, `address`, `all`, `among`, `an`, `and`, `argument`, `as`, `at`
+- `background`, `bearer`, `bits`, `body`, `buffer`, `byte`, `bytes`
+- `caller`, `connection`, `contains`, `current`
+- `defaulting`, `descending`
+- `each`, `empty`, `error`, `everything`
+- `false`, `field`, `file`, `files`, `first`, `followed`, `for`, `from`
+- `have`, `header`
+- `if`, `in`, `is`, `it`
+- `kept`
+- `least`, `length`, `less`
+- `matches`, `memory`, `missing`, `more`, `most`, `must`
+- `new`, `none`, `not`, `number`
+- `of`, `or`, `otherwise`
+- `part`, `path`, `position`, `program`
+- `query`
+- `repeat`
+- `setting`, `stack`, `starts`, `system`
+- `than`, `the`, `there`, `time`, `to`, `token`, `true`
+- `unique`
+- `while`, `whose`, `with`
+<!-- reserved-words:end -->
 
 ## Habits that help
 

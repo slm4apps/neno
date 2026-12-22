@@ -1,0 +1,35 @@
+# Gap (0.2.2, 20 Dec 2026): `for each X from A to B` when a bound is held as whole-number text (a query value, a
+# field read, a quoted number). The 0.1 C runtime read such a text as the number (whole_signed). The 0.2 group
+# for_range took only whole numbers and stopped with exit 73 on the text "3". Fixed in 0.2.2: a bound that is not a
+# whole number goes once through the runtime phrase "for_range" (tools/native/runloop.neno). Text that is not a whole
+# number still stops the program as before (not tested here: it ends the process).
+use the test plugin
+
+when the program starts
+  remember "3" as top
+  remember 0 as total
+  remember 0 as passes
+  for each i from 1 to the top
+    calculate the passes plus 1 as passes
+    calculate the total plus the i as total
+  do "test.same" with "a text upper bound runs 3 passes", the passes and 3 as x
+  do "test.same" with "a text upper bound gives 1, 2 and 3", the total and 6 as x
+
+  remember "-1" as low
+  remember 0 as count
+  for each j from the low to 1
+    calculate the count plus 1 as count
+  do "test.same" with "a negative text lower bound runs 3 passes", the count and 3 as x
+
+  remember "2" as two
+  remember "1" as one
+  remember 0 as none
+  for each k from the two to the one
+    calculate the none plus 1 as none
+  do "test.same" with "text bounds in falling order run no pass", the none and 0 as x
+
+  remember 0 as plain
+  for each m from 1 to 4
+    calculate the plain plus the m as plain
+  do "test.same" with "number bounds still sum 1 to 4 as 10", the plain and 10 as x
+  do "test.done" as x

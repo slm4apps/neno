@@ -35,14 +35,14 @@ define "tiny image"
   do "cache.put32" with the img, 23 and 16 as done
   remember 0 as k
   repeat while the k is less than 1400
-    calculate the k times 40961 as bits
-    calculate the bits plus 1006632960 as bits
+    calculate the k times 40961 as mask
+    calculate the mask plus 1006632960 as mask
     calculate the k and bits 1 as odd
     if the odd is 1
-      calculate the bits plus 2147483648 as bits
+      calculate the mask plus 2147483648 as mask
     calculate the k times 4 as step
     calculate the step plus 27 as spot
-    do "cache.put32" with the img, the spot and the bits as done
+    do "cache.put32" with the img, the spot and the mask as done
     calculate the k plus 1 as k
   give back the img
 
@@ -65,8 +65,8 @@ define "weight check" taking img, label, i, k and want
   do "same" with the label, the got and the want as r
   give back 1
 
-define "fixed check" taking label, bits and want
-  do "modelio.fixed" with the bits as got
+define "fixed check" taking label, mask and want
+  do "modelio.fixed" with the mask as got
   do "same" with the label, the got and the want as r
   give back 1
 

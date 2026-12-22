@@ -61,7 +61,7 @@ define "poll.zeros" taking n
 define "poll.bump" taking tally and spot
   remember the length of the tally as len
   remember "" as out
-  remember 0 as at
+  remember 0 as offset
   remember 0 as begin
   for each k from 0 to the len
     remember 0 as cut
@@ -72,14 +72,14 @@ define "poll.bump" taking tally and spot
         remember 1 as cut
     if the cut is 1
       remember the part of the tally from the begin to the k as word
-      if the at is the spot
+      if the offset is the spot
         calculate the word plus 1 as word
-      if the at is 0
+      if the offset is 0
         join the word and "" as out
       otherwise
         join the out and "," as out
         join the out and the word as out
-      calculate the at plus 1 as at
+      calculate the offset plus 1 as offset
       calculate the k plus 1 as begin
   give back the out
 

@@ -62,11 +62,17 @@ check hello-exit "$rc" 0
 if [ "$rc" = 0 ]; then
   check hello-built "$(has "$WORK/hello.build.log" 'built')" yes
 
-  rc=$(build "$WORK/hello.neno" hello-again)
+  cachefile=$(ls "$NENO_HOME"/cache/lines-*.bin 2>/dev/null | head -1)
+  check cache-written "$([ -s "$cachefile" ] && echo yes || echo no)" yes
+  cachesum=$(cksum <"$cachefile" 2>/dev/null)
+  # The macOS signature includes the output name, so rebuild under the same name.
+  mv "$WORK/hello" "$WORK/hello-first"
+  rc=$(build "$WORK/hello.neno" hello)
   check repeat-exit "$rc" 0
   if [ "$rc" = 0 ]; then
-    check repeat-cache "$(has "$WORK/hello-again.build.log" 'cached')" yes
-    cmp -s "$WORK/hello" "$WORK/hello-again"
+    check repeat-cache-same "$(cksum <"$cachefile" 2>/dev/null)" "$cachesum"
+    check repeat-no-cached-label "$(has "$WORK/hello.build.log" 'cached)')" no
+    cmp -s "$WORK/hello-first" "$WORK/hello"
     check repeat-bytes "$?" 0
   fi
 
@@ -136,5 +142,53 @@ EOF
     check fail-want "$(has "$WORK/fail-test.log" 'want 2')" yes
     ;;
 esac
+
+# negated text tests that are not in the grammar are asked about, never built as the positive test (20 Dec 2026)
+for form in 'does not start with' "doesn't start with" 'does not contain' "doesn't contain" 'does not end with' 'is not in'; do
+  slug=$(echo "$form" | tr -c 'a-z\n' '_')
+  cat >"$WORK/neg-$slug.neno" <<EOF
+serve on port 8080
+
+when someone POSTs /t
+  if the url in the body $form "http"
+    reply with "yes"
+  reply with "no"
+EOF
+  rc=$(build "$WORK/neg-$slug.neno" "neg-$slug")
+  check "negated-$slug-exit" "$rc" 1
+  check "negated-$slug-asks" "$(has "$WORK/neg-$slug.build.log" 'did you mean')" yes
+  check "negated-$slug-not-built" "$([ -e "$WORK/neg-$slug" ] && echo built || echo none)" none
+done
+cat >"$WORK/pos.neno" <<'EOF'
+serve on port 8080
+
+when someone POSTs /t
+  if the url in the body starts with "http"
+    reply with "yes"
+  reply with "no"
+EOF
+check starts-with-still-builds "$(build "$WORK/pos.neno" pos)" 0
+
+# No local core tables: use the installed tables, even if a partial local folder has groups.txt.
+mkdir -p "$WORK/noplug"
+cp "$WORK/hello.neno" "$WORK/noplug/hello.neno"
+(cd "$WORK/noplug" && env -u NENO_PLUGINS "$NENO" build hello.neno --model "$MODEL" -o out) >"$WORK/noplug.log" 2>&1
+check installed-plugins-exit "$?" 0
+check installed-plugins-output "$([ -x "$WORK/noplug/out" ] && echo yes || echo no)" yes
+mkdir -p "$WORK/noplug/plugins"
+cp "$REPO/plugins/groups.txt" "$WORK/noplug/plugins/"
+(cd "$WORK/noplug" && env -u NENO_PLUGINS "$NENO" build hello.neno --model "$MODEL" -o partial) >"$WORK/partial.log" 2>&1
+check implicit-partial-plugins-exit "$?" 0
+check implicit-partial-plugins-output "$([ -x "$WORK/noplug/partial" ] && echo yes || echo no)" yes
+
+# An explicitly requested missing or incomplete folder must not fall back.
+(cd "$WORK/noplug" && env -u NENO_PLUGINS "$NENO" build hello.neno --plugins "$WORK/no-such-plugins" --model "$MODEL" -o missing) >"$WORK/missing-plugins.log" 2>&1
+check noplugins-exit "$?" 2
+check noplugins-text "$(has "$WORK/missing-plugins.log" 'plugins folder was not found')" yes
+check noplugins-no-unknown-bytes "$(has "$WORK/missing-plugins.log" 'unknown bytes')" no
+cp "$REPO/plugins/abi.txt" "$WORK/noplug/plugins/"
+(cd "$WORK/noplug" && env -u NENO_PLUGINS "$NENO" build hello.neno --plugins "$WORK/noplug/plugins" --model "$MODEL" -o incomplete) >"$WORK/incomplete-plugins.log" 2>&1
+check incomplete-plugins-exit "$?" 2
+check incomplete-plugins-text "$(has "$WORK/incomplete-plugins.log" 'has no linkops\.txt')" yes
 
 finish

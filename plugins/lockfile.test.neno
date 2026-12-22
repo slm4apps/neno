@@ -138,3 +138,22 @@ when the program starts
   do "lock.keys of" with "" as keys
   do "lock.write" with "" and the keys as t
   do "same" with "write of nothing is nothing", the t and "" as r
+
+  # --repin (0.2.2): a changed plugin gets its new sha in place, an unused one is dropped, the keys of another model are dropped
+  remember "neno 0.2.2 model aaaa\n1f 2a\nplugin a 11\nplugin b 22\n" as lk
+  do "lock.set plugin" with the lk, "a" and "99" as t
+  do "same" with "set plugin keeps its place", the t and "neno 0.2.2 model aaaa\n1f 2a\nplugin a 99\nplugin b 22\n" as r
+  do "lock.set plugin" with the lk, "b" and the unset as t
+  do "same" with "set plugin to the unset drops the line", the t and "neno 0.2.2 model aaaa\n1f 2a\nplugin a 11\n" as r
+  do "lock.set plugin" with the lk, "c" and "33" as t
+  do "same" with "set plugin of an unknown name changes nothing", the t and the lk as r
+  do "lock.unused" with the lk and "\nb\n" as t
+  do "same" with "unused plugins", the t and "a\n" as r
+  do "lock.unused" with the lk and "\na\nb\n" as t
+  do "same" with "no unused plugins", the t and "" as r
+  do "lock.keys of" with "1f 2a\n3 4\n1f 5\n" as keys
+  do "lock.keys of" with "1f 0\n" as one
+  do "part of" with the one, 0 and 16 as mid
+  do "lock.keys for model" with the keys and the mid as kept
+  do "lock.write" with "" and the kept as t
+  do "same" with "keys of one model", the t and "1f 5\n1f 2a\n" as r

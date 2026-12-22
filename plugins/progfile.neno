@@ -1247,11 +1247,11 @@ define "pf.arm_stub" taking place, frame_off, pad_off and mac
     do "pf.fail" with "start stub: distance out of reach" as z
   if the mac is 1
     do "pf.room_mac" with the place as room
-    remember 328 as at
+    remember 328 as offset
   otherwise
     do "pf.room_arm" with the place as room
-    remember 352 as at
-  calculate the pad_off minus the at as span
+    remember 352 as offset
+  calculate the pad_off minus the offset as span
   calculate 0 minus 134217728 as low
   if the span is less than the low
     do "pf.fail" with "start stub: distance out of reach" as z
@@ -1268,7 +1268,7 @@ define "pf.arm_stub" taking place, frame_off, pad_off and mac
   calculate the one or bits the hi as one
   calculate 335544320 or bits the jump as three
   do "pf.put" with the place, 4 and the one as z
-  calculate the place plus the at as f
+  calculate the place plus the offset as f
   do "pf.put" with the f, 4 and the three as z
   give back 0
 

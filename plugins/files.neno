@@ -170,17 +170,17 @@ define "files.less" taking left, lpos, right and rpos
   remember 1 as going
   remember 0 as answer
   repeat while the going is 1
-    remember the byte at the i of left as a
+    remember the byte at the i of left as mixed
     remember the byte at the j of right as b
-    if the a is the b
-      if the a is 0
+    if the mixed is the b
+      if the mixed is 0
         calculate 0 plus 0 as going
       otherwise
         calculate the i plus 1 as i
         calculate the j plus 1 as j
     otherwise
       calculate 0 plus 0 as going
-      if the a is less than the b
+      if the mixed is less than the b
         remember 1 as answer
   give back the answer
 
@@ -332,8 +332,8 @@ define "files.lines" taking text
 define "files.scan" taking root and which
   make a buffer of 0 bytes as found
   remember 0 as fused
-  make a buffer of 0 bytes as empty
-  do "files.add record" with the empty, 0 and "" as todo
+  make a buffer of 0 bytes as blank
+  do "files.add record" with the blank, 0 and "" as todo
   remember 1 as tused
   repeat while the tused is more than 0
     calculate the tused minus 1 as zpos
@@ -408,18 +408,18 @@ define "files.urls" taking lines
   do "files.lines" with the lines as nlines
   calculate the total plus the nlines as size
   make a buffer of the size bytes as out
-  remember 0 as at
+  remember 0 as offset
   put the byte 47 at 0 of out
-  remember 1 as at
+  remember 1 as offset
   calculate the total minus 1 as lastb
   for each i from 0 to the lastb
     remember the byte at the i of lines as c
-    put the byte the c at the at of out
-    calculate the at plus 1 as at
+    put the byte the c at the offset of out
+    calculate the offset plus 1 as offset
     if the c is 10
       if the i is less than the lastb
-        put the byte 47 at the at of out
-        calculate the at plus 1 as at
+        put the byte 47 at the offset of out
+        calculate the offset plus 1 as offset
   give back the out
 
 # the whole file at fpath (any place, no rule on the name), or the unset
@@ -492,9 +492,9 @@ define "files.symlink" taking target and link
   ask the system for call 36 with the ztarget, the cwd and the zlink as r
   give back the r
 
-define "files.rename" taking from and to
-  do "sys.cstring" with the from as zfrom
-  do "sys.cstring" with the to as zto
+define "files.rename" taking source and target
+  do "sys.cstring" with the source as zfrom
+  do "sys.cstring" with the target as zto
   do "files.cwd" with 0 as cwd
   ask the system for call 38 with the cwd, the zfrom, the cwd and the zto as r
   give back the r
@@ -537,9 +537,9 @@ define "files.remove tree" taking root
   do "files.flag" with 2 as rmdir
   do "files.cwd" with 0 as cwd
   remember the length of the dirs as total
-  remember the total as at
-  repeat while the at is more than 0
-    calculate the at minus 1 as lastnl
+  remember the total as offset
+  repeat while the offset is more than 0
+    calculate the offset minus 1 as lastnl
     remember the lastnl as sstart
     remember 1 as seeking
     repeat while the seeking is 1
@@ -555,7 +555,7 @@ define "files.remove tree" taking root
     do "files.join" with the root and the rel as full
     do "sys.cstring" with the full as zfull
     ask the system for call 35 with the cwd, the zfull and the rmdir as z
-    remember the sstart as at
+    remember the sstart as offset
   do "sys.cstring" with the root as zroot
   ask the system for call 35 with the cwd, the zroot and the rmdir as r
   give back the r
@@ -625,12 +625,12 @@ define "files.random name" taking unused
     remember the byte at the i of raw as b
     calculate the b shifted right by 4 as hi
     calculate the b and bits 15 as lo
-    calculate the i times 2 as at
+    calculate the i times 2 as offset
     calculate the hi plus 48 as ch
     if the hi is more than 9
       calculate the hi plus 87 as ch
-    put the byte the ch at the at of hex
-    calculate the at plus 1 as at1
+    put the byte the ch at the offset of hex
+    calculate the offset plus 1 as at1
     calculate the lo plus 48 as cl
     if the lo is more than 9
       calculate the lo plus 87 as cl
@@ -691,8 +691,8 @@ define "files.project name" taking label
     if the good is 0
       make a buffer of 1 bytes as quote
       put the byte 34 at 0 of quote
-      do "join of" with the quote and the label as a
-      do "join of" with the a and the quote as b
+      do "join of" with the quote and the label as mixed
+      do "join of" with the mixed and the quote as b
       do "join of" with the b and " is not a project name: use letters, digits, - and _" as note
       give back the note
   give back the unset
@@ -762,8 +762,8 @@ define "files.serve note" taking base and folder
     remember 0 as inside
   otherwise
     do "join of" with the breal and "/" as bslash
-    do "position of" with the bslash, the rreal and 0 as at
-    if the at is 0
+    do "position of" with the bslash, the rreal and 0 as offset
+    if the offset is 0
       remember 1 as inside
     if the length of the breal is 1
       remember 1 as inside

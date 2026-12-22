@@ -1,0 +1,25 @@
+# Test of "lint.reserved name": a reserved word used as a name stops the build before the model runs, with the fix in the message
+# (docs/reserved-words.md). A close name, a reserved word in quotes and a JSON key stay allowed. The exit code is in tests/cli/reserved.sh.
+use the test plugin
+use the lint plugin
+
+when the program starts
+  do "lint.reserved name" with "serve on port 8080\n\nwhen someone GETs /len\n  remember the name in the query as name\n  remember the length of the name as first\n  reply with the first\n" as m
+  do "test.same" with "first as a held value", the m and "line 5: \"first\" is a reserved word and cannot name a held value; pick another name, for example \"first_one\" or \"my_first\" (see docs/reserved-words.md)" as x
+  do "lint.reserved name" with "serve on port 8080\n\nwhen someone GETs /len\n  remember the name in the query as name\n  remember the length of the name as first_one\n  reply with the first_one\n" as m
+  do "test.same" with "first_one is fine", the m and "" as x
+  do "lint.reserved name" with "when someone GETs /a\n  remember \"first as first\" as greeting # as first\n  reply with the \"first\" of the body\n" as m
+  do "test.same" with "quoted text, a JSON key and a comment are fine", the m and "" as x
+  do "lint.reserved name" with "there is a table notes with title, path as unique, created as a time\n" as m
+  do "test.same" with "a field", the m and "line 1: \"path\" is a reserved word and cannot name a field; pick another name, for example \"path_one\" or \"my_path\" (see docs/reserved-words.md)" as x
+  do "lint.reserved name" with "there is a table hits with key and count as a number, kept in memory\n" as m
+  do "test.same" with "kept in memory is not a field", the m and "" as x
+  do "lint.reserved name" with "there is a table file with title\n" as m
+  do "test.same" with "a table", the m and "line 1: \"file\" is a reserved word and cannot name a table; pick another name, for example \"file_one\" or \"my_file\" (see docs/reserved-words.md)" as x
+  do "lint.reserved name" with "define \"x\" taking x, y and body\n  give back 0\n" as m
+  do "test.same" with "a value after taking", the m and "line 1: \"body\" is a reserved word and cannot name a held value; pick another name, for example \"body_one\" or \"my_body\" (see docs/reserved-words.md)" as x
+  do "lint.reserved name" with "for each number in the data\n  log the number\n" as m
+  do "test.same" with "the value of for each", the m and "line 1: \"number\" is a reserved word and cannot name a held value; pick another name, for example \"number_one\" or \"my_number\" (see docs/reserved-words.md)" as x
+  do "lint.reserved name" with "remember the x in the query as a number\n" as m
+  do "test.same" with "as a number is not a name", the m and "" as x
+  do "test.done"

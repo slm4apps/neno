@@ -10,7 +10,7 @@ small language model (about half a million parameters).
 - You write sentences such as `when someone GETs /users/:id`.
 - A small model reads each line and writes the machine code for it. It also wrote the routines
   underneath: the server, HTTP, JSON, storage, login. They are Neno programs.
-- There is no C runtime and no C compiler in the build. The shell splits your source, names your texts,
+- The shell splits your source, names your texts,
   checks every answer, places the pieces and links them.
 - You get one native executable that serves HTTP.
 - The language is Turing complete: `for each`, `repeat while`, variables and your own phrases with `define`.
@@ -69,7 +69,7 @@ Neno also welcomes agents: a coding agent can write Neno as easily as English, a
 
 - **To build and run on:** a Mac with Apple silicon, Linux on arm64 and Linux on x86-64. On Windows, use WSL (Ubuntu).
 - **Programs:** `neno build` writes a program for the machine you are on. `--target linux-arm64`,
-  `--target linux-x86` or `--target macos-arm64` writes another one. The arm64 file also runs on an Android phone, in Termux or from `adb`.
+  `--target linux-x86_64` or `--target macos-arm64` writes another one. The arm64 file also runs on an Android phone, in Termux or from `adb`.
 - **To install:** `curl` (or `wget`) and `tar`. No C compiler and no Rust. The model file is
   `https://huggingface.co/slm4apps/Neno`.
 
@@ -93,7 +93,7 @@ Neno also welcomes agents: a coding agent can write Neno as easily as English, a
 ## How does it compare in speed?
 
 A built program serves about 1,750 read requests a second from 4 to 64 connections, with a median delay of
-1.5 ms at 4 connections, idles at about 4.2 MB and answers 71 to 115 ms after it starts, measured on a phone
+1.5 ms at 4 connections, idles at about 0.7 MB and answers 51 to 101 ms after it starts, measured on a phone
 with the load tool on the same phone.
 
 For a comparison we ran one small link shortener built five ways on the same phone: Neno, Express (Node), Flask
@@ -111,6 +111,15 @@ the model has read before comes from a cache. Building does not use the network.
 
 Because the model was not sure, and a model that is unsure and quiet is how silent errors happen.
 `neno build FILE --show` shows what it chose, and `--yes` accepts it. See `docs/errors.md`.
+
+## What is the `.lock` file, and how do I update it?
+
+`FILE.neno.lock` pins the Neno version, the model, the lines you accepted with `--yes` and the plugins
+you use, so the same source builds the same program everywhere. Commit it. After an update, or when you
+change a plugin on purpose, run `neno build FILE.neno --repin`: it updates every part and prints each
+change. `--forget-yes` clears the accepted lines. `--no-lock` (one command) or `NENO_LOCK=off` (every
+command) turns the lock file off. Every lock message names the command that fixes it.
+See `docs/reference.md`, "Lock files".
 
 ## Can an AI assistant write Neno for me?
 

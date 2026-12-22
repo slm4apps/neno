@@ -3,7 +3,7 @@
 # usage: tests/cli/memory.sh NENO MODEL.nmw [PLUGINS_FOLDER]   (run from the repository root; builds for the machine it runs on; every job has a timeout; nothing here uses more than 1 GB)
 NENO=$(cd $(dirname $1) && pwd)/$(basename $1); MODEL=$2; PLUGINS=${3:-$PWD/plugins}
 case "$(uname -s)-$(uname -m)" in Darwin-arm64) T=macos-arm64;; Linux-aarch64) T=linux-arm64;; Linux-x86_64) T=linux-x86;; *) echo "no target for this machine"; exit 2;; esac
-W=$(mktemp -d); export NENO_NO_UPDATE_CHECK=1 NENO_HOME=$W/home; mkdir -p $W/home; pass=0; fail=0
+W=$(mktemp -d); export NENO_UPDATE_CHECK=off NENO_HOME=$W/home; mkdir -p $W/home; pass=0; fail=0
 ok() { if [ "$2" = "$3" ]; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL $1: wanted [$3] got [$2]"; fi; }
 build() { perl -e 'alarm shift; exec @ARGV' 600 "$NENO" build $W/$1.neno -o $W/$1 --target $T --model "$MODEL" --plugins "$PLUGINS" --yes > $W/$1.build 2>&1 || { echo "build of $1 failed"; tail -5 $W/$1.build; exit 2; }; }
 run() { perl -e 'alarm shift; exec @ARGV' 30 "$@" 2> $W/err; echo $?; }

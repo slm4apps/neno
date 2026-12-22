@@ -275,15 +275,15 @@
       <section class="sec" id="fast">
         <div class="wrap">
           <p class="eyebrow reveal">07 / SMALL AND FAST</p>
-          <h2 class="reveal">1.3 MB on disk. 4.2 MB in memory.</h2>
+          <h2 class="reveal">918 KB on disk. 0.7 MB in memory.</h2>
           <div class="mt reveal">
-            <div class="tile"><b>1.3<small> MB</small></b><span>Program size, database engine included</span><i class="meter" style="--v:13%" aria-hidden="true"><u></u></i></div>
-            <div class="tile"><b>4.2<small> MB</small></b><span>Memory while running</span><i class="meter" style="--v:42%" aria-hidden="true"><u></u></i></div>
+            <div class="tile"><b>918<small> KB</small></b><span>Program size, storage included</span><i class="meter" style="--v:9%" aria-hidden="true"><u></u></i></div>
+            <div class="tile"><b>0.7<small> MB</small></b><span>Memory while running</span><i class="meter" style="--v:7%" aria-hidden="true"><u></u></i></div>
             <div class="tile"><b><small>about </small>1,750</b><span>Requests a second</span><i class="pulse" aria-hidden="true"><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u></i></div>
-            <div class="tile"><b>71<small> to </small>115<small> ms</small></b><span>From launch to first answer</span><i class="range" style="--a:47%;--b:77%" aria-hidden="true"><u></u></i></div>
+            <div class="tile"><b>51<small> to </small>101<small> ms</small></b><span>From launch to first answer</span><i class="range" style="--a:34%;--b:67%" aria-hidden="true"><u></u></i></div>
           </div>
-          <p class="small reveal">Measured on a mid range phone.</p>
-          <img class="cmp reveal" src="/neno/compare.svg" width="800" height="352" loading="lazy" alt="Requests a second on the same phone. Look-ups that miss, 16 clients: Neno 1,705, Rust 1,602, Go 1,385, Express 527, Flask 209. Look-ups that hit, 64 clients: Rust 2,006, Go 1,954, Neno 1,613, Express 485, Flask 197." />
+          <p class="small reveal">Measured with Neno 0.1 on a mid range Android phone: three example servers, wrk on the same phone.</p>
+          <img class="cmp reveal" src="/neno/compare.svg" width="800" height="352" loading="lazy" alt="Requests a second, measured with Neno 0.1 on one phone. Look-ups that miss, 16 clients: Neno 1,705, Rust 1,602, Go 1,385, Express 527, Flask 209. Look-ups that hit, 64 clients: Rust 2,006, Go 1,954, Neno 1,613, Express 485, Flask 197." />
           <p class="small reveal">On reads Neno runs with Rust and Go, about three times Express and eight times Flask.</p>
         </div>
       </section>
@@ -308,6 +308,7 @@
             <a class="btn" href="/neno/docs/">Docs</a>
             <a class="btn" href="https://github.com/slm4apps/neno">GitHub</a>
             <a class="btn ghost" href="https://huggingface.co/slm4apps/Neno">Hugging Face</a>
+            <a class="btn ghost" href="https://discord.gg/7276hzrYS">Join Discord</a>
           </div>
         </div>
       </section>

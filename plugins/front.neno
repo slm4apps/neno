@@ -3,11 +3,11 @@
 # The words printed are those of the Rust shell, byte for byte (tests: plugins/front.test.neno and tests/cli/front.sh against the Rust `neno`).
 # Phrases: "front.opts" list (the arguments, one per line; gives back the note of the first fault, else the unset; the values stay in a record read with "front.get" name),
 # "front.get" name (the value, or the unset), "front.usage" (the help text), "front.version" (the six lines), "front.new" name, "front.info" model, "front.main" (the whole command, gives back the exit code).
-# Options kept by "front.opts": file, out, model, time, forever, show, explain, yes, repin, direct, watch, lines, jobs, log, target, plugins, cc, sqlite, each as the text of its value (a flag is the text 1).
+# Options kept by "front.opts": file, out, model, time, forever, show, explain, yes, repin, forget, nolock, direct, watch, jobs, log, target, plugins, each as the text of its value (a flag is the text 1).
 # "front.run" (run and dev, with the run plugin) and "front.test" (with the testcmd plugin) are here.
 # The version commands (update, versions, use, remove, update-check) and the update notice after a build are here (versions and update plugins).
 # `neno lint FILE [--write]` is here (plan item X1): the lint plugin runs inside this program, no process is started.
-# `neno boxy` is here too (plugins/boxy.neno).
+# `neno boxy` is here too (plugins/boxy.neno), and `--boxy` of neno build and neno test ("front.boxy beside").
 # `neno selftest MODEL GOLDEN` is here (plugins/selftest.neno, which starts the engine program: NENO_ENGINE, else bin/neno-engine in the home folder).
 # `neno runtime build ...` is here (plan item H1): the build tool reads and lifts each of the three files (`--section`), the sections are written to --out in the order loop, values, bytes.
 # The build is done by the build tool (plugins/build.neno), which this front end starts.
@@ -66,14 +66,14 @@ define "front.reset" taking unused
 
 # adds the option name with its value to the record: "\nname=value"
 define "front.set" taking key and value
-  do "front.num" with 0 as at
+  do "front.num" with 0 as offset
   do "join of" with "\n" and the key as rec
   do "join of" with the rec and "=" as rec
   do "join of" with the rec and the value as rec
   remember the length of the rec as n
-  calculate the at plus the n as fin
+  calculate the offset plus the n as fin
   if the fin is more than 8000, give back 0
-  copy the n bytes from 0 of rec to the at of fr_o
+  copy the n bytes from 0 of rec to the offset of fr_o
   do "front.setnum" with 0 and the fin as z
   give back 1
 
@@ -81,29 +81,29 @@ define "front.set" taking key and value
 define "front.get" taking key
   do "front.num" with 0 as used
   if the used is 0, give back the unset
-  make a buffer of the used bytes as all
-  copy the used bytes from 0 of fr_o to 0 of all
+  make a buffer of the used bytes as buf
+  copy the used bytes from 0 of fr_o to 0 of buf
   do "join of" with "\n" and the key as needle
   do "join of" with the needle and "=" as needle
   remember the length of the needle as nl
-  remember 0 as from
+  remember 0 as start
   remember 0 as found
   remember 1 as going
   repeat while the going is 1
-    do "position of" with the needle, the all and the from as at
-    if the at is missing
+    do "position of" with the needle, the buf and the start as offset
+    if the offset is missing
       calculate 0 plus 0 as going
     otherwise
-      calculate the at plus the nl as found
-      calculate the at plus 1 as from
+      calculate the offset plus the nl as found
+      calculate the offset plus 1 as start
   if the found is 0, give back the unset
   remember the found as scan
   repeat while the scan is less than the used
-    if the byte at the scan of all is 10
-      do "part of" with the all, the found and the scan as value
+    if the byte at the scan of buf is 10
+      do "part of" with the buf, the found and the scan as value
       give back the value
     calculate the scan plus 1 as scan
-  do "part of" with the all, the found and the used as value
+  do "part of" with the buf, the found and the used as value
   give back the value
 
 # the number of arguments in the list (one per line)
@@ -120,33 +120,33 @@ define "front.count" taking list
 # argument k of the list (from 0), or the unset
 define "front.nth" taking list and k
   remember the length of the list as len
-  remember 0 as at
+  remember 0 as offset
   remember 0 as n
   remember 0 as i
   repeat while the i is less than the len
     if the byte at the i of list is 10
       if the n is the k
-        do "part of" with the list, the at and the i as piece
+        do "part of" with the list, the offset and the i as piece
         give back the piece
       calculate the n plus 1 as n
-      calculate the i plus 1 as at
+      calculate the i plus 1 as offset
     calculate the i plus 1 as i
   if the len is 0, give back the unset
   if the n is the k
-    do "part of" with the list, the at and the len as piece
+    do "part of" with the list, the offset and the len as piece
     give back the piece
   give back the unset
 
 # the arguments of this process from number from on, one per line
-define "front.list" taking from
+define "front.list" taking start
   do "args.count" with 0 as argc
   make a buffer of 0 bytes as list
-  remember the from as k
+  remember the start as k
   repeat while the k is less than the argc
-    do "args.get" with the k as a
-    if the k is more than the from
+    do "args.get" with the k as item
+    if the k is more than the start
       do "join of" with the list and "\n" as list
-    do "join of" with the list and the a as list
+    do "join of" with the list and the item as list
     calculate the k plus 1 as k
   give back the list
 
@@ -155,8 +155,8 @@ define "front.has" taking list and word
   do "front.count" with the list as count
   remember 0 as i
   repeat while the i is less than the count
-    do "front.nth" with the list and the i as a
-    if the a is the word, give back 1
+    do "front.nth" with the list and the i as item
+    if the item is the word, give back 1
     calculate the i plus 1 as i
   give back 0
 
@@ -168,10 +168,11 @@ define "front.flag name" taking arg
   if the arg is "--direct", give back "direct"
   if the arg is "--yes", give back "yes"
   if the arg is "--repin", give back "repin"
+  if the arg is "--no-lock", give back "nolock"
+  if the arg is "--forget-yes", give back "forget"
   if the arg is "--explain", give back "explain"
   if the arg is "--show", give back "show"
   if the arg is "--log", give back "log"
-  if the arg is "--lines", give back "lines"
   give back the unset
 
 # the name of the option that takes a value, or the unset
@@ -180,8 +181,6 @@ define "front.value name" taking arg
   if the arg is "-j", give back "jobs"
   if the arg is "--plugins", give back "plugins"
   if the arg is "--target", give back "target"
-  if the arg is "--cc", give back "cc"
-  if the arg is "--sqlite-c", give back "sqlite"
   if the arg is "-o", give back "out"
   if the arg is "--model", give back "model"
   if the arg is "--time", give back "time"
@@ -199,14 +198,17 @@ define "front.take" taking arg, key and v
     remember 0 as good
     if the v is "native", remember 1 as good
     if the v is "linux-arm64", remember 1 as good
+    if the v is "linux-x86_64", remember 1 as good
     if the v is "linux-x86", remember 1 as good
     if the v is "macos-arm64", remember 1 as good
     if the v is "android-arm64", remember 1 as good
     if the good is 0
       do "join of" with "unknown target " and the v as note
-      do "join of" with the note and ": use native, linux-arm64, linux-x86, macos-arm64 or android-arm64" as note
+      do "join of" with the note and ": use native, macos-arm64, linux-arm64, linux-x86_64 or android-arm64 (the same program as linux-arm64)" as note
       give back the note
     remember the v as chosen
+    # linux-x86_64 is the name of the release bundles; the build tool calls it linux-x86, which stays as a second name (the release scripts use it)
+    if the v is "linux-x86_64", remember "linux-x86" as chosen
     if the v is "android-arm64", remember "linux-arm64" as chosen
     if the v is "native", remember "" as chosen
     do "front.set" with "target" and the chosen as z
@@ -215,6 +217,7 @@ define "front.take" taking arg, key and v
     do "whole index" with the v as n
     if the n is missing, give back "--time needs a number of seconds (0 means forever)"
     do "front.set" with "time" and the v as z
+    do "front.set" with "forevername" and "" as z
     if the n is 0
       do "front.set" with "forever" and "1" as z
     otherwise
@@ -229,41 +232,49 @@ define "front.opts" taking list
   do "front.count" with the list as count
   remember 0 as i
   repeat while the i is less than the count
-    do "front.nth" with the list and the i as a
-    do "front.flag name" with the a as flag
+    do "front.nth" with the list and the i as item
+    if the item is "--lines", give back "--lines was removed in 0.2.2: reading is always line by line"
+    if the item is "--cc", give back "--cc was removed in 0.2.2: builds do not use a C compiler"
+    if the item is "--sqlite-c", give back "--sqlite-c was removed in 0.2.2: builds do not use SQLite"
+    do "front.flag name" with the item as flag
     if the flag is missing
-      do "front.value name" with the a as key
+      do "front.value name" with the item as key
       if the key is missing
-        remember the length of the a as alen
+        remember the length of the item as alen
         if the alen is more than 0
-          if the byte at 0 of a is 45
-            do "join of" with "unknown option " and the a as note
+          if the byte at 0 of item is 45
+            do "join of" with "unknown option " and the item as note
             give back the note
-        do "front.get" with "file" as have
-        if the have is missing
+        do "front.get" with "file" as present
+        if the present is missing
           remember 0 as taken
         otherwise
-          remember the length of the have as taken
+          remember the length of the present as taken
         if the taken is more than 0, give back "only one source file"
-        do "front.set" with "file" and the a as z
+        do "front.set" with "file" and the item as z
         calculate the i plus 1 as i
       otherwise
         calculate the i plus 1 as j
         do "front.nth" with the list and the j as v
         if the v is missing
           if the key is "jobs"
-            do "join of" with the a and " needs a number of cores" as note
+            do "join of" with the item and " needs a number of cores" as note
             give back the note
           if the key is "plugins", give back "--plugins needs a folder"
-          do "join of" with the a and " needs a value" as note
+          do "join of" with the item and " needs a value" as note
           give back the note
-        do "front.take" with the a, the key and the v as note
+        do "front.take" with the item, the key and the v as note
         if the note is missing
           calculate the i plus 2 as i
         otherwise
           give back the note
     otherwise
-      do "front.set" with the flag and "1" as z
+      if the flag is "forever"
+        # --forever is a second name of --time 0: the last of the two given wins, as with two --time
+        do "front.take" with "--time", "time" and "0" as z
+        do "front.set" with "forevername" and "1" as z
+      otherwise
+        do "front.set" with the flag and "1" as z
       calculate the i plus 1 as i
   do "front.get" with "file" as name
   if the name is missing, give back "no source file given"
@@ -273,10 +284,10 @@ define "front.opts" taking list
 
 # adds the text and a line feed to the help text
 define "front.put" taking text
-  do "front.num" with 1 as at
+  do "front.num" with 1 as offset
   remember the length of the text as n
-  copy the n bytes from 0 of text to the at of fr_h
-  calculate the at plus the n as fin
+  copy the n bytes from 0 of text to the offset of fr_h
+  calculate the offset plus the n as fin
   put the byte 10 at the fin of fr_h
   calculate the fin plus 1 as fin
   do "front.setnum" with 1 and the fin as z
@@ -288,38 +299,43 @@ define "front.usage" taking unused
   do "front.put" with "usage:" as z
   do "front.put" with "  neno new NAME               create the folder NAME with a small working app (app.neno, public/, README.md)" as z
   do "front.put" with "        example: neno new my-app" as z
-  do "front.put" with "  neno build FILE.neno [-o OUT] [--model W.nmw] [--show] [--explain] [--yes] [--jobs N]" as z
-  do "front.put" with "                       [--target linux-arm64|linux-x86|android-arm64]   (android-arm64 is the linux-arm64 program: no NDK, no --cc, no SQLite file)" as z
-  do "front.put" with "                       [--target linux-x86]   (0.2 models: the model's arm64 operations written again as x86-64 groups; Linux x86-64 program)" as z
+  do "front.put" with "  neno build FILE.neno [-o OUT] [--model W.nmw] [--show] [--explain] [--yes] [--jobs N | -j N] [--repin] [--forget-yes] [--no-lock]" as z
+  do "front.put" with "                       [--target native|macos-arm64|linux-arm64|linux-x86_64|android-arm64]" as z
   do "front.put" with "        compile FILE.neno into one program (OUT, default: the file name without .neno, in the current folder)" as z
+  do "front.put" with "        linux-x86_64 (old name linux-x86 still works): the model's arm64 operations written again as x86-64 groups;" as z
+  do "front.put" with "        android-arm64 is the same program as linux-arm64 (no NDK or SQLite file)" as z
+  do "front.put" with "        --repin updates the version, model and plugin pins; --forget-yes clears remembered readings" as z
+  do "front.put" with "        --boxy (neno build and neno test): play the boxy game while the command works; its last lines show under the game" as z
   do "front.put" with "        example: neno build examples/hello.neno" as z
-  do "front.put" with "  neno run FILE.neno [--model W.nmw] [--log] [--time SECS|0] [--forever] [--watch] [--direct]" as z
-  do "front.put" with "        build, then run it in the sandbox for 60 s (--time SECS, 0 or --forever: until Ctrl-C;" as z
-  do "front.put" with "        --direct: no sandbox, listens on all interfaces)" as z
+  do "front.put" with "  neno run FILE.neno [--model W.nmw] [--log] [--time SECS|0] [--watch | -w] [--direct] [--no-lock]" as z
+  do "front.put" with "        build, then run it in the sandbox for 60 s (--time SECS; --time 0 runs until Ctrl-C (--forever is an alias);" as z
+  do "front.put" with "        --watch: rebuild and restart when the file is saved; --direct: no sandbox for this run)" as z
   do "front.put" with "        the sandbox (tools/sandbox/neno-sandbox): on a Mac it allows outbound network only to this machine and writes" as z
   do "front.put" with "        only to a scratch folder; on Linux it makes the file system read-only except the scratch folder when bwrap" as z
-  do "front.put" with "        (bubblewrap) is installed, and otherwise only enforces the time limit and the scratch folder (no file or network" as z
-  do "front.put" with "        guard, it says so when it starts). The network is not restricted on Linux. Reading is never restricted." as z
+  do "front.put" with "        (bubblewrap) works, and otherwise only enforces the time limit and the scratch folder (it says why and how to fix it)." as z
+  do "front.put" with "        The network is not restricted on Linux. Reading is never restricted." as z
+  do "front.put" with "        Without the sandbox a server listens on all network interfaces unless NENO_HOST is set (NENO_HOST=127.0.0.1)." as z
   do "front.put" with "        example: neno run --time 15 examples/hello.neno" as z
-  do "front.put" with "  neno lint FILE.neno [--write]   correct capitals and spaces, ask about words that look misspelled" as z
-  do "front.put" with "  neno dev FILE.neno          run forever and rebuild when the file is saved (Ctrl-C stops it)" as z
-  do "front.put" with "  neno test [FILE|FOLDER] [--model W.nmw] [--time SECS]" as z
+  do "front.put" with "  neno dev FILE.neno [run options]   the same as neno run --watch --time 0 (Ctrl-C stops it)" as z
+  do "front.put" with "  neno test [FILE|FOLDER] [--model W.nmw] [--time SECS] [--direct] [--plugins FOLDER] [--jobs N | -j N] [--no-lock]" as z
   do "front.put" with "        run every *.test.neno file in the sandbox and count the checks; exit code 0 only if all pass" as z
-  do "front.put" with "  neno runtime build --model W.nmw --loop F --plugins D --values F --bytes F --out OUT" as z
-  do "front.put" with "        compile the runtime files of a 0.2 release with the model, line by line (tools/native/gen_native.py calls it)" as z
+  do "front.put" with "  neno lint FILE.neno [--write]   correct capitals and spaces, ask about words that look misspelled" as z
   do "front.put" with "  neno update [--to X.Y.Z]    install the latest release (or X.Y.Z) beside the installed ones and switch to it" as z
   do "front.put" with "  neno versions               list the installed and the available versions (the active one is marked)" as z
   do "front.put" with "  neno use X.Y.Z              switch to an installed version" as z
   do "front.put" with "  neno remove X.Y.Z           delete an installed version (not the active one)" as z
-  do "front.put" with "        a project is pinned to the version and model of its first build (first line of FILE.neno.lock): `neno build` uses the" as z
-  do "front.put" with "        pinned version when it is installed; `neno build FILE.neno --repin` moves the pin to the active version" as z
+  do "front.put" with "  neno help | --help | -h     show this text" as z
+  do "front.put" with "  neno version | --version | -V   show the version" as z
+  do "front.put" with "for model developers:" as z
+  do "front.put" with "  neno link TARGET OUT UNITS.txt   link prebuilt units into a program for a parity check" as z
   do "front.put" with "  neno info W.nmw             show the shape and size of a model file" as z
   do "front.put" with "  neno selftest W.nmw GOLDEN  check the engine against recorded cases" as z
-  do "front.put" with "  neno help | --help | -h     show this text" as z
-  do "front.put" with "  neno --version              show the version" as z
+  do "front.put" with "Sandbox off: add --direct (neno run, neno dev, neno test), or set NENO_SANDBOX=off for every run." as z
+  do "front.put" with "Unset NENO_SANDBOX (or set it to on) to turn it back on. Sandbox errors and their fixes: docs/safety.md, \"Sandbox errors and how to fix them\"." as z
+  do "front.put" with "Lock off: add --no-lock (build, run, dev, test), or set NENO_LOCK=off; unset it to re-enable the lock. See docs/reference.md, \"Lock files\"." as z
   do "front.put" with "Plugins come from --plugins FOLDER (else the NENO_PLUGINS variable), then plugins/ beside FILE.neno, then ~/.neno/plugins." as z
   do "front.put" with "The model file comes from --model, else the NENO_MODEL variable, else the installed version's model (~/.neno/versions/X.Y.Z/models/default.nmw; NENO_HOME moves ~/.neno)." as z
-  do "front.put" with "After a build, at most once a day, one line says when a newer release exists; NENO_NO_UPDATE_CHECK=1 turns it off." as z
+  do "front.put" with "After a build, at most once a day, one line says when a newer release exists; NENO_UPDATE_CHECK=off turns it off." as z
   do "front.put" with "Install it once with ./install.sh --model W.nmw." as z
   do "front.num" with 1 as used
   calculate the used minus 1 as size
@@ -335,19 +351,19 @@ define "front.lint" taking rest
   remember 0 as many
   remember 0 as k
   repeat while the k is less than the count
-    do "front.nth" with the rest and the k as a
-    if the a is "--write"
+    do "front.nth" with the rest and the k as item
+    if the item is "--write"
       remember 1 as write
     otherwise
       calculate the many plus 1 as many
-      remember the a as name
+      remember the item as name
     calculate the k plus 1 as k
   if the many is not 1
     do "front.err" with "did you mean: neno lint FILE.neno [--write]" as code
     give back 2
   do "files.read" with the name as src
   if the src is missing
-    do "join of" with the name and ": No such file or directory (os error 2)" as note
+    do "join of" with the name and ": No such file or directory" as note
     do "front.err" with the note as code
     give back 2
   do "lint.check" with the src as bad
@@ -469,6 +485,29 @@ define "front.assets" taking unused
       do "front.beside" with "assets" as folder
   give back the folder
 
+# `neno build ... --boxy` and `neno test ... --boxy`: the same command without the word runs beside the game ("boxy.beside")
+define "front.boxy beside" taking sub and rest
+  remember the sub as list
+  do "front.count" with the rest as count
+  remember 0 as i
+  repeat while the i is less than the count
+    do "front.nth" with the rest and the i as item
+    if the item is not "--boxy"
+      do "join of" with the list and "\n" as list
+      do "join of" with the list and the item as list
+    calculate the i plus 1 as i
+  do "args.get" with 0 as me
+  if the me is missing
+    do "front.err" with "--boxy: this program cannot find its own file" as code
+    give back 2
+  do "front.which" with the me as me
+  if the me is missing
+    do "front.err" with "--boxy: this program cannot find its own file" as code
+    give back 2
+  do "front.assets" with 0 as folder
+  do "boxy.beside" with the me, the list and the folder as code
+  give back the code
+
 # `neno boxy`: plays the game
 define "front.boxy" taking unused
   do "front.assets" with 0 as folder
@@ -491,7 +530,7 @@ define "front.root" taking unused
 define "front.model help" taking unused
   do "front.root" with 0 as home
   do "join of" with the home and "/models/default.nmw" as spot
-  do "join of" with "Download the model file (a .nmw file) from https://huggingface.co/slm4apps/Neno/resolve/v0.2.1/neno.nmw, then either run `./install.sh --model PATH/TO/MODEL.nmw` (copies it to " and the spot as t
+  do "join of" with "Download the model file (a .nmw file) from https://huggingface.co/slm4apps/Neno/resolve/v0.2.2/neno.nmw, then either run `./install.sh --model PATH/TO/MODEL.nmw` (copies it to " and the spot as t
   do "join of" with the t and "), or pass it to this command with --model PATH/TO/MODEL.nmw, or set NENO_MODEL=PATH/TO/MODEL.nmw" as t
   give back the t
 
@@ -542,7 +581,7 @@ define "front.version" taking unused
   if the raw is missing, give back the unset
   do "sha256 of" with the raw as sum
   do "hex of" with the sum as hex
-  remember "neno 0.2.1\nedition model only\nlanguage 3\nabi 2\nmodel format NENOW7\ncompiler " as head
+  remember "neno 0.2.2\nedition model only\nlanguage 3\nabi 2\nmodel format NENOW7\ncompiler " as head
   do "join of" with the head and the hex as text
   give back the text
 
@@ -557,21 +596,21 @@ define "front.err" taking text
 # the stem of a name: after the last slash, before the last dot (not at its start); "app" when it is empty
 define "front.stem" taking name
   remember the length of the name as len
-  remember 0 as from
+  remember 0 as start
   remember 0 as i
   repeat while the i is less than the len
     if the byte at the i of name is 47
-      calculate the i plus 1 as from
+      calculate the i plus 1 as start
     calculate the i plus 1 as i
   remember the len as fin
-  remember the from as j
+  remember the start as j
   repeat while the j is less than the len
     if the byte at the j of name is 46
-      if the j is more than the from
+      if the j is more than the start
         remember the j as fin
     calculate the j plus 1 as j
-  if the fin is the from, give back "app"
-  do "part of" with the name, the from and the fin as stem
+  if the fin is the start, give back "app"
+  do "part of" with the name, the start and the fin as stem
   give back the stem
 
 # where the starter files of `neno new` are: NENO_TEMPLATES, else templates/new of the running version, else the home folder's templates/new, else templates/new
@@ -591,17 +630,17 @@ define "front.templates" taking unused
   give back the folder
 
 # copies the starter file from the templates folder to the new project
-define "front.copy" taking folder, name and from
+define "front.copy" taking folder, name and start
   do "join of" with the folder and "/" as left
-  do "join of" with the left and the from as source
+  do "join of" with the left and the start as source
   do "files.read" with the source as data
   if the data is missing, give back 0
   remember the length of the data as n
   do "join of" with the name and "/" as target
-  if the from is "gitignore"
+  if the start is "gitignore"
     do "join of" with the target and ".gitignore" as target
   otherwise
-    do "join of" with the target and the from as target
+    do "join of" with the target and the start as target
   do "files.write atomic" with the target, the data and the n as done
   if the done is less than 0, give back 0
   give back 1
@@ -646,7 +685,7 @@ define "front.info" taking model
   do "files.read" with the model as raw
   if the raw is missing
     do "join of" with "the model file " and the model as note
-    do "join of" with the note and " could not be read: No such file or directory (os error 2)" as note
+    do "join of" with the note and " could not be read: No such file or directory" as note
     do "front.err" with the note as code
     give back 2
   do "modelio.problem" with the raw as bad
@@ -689,8 +728,8 @@ define "front.fingerprint" taking rest
   do "front.nth" with the rest and 99 as given
   remember 0 as i
   repeat while the i is less than the count
-    do "front.nth" with the rest and the i as a
-    if the a is "--model"
+    do "front.nth" with the rest and the i as item
+    if the item is "--model"
       calculate the i plus 1 as j
       do "front.nth" with the rest and the j as given
       calculate the i plus 1 as i
@@ -701,10 +740,23 @@ define "front.fingerprint" taking rest
     do "front.get" with "modelnote" as note
     do "front.err" with the note as code
     give back 2
-  do "fingerprint.draw" with the model and "0.2.1" as size
+  do "fingerprint.draw" with the model and "0.2.2" as size
   if the size is 0
     do "front.err" with "cannot draw this model file" as code
     give back 2
+  give back 0
+
+# the first data table of Neno (abi.txt, groups.txt, linkops.txt) that the folder DIR lacks, or 0 when it has all three
+define "front.lacks" taking dir
+  do "join of" with the dir and "/abi.txt" as spot
+  do "files.kind" with the spot as kind
+  if the kind is 0, give back "abi.txt"
+  do "join of" with the dir and "/groups.txt" as spot
+  do "files.kind" with the spot as kind
+  if the kind is 0, give back "groups.txt"
+  do "join of" with the dir and "/linkops.txt" as spot
+  do "files.kind" with the spot as kind
+  if the kind is 0, give back "linkops.txt"
   give back 0
 
 # what follows `build FILE -o OUT` on the command line of the build tool, after the options were read: starts with a line feed; a text that starts with ! is a note (the words after the ! say what is wrong)
@@ -714,7 +766,10 @@ define "front.tail" taking unused
     do "args.env value" with "NENO_PLUGINS" as chosen
   if the chosen is missing
     do "files.kind" with "plugins" as here
-    if the here is not 2
+    remember "plugins" as lack
+    if the here is 2
+      do "front.lacks" with "plugins" as lack
+    if the lack is not 0
       do "front.beside" with "plugins" as chosen
       if the chosen is missing
         remember 0 as fine
@@ -726,6 +781,13 @@ define "front.tail" taking unused
     do "files.kind" with the chosen as kind
     if the kind is not 2
       do "join of" with "!the plugins folder was not found: " and the chosen as note
+      give back the note
+    do "front.lacks" with the chosen as lack
+    if the lack is not 0
+      do "join of" with "!the plugins folder " and the chosen as note
+      do "join of" with the note and " has no " as note
+      do "join of" with the note and the lack as note
+      do "join of" with the note and ": give the plugins folder of Neno (a plugin of your own in plugins/ beside the source is found without --plugins or NENO_PLUGINS)" as note
       give back the note
   do "front.get" with "model" as given
   do "front.find model" with the given as model
@@ -776,7 +838,63 @@ define "front.tail" taking unused
   otherwise
     do "join of" with the list and "\n--jobs\n" as list
     do "join of" with the list and the jobs as list
+  do "front.lock tail" with the list as locked
+  give back the locked
+
+# Common switches for build, run, dev and test, read once per command (also when rebuilding or running many tests): the on/off settings
+# NENO_LOCK, NENO_SANDBOX (also plain), NENO_UPDATE_CHECK and NENO_CACHE are checked (an unknown value is a note that names the allowed values);
+# --no-lock or NENO_LOCK=off and NENO_CACHE=off are said in one line each; --repin and --forget-yes are added to the tail
+define "front.lock tail" taking list
+  do "args.env value" with "NENO_SANDBOX" as sb
+  if the sb is not "plain"
+    do "args.switch" with "NENO_SANDBOX" as sw
+    do "front.switch note" with the sw as note
+    if the note is missing
+      remember 0 as fine
+    otherwise
+      do "join of" with the note and "; on Linux it also takes plain (keep only the scratch folder and the time limit)" as note
+      give back the note
+  do "args.switch" with "NENO_UPDATE_CHECK" as uc
+  do "front.switch note" with the uc as note
+  if the note is missing
+    remember 0 as fine
+  otherwise
+    give back the note
+  do "args.switch" with "NENO_CACHE" as cache
+  do "front.switch note" with the cache as note
+  if the note is missing
+    remember 0 as fine
+  otherwise
+    give back the note
+  do "args.switch" with "NENO_LOCK" as env
+  do "front.switch note" with the env as note
+  if the note is missing
+    remember 0 as fine
+  otherwise
+    give back the note
+  do "front.get" with "repin" as repin
+  do "front.get" with "forget" as forget
+  do "front.get" with "nolock" as flag
+  remember 0 as off
+  if the flag is "1", remember 1 as off
+  if the env is "off", remember 1 as off
+  if the off is 1
+    if the repin is "1", give back "!cannot repin with the lock off: omit --no-lock and unset NENO_LOCK (or set NENO_LOCK=on), then retry --repin"
+    if the forget is "1", give back "!cannot clear readings with the lock off: omit --no-lock and unset NENO_LOCK (or set NENO_LOCK=on), then retry --forget-yes"
+    log "neno: this build is not pinned; omit --no-lock and unset NENO_LOCK (or set NENO_LOCK=on) to use the lock file"
+    do "join of" with the list and "\n--no-lock" as list
+  if the cache is "off"
+    log "neno: the line cache is off (NENO_CACHE=off): every line is read by the model again; unset NENO_CACHE (or set NENO_CACHE=on) to use it"
+  if the repin is "1", do "join of" with the list and "\n--repin" as list
+  if the forget is "1", do "join of" with the list and "\n--forget-yes" as list
   give back the list
+
+# the note of an on/off setting ("args.switch"): the text when it starts with !, else the unset
+define "front.switch note" taking sw
+  if the sw is missing, give back the unset
+  if the length of the sw is 0, give back the unset
+  if the byte at 0 of sw is 33, give back the sw
+  give back the unset
 
 # the build tool (NENO_BUILD_TOOL, else bin/neno-build in the home folder); a text that starts with ! is a note
 define "front.tool" taking unused
@@ -799,6 +917,23 @@ define "front.note of" taking text
   give back the note
 
 # `neno build FILE ...`: the options are read here, then the build tool is started with what it needs
+# the first option of neno run that was given (neno build would ignore it), else the unset
+define "front.run only" taking unused
+  do "front.get" with "forevername" as v0
+  if the v0 is "1", give back "--forever"
+  do "front.get" with "time" as v1
+  if the v1 is missing
+    remember 0 as z
+  otherwise
+    give back "--time"
+  do "front.get" with "watch" as v3
+  if the v3 is "1", give back "--watch"
+  do "front.get" with "direct" as v4
+  if the v4 is "1", give back "--direct"
+  do "front.get" with "log" as v5
+  if the v5 is "1", give back "--log"
+  give back the unset
+
 define "front.build" taking rest
   do "front.opts" with the rest as note
   if the note is missing
@@ -806,10 +941,17 @@ define "front.build" taking rest
   otherwise
     do "front.err" with the note as code
     give back 2
+  do "front.run only" with 0 as runopt
+  if the runopt is missing
+    remember 0 as z
+  otherwise
+    do "join of" with the runopt and " is an option of neno run (and neno dev): neno build only builds the program; leave it out, or use neno run" as note
+    do "front.err" with the note as code
+    give back 2
   do "front.get" with "file" as name
   do "files.kind" with the name as kind
   if the kind is not 1
-    do "join of" with the name and ": No such file or directory (os error 2)" as note
+    do "join of" with the name and ": No such file or directory" as note
     do "front.err" with the note as code
     give back 2
   do "front.tail" with 0 as tail
@@ -820,136 +962,12 @@ define "front.build" taking rest
   do "front.get" with "out" as out
   if the out is missing
     do "front.stem" with the name as out
-  do "join of" with "build\n" and the name as list
-  do "join of" with the list and "\n-o\n" as list
-  do "join of" with the list and the out as list
-  do "join of" with the list and the tail as list
   do "front.tool" with 0 as tool
   if the byte at 0 of tool is 33
     do "front.note of" with the tool as note
     do "front.err" with the note as code
     give back 2
-  do "join of" with the name and ".lock" as lockname
-  do "cache.read file" with the lockname as lock
-  if the lock is missing
-    make a buffer of 0 bytes as lock
-  do "front.get" with "repin" as repin
-  remember 0 as rp
-  if the repin is "1", remember 1 as rp
-  do "front.get" with "model" as given
-  do "front.find model" with the given as modelfile
-  do "versions.home" with 0 as home
-  do "versions.gate" with the lock, the rp, the home and the modelfile as gate
-  if the byte at 0 of gate is 33
-    do "front.note of" with the gate as note
-    do "front.err" with the note as code
-    give back 2
-  if the byte at 0 of gate is 114
-    remember the length of the gate as gl
-    do "part of" with the gate, 4 and the gl as exe
-    do "front.pinned" with the name, the out and the exe as code
-    give back the code
-  do "proc.spawn" with the tool, the list, 0 and 1 as pid
-  if the pid is less than 1
-    do "front.err" with "the build tool could not be started" as code
-    give back 2
-  do "proc.wait" with the pid as code
-  if the code is 0
-    if the modelfile is missing
-      remember 0 as fine
-    otherwise
-      do "versions.write pin" with the lockname, the modelfile and the rp as done
-  give back the code
-
-# the build as the Rust shell passes it to another version of Neno: the options that were given, in a fixed order
-define "front.build args" taking name and out
-  do "join of" with "build\n" and the name as list
-  do "join of" with the list and "\n-o\n" as list
-  do "join of" with the list and the out as list
-  do "front.get" with "yes" as v
-  if the v is "1", do "join of" with the list and "\n--yes" as list
-  do "front.get" with "show" as v
-  if the v is "1", do "join of" with the list and "\n--show" as list
-  do "front.get" with "explain" as v
-  if the v is "1", do "join of" with the list and "\n--explain" as list
-  do "front.get" with "lines" as v
-  if the v is "1", do "join of" with the list and "\n--lines" as list
-  do "front.get" with "model" as v
-  if the v is missing
-    remember 0 as fine
-  otherwise
-    do "join of" with the list and "\n--model\n" as list
-    do "join of" with the list and the v as list
-  do "front.get" with "plugins" as v
-  if the v is missing
-    remember 0 as fine
-  otherwise
-    do "join of" with the list and "\n--plugins\n" as list
-    do "join of" with the list and the v as list
-  do "front.assets" with 0 as assetdir
-  do "join of" with the list and "\n--assets\n" as list
-  do "join of" with the list and the assetdir as list
-  do "front.engine" with 0 as enginefile
-  do "join of" with the list and "\n--engine\n" as list
-  do "join of" with the list and the enginefile as list
-  do "front.get" with "jobs" as v
-  if the v is missing
-    remember 0 as fine
-  otherwise
-    do "join of" with the list and "\n--jobs\n" as list
-    do "join of" with the list and the v as list
-  do "front.get" with "target" as v
-  if the v is missing
-    remember 0 as fine
-  otherwise
-    do "join of" with the list and "\n--target\n" as list
-    do "join of" with the list and the v as list
-  do "front.get" with "cc" as v
-  if the v is missing
-    remember 0 as fine
-  otherwise
-    do "join of" with the list and "\n--cc\n" as list
-    do "join of" with the list and the v as list
-  do "front.get" with "sqlite" as v
-  if the v is missing
-    remember 0 as fine
-  otherwise
-    do "join of" with the list and "\n--sqlite-c\n" as list
-    do "join of" with the list and the v as list
-  give back the list
-
-# the project is pinned to another installed version: that version builds it, the pin stays the first line of the lock file
-define "front.pinned" taking name, out and exe
-  do "join of" with the name and ".lock" as lockname
-  do "cache.read file" with the lockname as lock
-  if the lock is missing
-    make a buffer of 0 bytes as lock
-  do "versions.pin of" with the lock as pin
-  do "position of" with " ", the pin and 0 as sp
-  do "part of" with the pin, 0 and the sp as pv
-  do "versions.mine" with 0 as mine
-  do "join of" with "neno: this project is pinned to Neno " and the pv as m
-  do "join of" with the m and ": building with it (the active version is " as m
-  do "join of" with the m and the mine as m
-  do "join of" with the m and ")" as m
-  log the m
-  do "front.build args" with the name and the out as list
-  do "proc.spawn" with the exe, the list, 0 and 1 as pid
-  if the pid is less than 1
-    do "join of" with the exe and ": the program could not be started" as note
-    do "front.err" with the note as code
-    give back 2
-  do "proc.wait" with the pid as code
-  if the code is 0
-    do "lock.first line" with the lock as head
-    do "cache.read file" with the lockname as after
-    if the after is missing
-      make a buffer of 0 bytes as after
-    do "lock.restore pin" with the after and the head as fixed
-    if the fixed is the after
-      remember 0 as fine
-    otherwise
-      do "cache.write file" with the lockname and the fixed as r
+  do "versions.build" with the tool, the name, the out, the tail and 0 as code
   give back the code
 
 # the five lines of flags of the run plugin (seconds, forever, direct, watch, log) from the options; watch is 1 for `neno dev` (and then forever too)
@@ -1001,7 +1019,7 @@ define "front.run" taking rest and dev
   do "front.get" with "file" as name
   do "files.kind" with the name as kind
   if the kind is not 1
-    do "join of" with the name and ": No such file or directory (os error 2)" as note
+    do "join of" with the name and ": No such file or directory" as note
     do "front.err" with the note as code
     give back 2
   do "front.tail" with 0 as tail
@@ -1032,25 +1050,41 @@ define "front.test" taking rest
       otherwise
         remember 1 as hasgiven
   remember "." as where
-  remember the rest as all
+  remember the rest as joined
   if the hasgiven is 1
     remember the given as where
   otherwise
     if the length of the rest is more than 0
-      do "join of" with ".\n" and the rest as all
+      do "join of" with ".\n" and the rest as joined
     otherwise
-      remember "." as all
-  do "front.opts" with the all as note
+      remember "." as joined
+  do "front.opts" with the joined as note
   if the note is missing
     remember 0 as fine
   otherwise
     do "front.err" with the note as code
     give back 2
+  do "front.get" with "target" as target
+  if the target is missing
+    remember 0 as z
+  otherwise
+    if the length of the target is more than 0
+      do "front.err" with "neno test runs the tests on this machine: leave out --target" as code
+      give back 2
   do "front.tail" with 0 as tail
+  if the byte at 0 of tail is 33
+    do "front.note of" with the tail as note
+    do "front.err" with the note as code
+    give back 2
   do "front.tool" with 0 as tool
   if the byte at 0 of tool is 33
     remember the tool as tail
   do "front.flags" with 0 as flags
+  do "run.off line" with the flags as offsay
+  if the offsay is missing
+    remember 0 as z
+  otherwise
+    log the offsay
   do "testcmd.run" with the where, the tool, the tail and the flags as code
   give back the code
 
@@ -1177,9 +1211,9 @@ define "front.runtime" taking rest
     do "cache.read file" with the p1 as t1
     do "cache.read file" with the p2 as t2
     do "cache.read file" with the p3 as t3
-    do "join of" with the t1 and the t2 as all
-    do "join of" with the all and the t3 as all
-    do "cache.write file" with the outp and the all as wrote
+    do "join of" with the t1 and the t2 as joined
+    do "join of" with the joined and the t3 as joined
+    do "cache.write file" with the outp and the joined as wrote
     do "files.remove tree" with the work as gone
     do "join of" with "neno: runtime sections written to " and the outp as text
     log the text
@@ -1188,8 +1222,33 @@ define "front.runtime" taking rest
   do "front.err" with the text as code
   give back 2
 
+# A removed setting is an error even when set to an empty value.
+define "front.removed setting" taking unused
+  do "args.env value" with "NENO_NO_UPDATE_CHECK" as old_check
+  if the old_check is missing
+    remember 0 as fine
+  otherwise
+    give back "NENO_NO_UPDATE_CHECK was removed in 0.2.2: set NENO_UPDATE_CHECK=off instead, or unset it to keep checks on"
+  do "args.env value" with "NENO_NO_CACHE" as old_cache
+  if the old_cache is missing
+    remember 0 as fine
+  otherwise
+    give back "NENO_NO_CACHE was removed in 0.2.2: set NENO_CACHE=off instead, or unset it to keep the cache on"
+  do "args.env value" with "NENO_TARGET" as old_target
+  if the old_target is missing
+    remember 0 as fine
+  otherwise
+    give back "NENO_TARGET was removed in 0.2.2: pass --target to neno build instead"
+  give back the unset
+
 # the whole command: gives back the exit code
 define "front.main" taking unused
+  do "front.removed setting" with 0 as removed
+  if the removed is missing
+    remember 0 as fine
+  otherwise
+    do "front.err" with the removed as code
+    give back 2
   do "args.count" with 0 as argc
   do "args.get" with 1 as sub
   do "front.list" with 2 as rest
@@ -1229,6 +1288,14 @@ define "front.main" taking unused
       give back 2
     log the text
     give back 0
+  remember 0 as boxable
+  if the sub is "build", remember 1 as boxable
+  if the sub is "test", remember 1 as boxable
+  if the boxable is 1
+    do "front.has" with the rest and "--boxy" as wants
+    if the wants is 1
+      do "front.boxy beside" with the sub and the rest as code
+      give back the code
   if the sub is "lint"
     do "front.lint" with the rest as code
     give back the code
@@ -1240,6 +1307,11 @@ define "front.main" taking unused
   if the sub is "update"
     do "update.run" with the rest as code
     give back the code
+  if the sub is "adopt-flat"
+    do "versions.home" with 0 as home
+    if the home is missing, give back 2
+    do "update.adopt flat" with the home as adopted
+    give back 0
   if the sub is "update-check"
     do "update.check now" with 0 as code
     give back the code

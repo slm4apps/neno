@@ -12,7 +12,7 @@ the file as the entry point.
 Build the program for the machine the image will run on, then build the image next to it.
 
 ```
-neno build app.neno --target linux-x86 -o app
+neno build app.neno --target linux-x86_64 -o app
 docker build --platform linux/amd64 -t myapp -f docker/Dockerfile .
 ```
 

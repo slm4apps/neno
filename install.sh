@@ -41,12 +41,12 @@
 set -eu
 
 main() {
-  EMBEDDED_VERSION="0.2.1"
+  EMBEDDED_VERSION="0.2.2"
   VERSION="${NENO_VERSION:-$EMBEDDED_VERSION}"
   # sha256 of neno-VERSION-HOST.tar.gz for each system, written by tools/release/bundle.sh (one run per system)
-  BUNDLE_SHA256_macos_arm64="4e0c16ddd9f18d3de49ab274acc05075fd9b5e82b249142fbf46949f16b5c323"
-  BUNDLE_SHA256_linux_arm64="180bdd11a587787015bb0b65ebdfeebfc580427a195df0185ec9e246f04d75c1"
-  BUNDLE_SHA256_linux_x86_64="66dd2ed7fed25e66ad2f9c743bca9f517f7e2517c041778ac852e3055147b451"
+  BUNDLE_SHA256_macos_arm64="f55ffa3faf28b5cbd018987c822e207b1d8f6a2e76def26bb788da27669eeb2b"
+  BUNDLE_SHA256_linux_arm64="a55289a69992d6990129b62589f3cb0adc03129d16de0d41397709eb870092eb"
+  BUNDLE_SHA256_linux_x86_64="31c0d9a49773f57fe4d4643a104880c90e44ae09bf4abe0db7f3d0d402ce73d6"
   # sha256 of the model file of the script's own release (another release: from its SHA256SUMS)
   MODEL_SHA256="40cee7c48a3a9791e91711c0619c61fb712cc3487be1c026251cdb0f6705e2d9"
   PATH_MARK="# added by the Neno installer"
@@ -268,8 +268,10 @@ install_tree() {
     say "unpacking the program ..."
     mkdir "$tmp/shell"
     tar -xzf "$archive" -C "$tmp/shell" || { say_err "could not unpack $archive"; exit 1; }
-    [ -f "$tmp/shell/neno" ] || { say_err "the archive has no program called neno at its top level"; exit 1; }
-    shell_bin="$tmp/shell/neno"
+    # a program-only archive (dist.sh: neno at the top) or a release bundle (bundle.sh: bin/neno, as `curl | sh` downloads)
+    if [ -f "$tmp/shell/neno" ]; then shell_bin="$tmp/shell/neno"
+    elif [ -f "$tmp/shell/bin/neno" ]; then shell_bin="$tmp/shell/bin/neno"
+    else say_err "the archive has no program called neno (at its top level, or bin/neno of a release bundle)"; exit 1; fi
   else
     case "$host" in linux-x86_64) rt=linux-x86 ;; *) rt="$host" ;; esac
     shell_bin="${NENO_RELEASE_DIR:-}/$rt/bin/neno"

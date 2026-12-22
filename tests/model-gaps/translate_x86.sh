@@ -9,9 +9,9 @@ cd "$W" || exit 2
 "$NENO" build "$REPO/examples/tools/translate-x86.neno" --yes --model "$MODEL" --plugins "$PLUGINS" -o tx >build.log 2>&1 || { echo "FAIL build: $(tail -n 2 build.log)"; exit 1; }
 bad=0
 for u in unit1 unit2; do
-  cp "$REPO/tools/tests/lang011/x86/$u.arm" in.arm; rm -f out.x86
-  ./tx -- in.arm out.x86 >run.log 2>&1; rc=$?
-  if [ "$rc" = 0 ] && cmp -s out.x86 "$REPO/tools/tests/lang011/x86/$u.x86"; then echo "ok   $u: same bytes as the reference translator"
-  else echo "FAIL $u: exit $rc, $( [ -f out.x86 ] && echo 'wrong bytes' || echo 'no out.x86')"; bad=$((bad+1)); fi
+  mkdir "$W/run-$u"; cp "$REPO/tools/tests/lang011/x86/$u.arm" "$W/run-$u/in.arm"   # fresh folder per unit: store.log is replayed on start
+  ( cd "$W/run-$u" && "$W/tx" -- in.arm out.x86 >run.log 2>&1 ); rc=$?
+  if [ "$rc" = 0 ] && cmp -s "$W/run-$u/out.x86" "$REPO/tools/tests/lang011/x86/$u.x86"; then echo "ok   $u: same bytes as the reference translator"
+  else echo "FAIL $u: exit $rc, $( [ -f "$W/run-$u/out.x86" ] && echo 'wrong bytes' || echo 'no out.x86')"; bad=$((bad+1)); fi
 done
 echo "translate_x86: $((2-bad)) passed, $bad failed"; exit $((bad>0))

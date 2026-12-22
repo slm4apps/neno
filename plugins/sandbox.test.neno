@@ -1,3 +1,4 @@
+# neno test: skip it starts the sandbox itself; tests/run.sh runs it with --direct
 # Test of the sandbox plugin (timer, scratch folder, guard, end codes, process group): the same lines on macOS and Linux (arm64 and x86). It starts itself as the test programs of tools/sandbox/test did:
 # `never` (forks, then both loop forever: a forced timeout must leave neither behind), `write` (tries to write in the scratch folder and outside it), `connect PORT` (tries the net outside and this machine),
 # `serve PORT` (answers hello from neno on loopback). Run the built test directly (it starts the sandbox itself, which cannot run inside another sandbox).
@@ -116,12 +117,23 @@ define "child serve" taking port
       ask the system for call 57 with the c as z
   give back 0
 
+# the Seatbelt profile by its full path: `neno test` starts the program in the sandbox's scratch folder, not the repository, so the path comes from
+# NENO_PLUGINS (tests/run.sh sets it to the full path of plugins/), as in lift.test.neno; without it the program is run from the repository folder
+define "profile path" taking unused
+  do "args.env value" with "NENO_PLUGINS" as folder
+  remember the length of the folder as plen
+  if the plen is 0
+    give back "tools/sandbox/neno.sb"
+  join the folder and "/../tools/sandbox/neno.sb" as p
+  give back the p
+
 # runs the test program itself in the sandbox with the arguments; the output of the child comes back as text; the end code is left in code_out
 define "boxed" taking args and secs
   do "args.get" with 0 as me
+  do "profile path" with 0 as sb
   do "proc.pipe" with 0 as rfd
   do "proc.pipe out" with 0 as wfd
-  do "sandbox.run" with the me, the args, the secs, "tools/sandbox/neno.sb" and the wfd as code
+  do "sandbox.run" with the me, the args, the secs, the sb and the wfd as code
   do "proc.close" with the wfd as z
   do "proc.read all" with the rfd as said
   do "proc.close" with the rfd as z2
@@ -142,16 +154,17 @@ when the program starts
     if the mode is "serve"
       do "child serve" with the port as z
     do "proc.exit" with 0 as z
+  do "profile path" with 0 as sb
   log "1. exit codes pass through"
-  do "sandbox.run" with "/bin/sh", "-c\nexit 3", 5, "tools/sandbox/neno.sb" and 1 as c1
+  do "sandbox.run" with "/bin/sh", "-c\nexit 3", 5, the sb and 1 as c1
   log the c1
-  do "sandbox.run" with "/bin/sh", "-c\nkill -KILL $$", 5, "tools/sandbox/neno.sb" and 1 as c2
+  do "sandbox.run" with "/bin/sh", "-c\nkill -KILL $$", 5, the sb and 1 as c2
   log the c2
-  do "sandbox.run" with "/bin/sh", "-c\nkill -SEGV $$", 5, "tools/sandbox/neno.sb" and 1 as c3
+  do "sandbox.run" with "/bin/sh", "-c\nkill -SEGV $$", 5, the sb and 1 as c3
   log the c3
-  do "sandbox.run" with "/bin/sh", "-c\nkill -TRAP $$", 5, "tools/sandbox/neno.sb" and 1 as c4
+  do "sandbox.run" with "/bin/sh", "-c\nkill -TRAP $$", 5, the sb and 1 as c4
   log the c4
-  do "sandbox.run" with "/bin/echo", "hello there", 5, "tools/sandbox/neno.sb" and 1 as c5
+  do "sandbox.run" with "/bin/echo", "hello there", 5, the sb and 1 as c5
   log the c5
   log "2. a forced timeout leaves nothing behind"
   do "sandbox.now" with 0 as t0
@@ -225,7 +238,7 @@ when the program starts
   do "proc.fork" with 0 as kid
   if the kid is 0
     do "args.get" with 0 as me
-    do "sandbox.run" with the me, "serve\n18097", 4, "tools/sandbox/neno.sb" and 1 as code
+    do "sandbox.run" with the me, "serve\n18097", 4, the sb and 1 as code
     do "proc.exit" with the code as z
   remember 0 as tries
   remember 1 as waiting
@@ -248,8 +261,8 @@ when the program starts
   ask the system for call 57 with the cfd as z
   if the n is more than 0
     do "part of" with the got, 0 and the n as reply
-    do "position of" with "hello from neno", the reply and 0 as at
-    if the at is missing
+    do "position of" with "hello from neno", the reply and 0 as offset
+    if the offset is missing
       log "no reply"
     otherwise
       log "server answered hello from neno"

@@ -629,3 +629,174 @@ define "lint.run" taking unused
   do "lint.get" with 4 as n
   do "lint.write" with 2, the lint_msg and the n as z
   give back 0
+
+# Reserved words as names (docs/reserved-words.md), read before the model runs (plugins/build.neno). A name is what a line makes:
+# a table and its fields (`there is a table NAME with A, B as ...`) or a held value (the one word after the last `as` of a line,
+# the word after `for each`, the words after `taking`). Quoted texts and comments are not read, so a reserved word in quotes or as a
+# JSON key stays allowed. The list is the generated "lint.reserved" below. Gives back "line N: ..." with the fix, else an empty text.
+define "lint.reserved name" taking src
+  do "lint.reserved" with 0 as words
+  do "join of" with " " and the words as words
+  do "join of" with the words and " " as words
+  remember the length of the src as n
+  calculate the n plus 1 as tn
+  make a buffer of the tn bytes as t
+  remember 0 as p
+  remember 1 as row
+  repeat while the p is less than the n
+    remember 0 as k
+    remember 0 as quote
+    remember 0 as stop
+    remember the byte at the p of src as c
+    repeat while the c is not 10
+      if the quote is 1
+        if the c is 92
+          calculate the p plus 1 as p
+        if the c is 34
+          remember 0 as quote
+      otherwise
+        if the c is 34
+          remember 1 as quote
+        if the c is 35
+          remember 1 as stop
+        if the stop is 0
+          if the quote is 0
+            put the byte the c at the k of t
+            calculate the k plus 1 as k
+      calculate the p plus 1 as p
+      remember 10 as c
+      if the p is less than the n
+        remember the byte at the p of src as c
+    calculate the p plus 1 as p
+    do "part of" with the t, 0 and the k as line
+    do "lint.made" with the line, the words and the row as m
+    if the length of the m is more than 0, give back the m
+    calculate the row plus 1 as row
+  make a buffer of 0 bytes as nothing
+  give back the nothing
+
+# the names one line makes (its quoted texts and comment taken out): the message for the first reserved one, else an empty text
+define "lint.made" taking line, words and row
+  remember the length of the line as n
+  remember 0 as mode
+  remember 0 as k
+  remember 0 as want
+  remember 0 as asat
+  remember 0 as cnt
+  make a buffer of 0 bytes as lastw
+  remember 0 as i
+  repeat while the i is less than the n
+    remember the byte at the i of line as c
+    if the c is 32
+      calculate the i plus 1 as i
+    otherwise
+      remember the i as s
+      repeat while the c is not 32
+        calculate the i plus 1 as i
+        remember 32 as c
+        if the i is less than the n
+          remember the byte at the i of line as c
+      remember the i as e
+      calculate the e minus 1 as d
+      remember 0 as comma
+      if the byte at the d of line is 44
+        remember 1 as comma
+        remember the d as e
+      do "part of" with the line, the s and the e as w
+      make a buffer of 0 bytes as m
+      if the k is 0
+        if the w is "there"
+          remember 1 as mode
+        if the w is "define"
+          remember 2 as mode
+        if the w is "for"
+          remember 3 as mode
+      if the k is 3
+        if the mode is 1
+          if the w is not "table"
+            remember 0 as mode
+      if the k is 1
+        if the mode is 3
+          if the w is not "each"
+            remember 0 as mode
+      if the mode is 1
+        if the k is 4
+          do "lint.reserved say" with the words, the w, "a table" and the row as m
+        if the want is 1
+          if the w is not "and"
+            if the w is not "kept"
+              do "lint.reserved say" with the words, the w, "a field" and the row as m
+            remember 0 as want
+        if the k is more than 3
+          if the w is "with"
+            remember 1 as want
+        if the w is "and"
+          remember 1 as want
+        if the comma is 1
+          remember 1 as want
+      if the mode is 2
+        if the want is 1
+          if the w is not "and"
+            do "lint.reserved say" with the words, the w, "a held value" and the row as m
+        if the w is "taking"
+          remember 1 as want
+      if the mode is 3
+        if the k is 2
+          do "lint.reserved say" with the words, the w, "a held value" and the row as m
+      if the length of the m is more than 0, give back the m
+      if the w is "as"
+        remember 1 as asat
+        remember 0 as cnt
+      otherwise
+        calculate the cnt plus 1 as cnt
+        if the cnt is 1
+          remember the w as lastw
+      calculate the k plus 1 as k
+  make a buffer of 0 bytes as m
+  if the mode is 0
+    if the asat is 1
+      if the cnt is 1
+        do "lint.reserved say" with the words, the lastw, "a held value" and the row as m
+  give back the m
+
+# the message when the word w is reserved, else an empty text
+define "lint.reserved say" taking words, w, kind and row
+  do "join of" with " " and the w as pad
+  do "join of" with the pad and " " as pad
+  do "position of" with the pad, the words and 0 as found_at
+  if the found_at is missing
+    make a buffer of 0 bytes as nothing
+    give back the nothing
+  do "lint.digits" with the row as m
+  do "join of" with "line " and the m as m
+  do "join of" with the m and ": \"" as m
+  do "join of" with the m and the w as m
+  do "join of" with the m and "\" is a reserved word and cannot name " as m
+  do "join of" with the m and the kind as m
+  do "join of" with the m and "; pick another name, for example \"" as m
+  do "join of" with the m and the w as m
+  do "join of" with the m and "_one\" or \"my_" as m
+  do "join of" with the m and the w as m
+  do "join of" with the m and "\" (see docs/reserved-words.md)" as m
+  give back the m
+
+# the decimal text of a number
+define "lint.digits" taking v
+  calculate the v remainder 10 as low
+  calculate the low plus 48 as low
+  make a buffer of 1 bytes as one
+  put the byte the low at 0 of one
+  if the v is less than 10, give back the one
+  calculate the v minus the low as high
+  calculate the high plus 48 as high
+  calculate the high divided by 10 as high
+  do "lint.digits" with the high as lead
+  do "join of" with the lead and the one as out
+  give back the out
+
+# reserved-words:begin (generated from the `reserved` line of lang/grammar by tools/docs/reserved_words.neno; do not edit by hand)
+# the reserved words, one space between: none of them can be a name
+define "lint.reserved" taking unused
+  remember "a address all among an and argument as at background bearer bits body buffer byte bytes caller connection contains current defaulting descending each empty error everything false field file files first followed for from have header if in is it kept least length less matches memory missing more most must new none not number of or otherwise part path position program query repeat setting stack starts system than the there time to token true unique while whose with" as words
+  give back the words
+# reserved-words:end

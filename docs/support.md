@@ -27,19 +27,16 @@ Nothing updates by itself. You choose:
 - `neno update --to X.Y.Z` installs a given version (also an older one).
 - `neno versions` lists the installed and the available versions, `neno use X.Y.Z` switches, `neno remove X.Y.Z` deletes one.
 - After a successful `neno build`, at most once a day, one line says when a newer release exists. The check itself runs in the background after a build, so the line shows on a later build. It never blocks or fails a build and says
-  nothing when you are offline. `NENO_NO_UPDATE_CHECK=1` turns it off.
+  nothing when you are offline. `NENO_UPDATE_CHECK=off` turns it off.
 
 The old version stays installed until you remove it, so going back is `neno use X.Y.Z`.
 
 ## Pinning a version
 
-A project is pinned to the Neno version and the model of its first build: the first line of `app.neno.lock` reads
-`neno 0.2.0 model <sha256 of the model file>`. Commit the lock file and everyone builds the same bytes from the same source.
-
-- After an update, `neno build` still builds a pinned project with the pinned version when it is installed, and says so.
-- When the pinned version is not installed, the build stops and tells you to run `neno update --to X.Y.Z`, or `neno build --repin` to move the project to the active version.
-- `--repin` is the only thing that changes a pin. A build never moves it silently.
-- A build with the pinned version but another model file stops too (use the pinned model, or `--repin`).
+A project is pinned to the Neno version and the model of its first build (the first line of `app.neno.lock`).
+Commit the lock file and everyone builds the same bytes from the same source. After an update a pinned project
+still builds with the pinned version when it is installed; `neno build app.neno --repin` moves it, and nothing
+else does. `docs/reference.md`, "Lock files", has the whole rule, every message and its fix.
 
 To keep a team on one version without any pin, install it with `install.sh --version X.Y.Z` (or `NENO_VERSION=X.Y.Z`).
 

@@ -1,0 +1,15 @@
+use the test plugin
+use the pricing plugin
+
+when the program starts
+  do "pricing.line" with "12.50" and 3 as c
+  do "test.same" with "three at 12.50", the c and 3750 as z
+  do "pricing.line" with "12.50" and 10 as c
+  do "test.same" with "ten are 10 percent cheaper", the c and 11250 as z
+  do "pricing.line" with "2.00" and 9 as c
+  do "test.same" with "nine are full price", the c and 1800 as z
+  do "pricing.total" with "12.50" and 3 as t
+  do "test.same" with "total as text", the t and "37.50" as z
+  do "pricing.total" with "0.99" and 1 as t
+  do "test.same" with "under one unit", the t and "0.99" as z
+  do "test.done" as x

@@ -65,15 +65,15 @@ define "ln.wtext" taking text
   give back 0
 
 # the hex digits from..stop of a text as bytes at the end of the request: their length, then the bytes
-define "ln.whex" taking text, from and stop
-  calculate the stop minus the from as span
+define "ln.whex" taking text, source and stop
+  calculate the stop minus the source as span
   calculate the span divided by 2 as n
   do "ln.w32" with the n as z
   do "ln.sget" with 0 as pos
   remember 0 as k
   repeat while the k is less than the n
     calculate the k times 2 as o
-    calculate the from plus the o as p
+    calculate the source plus the o as p
     remember the byte at the p of text as hi
     calculate the p plus 1 as p
     remember the byte at the p of text as lo
@@ -89,14 +89,14 @@ define "ln.whex" taking text, from and stop
   give back 0
 
 # the hex digits from..stop of a text as a text of bytes
-define "ln.unhex" taking text, from and stop
-  calculate the stop minus the from as span
+define "ln.unhex" taking text, source and stop
+  calculate the stop minus the source as span
   calculate the span divided by 2 as n
   make a buffer of the n bytes as out
   remember 0 as k
   repeat while the k is less than the n
     calculate the k times 2 as o
-    calculate the from plus the o as p
+    calculate the source plus the o as p
     remember the byte at the p of text as hi
     calculate the p plus 1 as p
     remember the byte at the p of text as lo
@@ -119,9 +119,9 @@ define "ln.xl" taking text
 
 # ---------------------------------------------------------------- the ops
 # the hash slot of the bytes from..stop of a text
-define "ln.hash" taking text, from and stop
+define "ln.hash" taking text, source and stop
   remember 5381 as h
-  remember the from as i
+  remember the source as i
   repeat while the i is less than the stop
     calculate the h times 33 as h
     remember the byte at the i of text as c
@@ -132,9 +132,9 @@ define "ln.hash" taking text, from and stop
   give back the slot
 
 # the op number of the name at from..stop of a text, or 4294967295
-define "ln.op" taking text, from and stop
-  do "ln.hash" with the text, the from and the stop as slot
-  calculate the stop minus the from as n
+define "ln.op" taking text, source and stop
+  do "ln.hash" with the text, the source and the stop as slot
+  calculate the stop minus the source as n
   remember 0 as done
   repeat while the done is 0
     calculate the slot times 4 as spot
@@ -151,7 +151,7 @@ define "ln.op" taking text, from and stop
         repeat while the j is less than the n
           calculate the base plus 1 as b1
           calculate the b1 plus the j as sp
-          calculate the from plus the j as tp
+          calculate the source plus the j as tp
           if the byte at the sp of ln_nm is not the byte at the tp of text
             remember 0 as same
           calculate the j plus 1 as j
@@ -217,16 +217,16 @@ define "ln.wops" taking abitext and optext
 # ---------------------------------------------------------------- units
 # one op name of the ops line of a unit. mode 1: its number goes to the request; mode 2: the checks of with_runtime
 # (state 1: a handler op or a port at the top of a unit; state 2: a unit that uses a phrase of the loop; the names of the loop are in loopnames)
-define "ln.token" taking text, from, stop, mode, depth and loopnames
+define "ln.token" taking text, source, stop, mode, depth and loopnames
   if the mode is 1
-    do "ln.op" with the text, the from and the stop as idx
+    do "ln.op" with the text, the source and the stop as idx
     if the idx is 4294967295
-      do "part of" with the text, the from and the stop as bad
+      do "part of" with the text, the source and the stop as bad
       do "join of" with "an op that is not in abi.txt: " and the bad as msg
       do "ln.fail" with the msg as z
     do "ln.w32" with the idx as z
   if the mode is 2
-    do "part of" with the text, the from and the stop as tok
+    do "part of" with the text, the source and the stop as tok
     if the depth is 0
       if the tok is "d_route", do "ln.sset" with 1 and 1 as z
       if the tok is "d_before_all", do "ln.sset" with 1 and 1 as z
@@ -248,9 +248,9 @@ define "ln.token" taking text, from, stop, mode, depth and loopnames
   give back 0
 
 # the unit at a position of a text. mode 0: skip it; mode 1: write it to the request; mode 2: only the checks. Gives back the position after it
-define "ln.unit" taking text, at, mode, depth and loopnames
-  do "lock.line end" with the text and the at as e1
-  do "part of" with the text, the at and the e1 as head
+define "ln.unit" taking text, offset, mode, depth and loopnames
+  do "lock.line end" with the text and the offset as e1
+  do "part of" with the text, the offset and the e1 as head
   do "gd.field" with the head and 1 as f1
   do "gd.field" with the head and 2 as f2
   do "gd.field" with the head and 3 as f3
@@ -295,8 +295,8 @@ define "ln.unit" taking text, at, mode, depth and loopnames
   give back the p
 
 # 0 for a unit that defines a phrase, 2 for a start block, 1 for the others
-define "ln.kind" taking text and at
-  do "lock.line end" with the text and the at as e1
+define "ln.kind" taking text and offset
+  do "lock.line end" with the text and the offset as e1
   calculate the e1 plus 1 as p2
   calculate the p2 plus 8 as q8
   do "part of" with the text, the p2 and the q8 as w
@@ -309,8 +309,8 @@ define "ln.kind" taking text and at
   give back 1
 
 # the hex line of the first string of the unit (its name when it defines a phrase), or the unset
-define "ln.name" taking text and at
-  do "lock.line end" with the text and the at as e1
+define "ln.name" taking text and offset
+  do "lock.line end" with the text and the offset as e1
   calculate the e1 plus 1 as p2
   do "lock.line end" with the text and the p2 as e2
   calculate the e2 plus 1 as p3
@@ -319,7 +319,7 @@ define "ln.name" taking text and at
   give back the line
 
 # ---------------------------------------------------------------- the blocks
-define "ln.addb" taking src and kind and rt
+define "ln.addb" taking src, kind and rt
   do "ln.sget" with 3 as n
   calculate the n times 16 as base
   do "cache.put32" with the ln_blk, the base and the src as z
@@ -332,8 +332,8 @@ define "ln.addb" taking src and kind and rt
   give back 0
 
 # the count units from a position: blocks (position, kind, from the runtime). Gives back the position after them
-define "ln.addunits" taking text, at, count and rt
-  remember the at as p
+define "ln.addunits" taking text, offset, count and rt
+  remember the offset as p
   remember 0 as k
   repeat while the k is less than the count
     do "ln.kind" with the text and the p as kind
@@ -346,11 +346,11 @@ define "ln.addunits" taking text, at, count and rt
 define "ln.section" taking text, name and begin
   do "join of" with "\nR " and the name as needle
   do "join of" with the needle and " " as needle
-  do "position of" with the needle, the text and the begin as at
-  if the at is missing, give back the unset
-  calculate the at plus 1 as at
-  do "lock.line end" with the text and the at as e
-  do "part of" with the text, the at and the e as head
+  do "position of" with the needle, the text and the begin as offset
+  if the offset is missing, give back the unset
+  calculate the offset plus 1 as offset
+  do "lock.line end" with the text and the offset as e
+  do "part of" with the text, the offset and the e as head
   do "gd.field" with the head and 2 as f2
   do "gd.int" with the f2 as count
   do "ln.sset" with 20 and the count as z
@@ -358,10 +358,10 @@ define "ln.section" taking text, name and begin
   give back the p
 
 # the list of the names of the loop (a name of lower case letters, digits and the underscore), one per line between line feeds
-define "ln.loopnames" taking text, at and count
+define "ln.loopnames" taking text, offset and count
   make a buffer of 0 bytes as names
   do "join of" with "\n" and "" as names
-  remember the at as p
+  remember the offset as p
   remember 0 as k
   repeat while the k is less than the count
     do "ln.kind" with the text and the p as kind
@@ -399,18 +399,18 @@ define "ln.have" taking text and line
     calculate the base plus 4 as b4
     do "cache.get32" with the ln_blk and the b4 as kind
     if the kind is 0
-      do "cache.get32" with the ln_blk and the base as at
-      do "ln.name" with the text and the at as other
+      do "cache.get32" with the ln_blk and the base as offset
+      do "ln.name" with the text and the offset as other
       if the other is the line, give back 1
     calculate the i plus 1 as i
   give back 0
 
 # the exit call put at the end of the last start block (or a start block of its own): the text of the new unit, from the start block at a position (or the unset)
-define "ln.exit" taking text and at
+define "ln.exit" taking text and offset
   remember "x3934\nx30\nx656e646564\n" as lines
-  if the at is 4294967295
+  if the offset is 4294967295
     give back "U 1 0 1\nd_start\nU 4 3 0\nsys_begin v_num sys_with sys_end_as\nx3934\nx30\nx656e646564\n"
-  do "lock.line end" with the text and the at as e1
+  do "lock.line end" with the text and the offset as e1
   calculate the e1 plus 1 as p2
   do "lock.line end" with the text and the p2 as e2
   calculate the e2 plus 1 as p3
@@ -445,8 +445,8 @@ define "ln.exit" taking text and at
     do "lock.line end" with the text and the q as qe
     calculate the qe plus 1 as q
     calculate the k plus 1 as k
-  do "part of" with the text, the at and the p3 as top
-  do "ln.unit" with the text, the at, 0, 0 and "" as stop
+  do "part of" with the text, the offset and the p3 as top
+  do "ln.unit" with the text, the offset, 0, 0 and "" as stop
   do "part of" with the text, the q and the stop as rest
   do "join of" with the top and the nh as t
   do "join of" with the t and the ops2 as t
@@ -489,40 +489,40 @@ define "ln.collect" taking all0, ustart, ucount, natoff, mac and loopnames
   remember the length of the xtext as xl
   calculate the xat plus the xl as eat
   do "join of" with the all0 and the xtext as all1
-  do "join of" with the all1 and the ext as all
+  do "join of" with the all1 and the ext as total
   remember 0 as nloop
   remember 0 as lat
   if the needs is 1
-    do "ln.section" with the all, "loop" and the natoff as lat
+    do "ln.section" with the total, "loop" and the natoff as lat
     do "ln.sget" with 20 as nloop
   remember 0 as macat
   remember 0 as nmac
   if the mac is 1
-    do "ln.section" with the all, "mac" and the natoff as macat
+    do "ln.section" with the total, "mac" and the natoff as macat
     do "ln.sget" with 20 as nmac
   if the needs is 1
     remember the lat as q
     remember 0 as j
     repeat while the j is less than the nloop
-      do "ln.kind" with the all and the q as kind
+      do "ln.kind" with the total and the q as kind
       remember the q as use
       if the mac is 1
         if the kind is 0
-          do "ln.name" with the all and the q as nline
+          do "ln.name" with the total and the q as nline
           remember the macat as mq
           remember 0 as m
           repeat while the m is less than the nmac
-            do "ln.kind" with the all and the mq as mkind
+            do "ln.kind" with the total and the mq as mkind
             if the mkind is 0
-              do "ln.name" with the all and the mq as mline
+              do "ln.name" with the total and the mq as mline
               if the mline is the nline
                 remember the mq as use
-            do "ln.unit" with the all, the mq, 0, 0 and "" as mq
+            do "ln.unit" with the total, the mq, 0, 0 and "" as mq
             calculate the m plus 1 as m
       do "ln.addb" with the use, the kind and 1 as z
-      do "ln.unit" with the all, the q, 0, 0 and "" as q
+      do "ln.unit" with the total, the q, 0, 0 and "" as q
       calculate the j plus 1 as j
-  do "ln.addunits" with the all, the ustart, the ucount and 0 as z
+  do "ln.addunits" with the total, the ustart, the ucount and 0 as z
   if the handler is 0
     if the haslast is 1
       do "ln.sget" with 3 as n
@@ -538,27 +538,27 @@ define "ln.collect" taking all0, ustart, ucount, natoff, mac and loopnames
   if the needs is 1
     if the handler is 0
       do "ln.addb" with the eat, 1 and 1 as z
-      do "ln.unit" with the all, the eat, 0, 0 and "" as e2
+      do "ln.unit" with the total, the eat, 0, 0 and "" as e2
       do "ln.addb" with the e2, 1 and 1 as z
-  do "ln.section" with the all, "values" and the natoff as vat
+  do "ln.section" with the total, "values" and the natoff as vat
   do "ln.sget" with 20 as nvals
-  do "ln.addunits" with the all, the vat, the nvals and 1 as z
-  do "ln.section" with the all, "bytes" and the natoff as bat2
+  do "ln.addunits" with the total, the vat, the nvals and 1 as z
+  do "ln.section" with the total, "bytes" and the natoff as bat2
   do "ln.sget" with 20 as nbytes
   remember the bat2 as q
   remember 0 as j
   repeat while the j is less than the nbytes
-    do "ln.kind" with the all and the q as kind
-    do "ln.name" with the all and the q as nline
-    do "ln.have" with the all and the nline as had
+    do "ln.kind" with the total and the q as kind
+    do "ln.name" with the total and the q as nline
+    do "ln.have" with the total and the nline as had
     if the had is 0
       do "ln.addb" with the q, the kind and 1 as z
-    do "ln.unit" with the all, the q, 0, 0 and "" as q
+    do "ln.unit" with the total, the q, 0, 0 and "" as q
     calculate the j plus 1 as j
-  give back the all
+  give back the total
 
 # the request, blocks part: the units in the order defines, others, starts, each with its flag in ln_flags
-define "ln.wblocks" taking all
+define "ln.wblocks" taking total
   do "ln.sget" with 3 as n
   do "ln.w32" with the n as z
   remember 0 as out
@@ -571,9 +571,9 @@ define "ln.wblocks" taking all
       calculate the bb plus 8 as b8
       do "cache.get32" with the ln_blk and the b4 as kind
       if the kind is the pass
-        do "cache.get32" with the ln_blk and the bb as at
+        do "cache.get32" with the ln_blk and the bb as offset
         do "cache.get32" with the ln_blk and the b8 as rt
-        do "ln.unit" with the all, the at, 1, 0 and "" as z
+        do "ln.unit" with the total, the offset, 1, 0 and "" as z
         put the byte the rt at the out of ln_flags
         calculate the out plus 1 as out
       calculate the i plus 1 as i
@@ -642,16 +642,16 @@ define "ln.stage" taking which, infile and outfile
   give back the code
 
 # a number of the answer at a position
-define "ln.a32" taking ans and at
-  do "cache.get32" with the ans and the at as v
+define "ln.a32" taking ans and offset
+  do "cache.get32" with the ans and the offset as v
   give back the v
 
 # the text at a position of the answer (length, bytes); state 21 gets the position after it
-define "ln.atext" taking ans and at
-  do "cache.get32" with the ans and the at as n
-  calculate the at plus 4 as from
-  calculate the from plus the n as stop
-  do "part of" with the ans, the from and the stop as t
+define "ln.atext" taking ans and offset
+  do "cache.get32" with the ans and the offset as n
+  calculate the offset plus 4 as source
+  calculate the source plus the n as stop
+  do "part of" with the ans, the source and the stop as t
   do "ln.sset" with 21 and the stop as z
   give back the t
 
@@ -792,19 +792,19 @@ define "ln.dispatch" taking ans
     do "join of" with the kh and " " as kh
     do "join of" with the kh and the s2 as kh
     do "join of" with the kh and " 0\ndo_begin" as kh
-    remember 0 as a
-    repeat while the a is less than the ar
+    remember 0 as mixed
+    repeat while the mixed is less than the ar
       do "join of" with the kh and " v_held do_with" as kh
-      calculate the a plus 1 as a
+      calculate the mixed plus 1 as mixed
     do "join of" with the kh and " do_end_as\n" as kh
     do "join of" with the kh and the l2 as kh
-    remember 1 as a
-    repeat while the a is at most the ar
-      do "lift.decimal" with the a as ad
-      do "join of" with "a" and the ad as an
-      do "ln.xl" with the an as l5
+    remember 1 as mixed
+    repeat while the mixed is at most the ar
+      do "lift.decimal" with the mixed as ad
+      do "join of" with "a" and the ad as anyone
+      do "ln.xl" with the anyone as l5
       do "join of" with the kh and the l5 as kh
-      calculate the a plus 1 as a
+      calculate the mixed plus 1 as mixed
     do "ln.xl" with "r" as l6
     do "join of" with the kh and the l6 as kh
     do "join of" with the bkids and the kh as bkids
@@ -907,12 +907,12 @@ define "ln.mfs" taking nat and target
   copy the n bytes from 0 of data to 0 of ln_mfs
   do "ln.sset" with 5 and the n as z
   remember 0 as nj
-  calculate the ge plus 1 as at
+  calculate the ge plus 1 as offset
   remember 1 as going
   repeat while the going is 1
-    do "lock.line end" with the nat and the at as e
-    if the byte at the at of nat is 79
-      do "part of" with the nat, the at and the e as oline
+    do "lock.line end" with the nat and the offset as e
+    if the byte at the offset of nat is 79
+      do "part of" with the nat, the offset and the e as oline
       do "gd.field" with the oline and 2 as kd
       if the kd is "phrb"
         do "gd.field" with the oline and 1 as ps
@@ -929,7 +929,7 @@ define "ln.mfs" taking nat and target
         calculate the jb plus 4 as jb
         do "cache.put32" with the ln_jmp, the jb and the code as z
         calculate the nj plus 1 as nj
-      calculate the e plus 1 as at
+      calculate the e plus 1 as offset
     otherwise
       remember 0 as going
   do "ln.sset" with 6 and the nj as z
@@ -994,8 +994,8 @@ define "ln.link" taking target, out, upath, plugdir and assetdir
   do "ln.loopnames" with the all0, the lat and the nloop as loopnames
   remember 0 as mac
   if the target is "macos-arm64", remember 1 as mac
-  do "ln.collect" with the all0, the ustart, the ucount, the natoff, the mac and the loopnames as all
-  do "ln.wblocks" with the all as z
+  do "ln.collect" with the all0, the ustart, the ucount, the natoff, the mac and the loopnames as total
+  do "ln.wblocks" with the total as z
   do "ln.wtails" with 0 as z
   do "ln.sget" with 0 as pe
   do "ln.sget" with 3 as nblocks

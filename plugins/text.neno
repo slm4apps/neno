@@ -282,7 +282,7 @@ define "iso of" taking secs
 # The whole seconds of the real clock: call 169 (gettimeofday, which a Mac has too) fills 16 bytes, seconds first as a 64 bit little endian number.
 define "clock seconds"
   make a buffer of 16 bytes as ts
-  ask the system for call 169 with the ts and 0 as rc
+  ask the system for call 169 with the ts, 0 and 0 as rc
   remember 0 as secs
   remember 7 as k
   repeat while the k is at least 0

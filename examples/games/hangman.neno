@@ -64,7 +64,7 @@ when someone POSTs /rounds
   do "pick word" with the id of the fresh as size
   set secret of the new round to the secret
   set shown of the new round to the shown
-  reply 201 with the shown
+  reply 201 with the part of the shown from 0 to the size
 
 when someone GETs /rounds/:id
   find the round in rounds whose id is the id in the path
@@ -95,11 +95,11 @@ when someone POSTs /rounds/:id/guess
     set wrong of the round to the wrong
     if the misses of the round is more than 5
       set status of the round to "lost"
-      reply with the secret
+      reply with the part of the secret from 0 to the size
   otherwise
     set shown of the round to the shown
     do "left hidden" with the size as hidden
     if the hidden is 0
       set status of the round to "won"
-      reply with the shown
-  reply with the shown
+      reply with the part of the shown from 0 to the size
+  reply with the part of the shown from 0 to the size

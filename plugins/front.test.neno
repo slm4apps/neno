@@ -28,6 +28,15 @@ when the program starts
   do "test.same" with "two files", the note and "only one source file" as x
   do "front.opts" with "a.neno\n--bogus" as note
   do "test.same" with "an unknown option", the note and "unknown option --bogus" as x
+  do "front.opts" with "a.neno\n--lines" as note
+  do "test.same" with "--lines was removed", the note and "--lines was removed in 0.2.2: reading is always line by line" as x
+  do "front.opts" with "a.neno\n--cc\nclang" as note
+  do "test.same" with "--cc was removed", the note and "--cc was removed in 0.2.2: builds do not use a C compiler" as x
+  do "front.opts" with "a.neno\n--sqlite-c\nsqlite3.c" as note
+  do "test.same" with "--sqlite-c was removed", the note and "--sqlite-c was removed in 0.2.2: builds do not use SQLite" as x
+  do "front.opts" with "a.neno\n-w" as note
+  do "front.get" with "watch" as v
+  do "test.same" with "-w is --watch", the v and "1" as x
   do "front.opts" with "a.neno\n--jobs" as note
   do "test.same" with "--jobs without a value", the note and "--jobs needs a number of cores" as x
   do "front.opts" with "a.neno\n-j\n0" as note
@@ -41,7 +50,19 @@ when the program starts
   do "front.opts" with "a.neno\n--target" as note
   do "test.same" with "--target without a value", the note and "--target needs a value" as x
   do "front.opts" with "a.neno\n--target\nfoo" as note
-  do "test.same" with "an unknown target", the note and "unknown target foo: use native, linux-arm64, linux-x86, macos-arm64 or android-arm64" as x
+  do "test.same" with "an unknown target", the note and "unknown target foo: use native, macos-arm64, linux-arm64, linux-x86_64 or android-arm64 (the same program as linux-arm64)" as x
+  do "front.opts" with "a.neno\n--target\nlinux-x86_64" as note
+  do "test.missing" with "linux-x86_64 is right", the note as x
+  do "front.get" with "target" as v
+  do "test.same" with "linux-x86_64 is the x86-64 program", the v and "linux-x86" as x
+  do "front.opts" with "a.neno\n--target\nlinux-x86" as note
+  do "test.missing" with "the old name linux-x86 still works", the note as x
+  do "front.opts" with "a.neno\n--direct" as note
+  do "front.run only" with 0 as v
+  do "test.same" with "--direct is an option of neno run", the v and "--direct" as x
+  do "front.opts" with "a.neno\n-j\n2" as note
+  do "front.run only" with 0 as v
+  do "test.missing" with "-j is an option of neno build", the v as x
   do "front.opts" with "a.neno\n--target\nandroid-arm64" as note
   do "test.missing" with "android-arm64 is right", the note as x
   do "front.get" with "target" as v
@@ -59,6 +80,23 @@ when the program starts
   do "test.same" with "--time 9 is not forever", the v and "" as x
   do "front.get" with "time" as v
   do "test.same" with "the time is kept", the v and "9" as x
+  do "front.opts" with "a.neno\n--forever" as note
+  do "front.get" with "time" as v
+  do "test.same" with "--forever is --time 0", the v and "0" as x
+  do "front.opts" with "a.neno\n--forever\n--time\n9" as note
+  do "front.get" with "forever" as v
+  do "test.same" with "--time after --forever wins", the v and "" as x
+  do "front.opts" with "a.neno\n--time\n9\n--forever" as note
+  do "front.get" with "time" as v
+  do "test.same" with "--forever after --time wins", the v and "0" as x
+  do "front.run only" with 0 as v
+  do "test.same" with "neno build names --forever", the v and "--forever" as x
+  do "front.switch note" with "!NENO_LOCK=maybe is not a value" as v
+  do "test.same" with "a setting note is kept", the v and "!NENO_LOCK=maybe is not a value" as x
+  do "front.switch note" with "off" as v
+  remember 0 as m
+  if the v is missing, remember 1 as m
+  do "test.same" with "a setting value is not a note", the m and 1 as x
   do "front.opts" with "a.neno\n-o\nout\n--model\nm.nmw" as note
   do "front.get" with "out" as v
   do "test.same" with "-o is kept", the v and "out" as x
@@ -100,9 +138,11 @@ when the program starts
 
   do "front.usage" with 0 as text
   do "front.count" with the text as n
-  do "test.same" with "the help text has 36 lines", the n and 36 as x
+  do "test.same" with "the help text has 41 lines", the n and 41 as x
   do "front.nth" with the text and 0 as v
   do "test.same" with "the help text starts with usage:", the v and "usage:" as x
-  do "front.nth" with the text and 35 as v
+  do "front.nth" with the text and 30 as v
+  do "test.same" with "info and selftest are under the model developers heading", the v and "for model developers:" as x
+  do "front.nth" with the text and 40 as v
   do "test.same" with "the help text ends with the install line", the v and "Install it once with ./install.sh --model W.nmw." as x
   do "test.done" as x

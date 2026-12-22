@@ -97,9 +97,9 @@ The place of row `y`, column `x` is `y times 61 plus x`.
 
 ## A program file for the Mac
 
-`tools/native/machwrite.py PROGRAM.neno OUT` makes a program for a Mac with Apple silicon. It starts on its own, with no emulator:
+`neno build PROGRAM.neno -o OUT` on a Mac with Apple silicon makes a program for that Mac. It starts on its own, with no emulator:
 
-    python3 tools/native/machwrite.py examples/games/boxy.neno boxy
+    neno build examples/games/boxy.neno -o boxy
     ./boxy
 
 The terminal plugin has a second file, `plugins/terminal.macos.neno`, with the phrases that ask a Mac for other things than Linux.

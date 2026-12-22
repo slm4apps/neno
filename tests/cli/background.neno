@@ -1,0 +1,12 @@
+# A server whose background task writes a file at once, while the server answers `/` (no request is needed for the task to run).
+serve on port 8491
+
+when the program starts
+  start "tick" in the background
+  log "main done"
+
+when someone GETs /
+  reply with "hello"
+
+define "tick"
+  write "tick at once" to the file "tick.txt"

@@ -1,5 +1,6 @@
 # run: `neno run`, `neno dev` and the one-test run of `neno test`, written in Neno. It is what the earlier Rust shell's main.rs does in `run`, `run_in`, `spawn_app`, `stop_app`, `stamp` and `run_test`.
-# The build is done by the build tool (a program, as in front.neno); the program is started in the sandbox program (tools/sandbox/neno-sandbox in the install folder, else in a folder above this program), or directly (--direct).
+# The build is done by the build tool (a program, as in front.neno); the program is started in the sandbox program (tools/sandbox/neno-sandbox in the install folder, else in a folder above this program), or directly (--direct, or NENO_SANDBOX=off for every run;
+# "run.off line" is the one line said then). Every note about a sandbox that cannot be found or started says the cause and the fix ("run.missing", "run.sandbox ended"; docs/safety.md).
 # Phrases: "run.main" fname, tool, tail and flags gives the exit code; "run.test" fname, tool, tail and flags gives the log text of one test program (the way it ended is in "run.last code" and "run.last timeout"; the unset
 # and a note in "run.last note" when it could not be built or started). The tail is what follows `build FILE -o OUT` on the build tool's command line (it starts with a line feed). flags is five lines: seconds,
 # forever (1 or 0), direct, watch, log. A tail that starts with the character ! is not a command line but the note why no build can be made: the note is what follows the !.
@@ -14,7 +15,7 @@ use the versions plugin
 make a buffer of 16 bytes as ru_st
 make a buffer of 600 bytes as ru_note
 
-# whole numbers up to 16777215 in ru_st at slot (4 bytes each): 0 last end code, 1 last end was a timeout
+# whole numbers up to 16777215 in ru_st at slot (4 bytes each): 0 last end code, 1 last end was a timeout, 2 last test was built but not started
 define "run.num" taking slot
   calculate the slot times 4 as pos
   remember the byte at the pos of ru_st as b0
@@ -82,6 +83,52 @@ define "run.err" taking text
   ask the system for call 64 with 2, the line and the n as put
   give back 2
 
+# 1 when the sandbox is turned off for every run: NENO_SANDBOX=off (also 0, no or false), else 0 (docs/safety.md, "Turning the sandbox off")
+define "run.off" taking unused
+  # an unknown value never gets here: the front refuses it first (args.switch)
+  do "args.switch" with "NENO_SANDBOX" as want
+  if the want is "off", give back 1
+  give back 0
+
+# 1 when this run has no sandbox: --direct (the third line of the flags is 1) or NENO_SANDBOX=off
+define "run.direct" taking flags
+  do "files.line" with the flags and 2 as direct
+  if the direct is "1", give back 1
+  do "run.off" with 0 as off
+  give back the off
+
+# the one line said when the sandbox is off: why, what it means for a server, and how to turn the sandbox back on; the unset when the sandbox is on
+define "run.off line" taking flags
+  do "files.line" with the flags and 2 as direct
+  remember 0 as flag
+  if the direct is "1"
+    remember 1 as flag
+  do "run.off" with 0 as off
+  if the flag is 0
+    if the off is 0, give back the unset
+  if the flag is 1
+    remember "neno: the sandbox is off for this run (--direct): the program runs as a normal process with your rights" as say
+    remember "leave out --direct to use the sandbox" as back
+  otherwise
+    remember "neno: the sandbox is off (NENO_SANDBOX=off): the program runs as a normal process with your rights" as say
+    remember "unset NENO_SANDBOX (or set NENO_SANDBOX=on) to turn the sandbox back on" as back
+  do "args.env value" with "NENO_HOST" as host
+  if the host is missing
+    do "join of" with the say and "; a server listens on all network interfaces unless NENO_HOST is set (for example NENO_HOST=127.0.0.1); " as say
+  otherwise
+    do "join of" with the say and "; a server listens on " as say
+    do "join of" with the say and the host as say
+    do "join of" with the say and " (NENO_HOST); " as say
+  do "join of" with the say and the back as say
+  give back the say
+
+# the note when the sandbox program cannot be found: where it was looked for, the fix, and the two ways to run without it
+define "run.missing" taking unused
+  do "run.home" with 0 as home
+  join "cannot find the sandbox program: looked for tools/sandbox/neno-sandbox in " and the home as t
+  do "join of" with the t and " (NENO_HOME, else ~/.neno) and in the folders above the neno program. Fix: install Neno again (./install.sh from the Neno folder, or the install line in README.md), or unset NENO_HOME if it points to the wrong folder; or run without the sandbox: add --direct (neno run, neno dev, neno test), or set NENO_SANDBOX=off for every run (docs/safety.md, \"Sandbox errors and how to fix them\")" as t
+  give back the t
+
 # the install folder: NENO_HOME, else ~/.neno
 define "run.home" taking unused
   do "args.env value" with "NENO_HOME" as home
@@ -91,6 +138,35 @@ define "run.home" taking unused
     do "join of" with the base and "/.neno" as home
   give back the home
 
+# a program started by its bare name (no "/" in it, found through PATH): the first PATH folder that holds it; the unset when the name
+# has a "/" (the system started it by that path) or no PATH folder holds it
+define "run.inpath" taking name
+  remember the length of the name as len
+  if the len is 0, give back the unset
+  calculate the len minus 1 as lastn
+  for each i from 0 to the lastn
+    if the byte at the i of name is 47, give back the unset
+  do "args.env value" with "PATH" as dirs
+  if the dirs is missing, give back the unset
+  remember the length of the dirs as plen
+  remember 0 as start
+  for each i from 0 to the plen
+    remember 0 as ends
+    if the i is the plen
+      remember 1 as ends
+    otherwise
+      if the byte at the i of dirs is 58
+        remember 1 as ends
+    if the ends is 1
+      if the i is more than the start
+        do "part of" with the dirs, the start and the i as dir
+        join the dir and "/" as dir2
+        join the dir2 and the name as spot
+        do "files.kind" with the spot as kind
+        if the kind is 1, give back the spot
+      calculate the i plus 1 as start
+  give back the unset
+
 # the sandbox program: tools/sandbox/neno-sandbox in the install folder, else in one of the folders above this program (a source checkout built in place); the current folder is never searched
 define "run.sandbox" taking unused
   do "run.home" with 0 as home
@@ -98,6 +174,10 @@ define "run.sandbox" taking unused
   do "files.kind" with the spot as kind
   if the kind is 1, give back the spot
   do "args.get" with 0 as me
+  do "run.inpath" with the me as found
+  remember the length of the found as flen
+  if the flen is more than 0
+    remember the found as me
   do "files.realpath" with the me as real
   if the real is missing, give back the unset
   remember the real as dir
@@ -140,6 +220,20 @@ define "run.stamp" taking fname
   do "join of" with the t4 and the s3 as t5
   give back the t5
 
+# Remove a standalone flag from the end of the build tail (possibly followed by other flags).
+define "run.without flag" taking tail and flag
+  do "position of" with the flag, the tail and 0 as at
+  if the at is missing, give back the tail
+  remember the length of the flag as width
+  calculate the at plus the width as end
+  remember the length of the tail as total
+  if the end is less than the total
+    if the byte at the end of tail is not 10, give back the tail
+  do "part of" with the tail, 0 and the at as head
+  do "part of" with the tail, the end and the total as after
+  do "join of" with the head and the after as cleaned
+  give back the cleaned
+
 # one build by the build tool; gives the end code, 2 when the tool could not be started
 define "run.build" taking tool, fname, out and tail
   do "versions.build" with the tool, the fname, the out, the tail and 0 as code
@@ -164,18 +258,18 @@ define "run.build quiet" taking tool, fname, out and tail
   if the code is 2
     if the clen is more than 1
       calculate the clen minus 1 as lastc
-      remember the lastc as from
+      remember the lastc as source
       remember 1 as seeking
       repeat while the seeking is 1
-        if the from is 0
+        if the source is 0
           calculate 0 plus 0 as seeking
         otherwise
-          calculate the from minus 1 as prev
+          calculate the source minus 1 as prev
           if the byte at the prev of caught is 10
             calculate 0 plus 0 as seeking
           otherwise
-            remember the prev as from
-      do "part of" with the caught, the from and the lastc as lastline
+            remember the prev as source
+      do "part of" with the caught, the source and the lastc as lastline
       remember the length of the lastline as llen
       if the llen is more than 6
         do "part of" with the lastline, 0 and 6 as head
@@ -224,7 +318,7 @@ define "run.halt" taking pid
     if the r is not 0, give back 1
     do "proc.sleep" with 50 as z2
   do "proc.kill" with the pid and 9 as z3
-  ask the system for call 260 with the pid, the st and 0 and 0 as r2
+  ask the system for call 260 with the pid, the st, 0 and 0 as r2
   give back 1
 
 # the end code of the process when it has ended, else below 0 (still running)
@@ -238,8 +332,27 @@ define "run.poll" taking pid
   do "sandbox.decode" with the st as code
   give back the code
 
+# what to tell the user when the sandbox program (its path is sandbox) did not start the program: end code 125 (the sandbox said why) or 126 (the sandbox program cannot be run), else the unset
+define "run.sandbox ended" taking code and sandbox
+  if the code is 125, give back "the sandbox did not start the program; the lines above say why and how to fix it"
+  if the code is 126
+    join "the sandbox program " and the sandbox as t
+    do "join of" with the t and " could not be run (end code 126: it is not executable). Fix: chmod +x " as t
+    do "join of" with the t and the sandbox as t
+    do "join of" with the t and ", or install Neno again (./install.sh); or run without the sandbox: add --direct, or set NENO_SANDBOX=off for every run (docs/safety.md, \"Sandbox errors and how to fix them\")" as t
+    give back the t
+  give back the unset
+
 # what to tell the user when the program did not end by itself, else the unset
-define "run.ended by" taking code
+define "run.ended by" taking code and sandbox
+  if the sandbox is missing
+    remember 0 as nosb
+  otherwise
+    do "run.sandbox ended" with the code and the sandbox as why
+    if the why is missing
+      remember 0 as nowhy
+    otherwise
+      give back the why
   if the code is 137, give back "the system stopped the program; the usual reason is that it needed more memory than it may use"
   if the code is 133, give back "the program stopped at an error: a value or position was out of range, or the system gave it no more memory"
   if the code is 138, give back "the program crashed: it used memory that is not its own, or too many phrases were called inside each other"
@@ -250,22 +363,27 @@ define "run.loop" taking fname, tool, tail, flags and dir
   do "files.line" with the flags and 0 as secstext
   do "whole index" with the secstext as secs
   do "files.line" with the flags and 1 as forever
-  do "files.line" with the flags and 2 as direct
+  do "run.direct" with the flags as off
+  remember "0" as direct
+  if the off is 1
+    remember "1" as direct
   do "files.line" with the flags and 3 as watch
   remember the unset as sandbox
   if the direct is "1"
-    remember 0 as plain
+    do "run.off line" with the flags as offsay
+    log the offsay
   otherwise
     do "run.sandbox" with 0 as found
     if the found is missing
-      do "run.err" with "cannot find the sandbox (tools/sandbox/neno-sandbox in NENO_HOME, or next to the neno program); run ./install.sh from the Neno folder to install it" as z
+      do "run.missing" with 0 as note
+      do "run.err" with the note as z
       give back 2
     remember the found as sandbox
   remember 0 as n
   do "join of" with the dir and "/app-0" as out
   remember 0 as child
   if the direct is "1"
-    remember "DIRECTLY (no sandbox, it listens on all network interfaces)" as how
+    remember "directly (no sandbox)" as how
   otherwise
     remember "in the sandbox" as how
   if the forever is "1"
@@ -274,6 +392,9 @@ define "run.loop" taking fname, tool, tail, flags and dir
     join "for up to " and the secs as l1
     do "join of" with the l1 and " s (Ctrl-C stops it)" as limit
   do "run.build" with the tool, the fname, the out and the tail as code
+  # Review and clear permissions only on the initial build, never on watch rebuilds.
+  do "run.without flag" with the tail and "\n--forget-yes" as tail
+  do "run.without flag" with the tail and "\n--repin" as tail
   if the code is 0
     do "join of" with "running " and the how as say
     do "join of" with the say and " " as say
@@ -308,7 +429,7 @@ define "run.loop" taking fname, tool, tail, flags and dir
         remember 1 as finished
       if the finished is 1
         if the watch is not "1"
-          do "run.ended by" with the ended as why
+          do "run.ended by" with the ended and the sandbox as why
           if the why is missing
             remember 0 as quiet
           otherwise
@@ -316,7 +437,7 @@ define "run.loop" taking fname, tool, tail, flags and dir
           remember the ended as result
           remember 0 as going
         otherwise
-          do "run.ended by" with the ended as why
+          do "run.ended by" with the ended and the sandbox as why
           if the why is missing
             join "the program exited (exit status: " and the ended as w1
             do "join of" with the w1 and ")" as why
@@ -394,20 +515,80 @@ define "run.main" taking fname, tool, tail and flags
   do "files.remove tree" with the dir as z
   give back the code
 
-# one test program: builds it, runs it in the sandbox with its output caught, and gives the log text. The way it ended: "run.last code" (an end code) and "run.last timeout" (1 when the sandbox's timer ran out).
+# the child process of a test run without the sandbox (neno test --direct, or NENO_SANDBOX=off): starts the program inside the scratch folder (its own process group, TMPDIR the scratch folder, standard input
+# /dev/null, standard output to wfd), stops the whole group after secs seconds, and ends with the program's end code: 124 when the time ran out, as the sandbox does. It never gives back.
+# rfd (the parent's read end) is closed only after the start: on a Mac proc.pipe takes the write end to be the read end plus 1, so no file number may be free below the open ones
+define "run.direct child" taking out, secs, scratch, nullfd, wfd and rfd
+  do "sys.cstring" with the scratch as zdir
+  ask the system for call 49 with the zdir as moved
+  if the moved is less than 0
+    do "proc.exit" with 126 as z0
+  do "join of" with "TMPDIR=" and the scratch as args
+  do "join of" with the args and "\n" as args
+  do "join of" with the args and the out as args
+  do "proc.group" with 1 as z1
+  do "proc.spawn" with "/usr/bin/env", the args, the nullfd and the wfd as pid
+  do "proc.group" with 0 as z2
+  do "proc.close" with the wfd as z3
+  do "proc.close" with the rfd as z3b
+  if the pid is less than 1
+    do "proc.exit" with 127 as z4
+  do "sandbox.now" with 0 as t0
+  calculate the secs times 1000000 as limit
+  calculate the t0 plus the limit as deadline
+  make a buffer of 8 bytes as st
+  remember 0 as state
+  remember 0 as code
+  repeat while the state is 0
+    ask the system for call 260 with the pid, the st, 1 and 0 as r
+    if the r is the pid
+      do "sandbox.decode" with the st as c
+      remember the c as code
+      remember 1 as state
+    if the r is less than 0
+      remember 127 as code
+      remember 1 as state
+    if the state is 0
+      do "sandbox.now" with 0 as now
+      if the now is more than the deadline
+        remember 2 as state
+      otherwise
+        do "proc.sleep" with 10 as z5
+  do "sandbox.kill group" with the pid as z6
+  if the state is 2
+    ask the system for call 260 with the pid, the st, 0 and 0 as r2
+    join "neno: timeout after " and the secs as m1
+    do "join of" with the m1 and "s, process group killed" as m2
+    do "sandbox.say" with the m2 as z7
+    remember 124 as code
+  do "proc.exit" with the code as z8
+  give back the code
+
+# 1 when the last test program was built but could not be started (its note says why), 0 when it was not built
+define "run.last started" taking unused
+  do "run.num" with 2 as v
+  give back the v
+
+# one test program: builds it, runs it in the sandbox (or directly: neno test --direct, or NENO_SANDBOX=off) with its output caught, and gives the log text. The way it ended: "run.last code" (an end code) and
+# "run.last timeout" (1 when the timer ran out). The unset when it could not be built or started: "run.last note" says why, "run.last started" which of the two.
 define "run.test" taking fname, tool, tail and flags
   do "run.set note" with "" as z0
   do "run.setnum" with 0 and 0 as z1
   do "run.setnum" with 1 and 0 as z2
+  do "run.setnum" with 2 and 0 as z2b
   if the byte at 0 of tail is 33
     remember the length of the tail as tlen
     do "part of" with the tail, 1 and the tlen as note
     do "run.set note" with the note as z3
     give back the unset
-  do "run.sandbox" with 0 as sandbox
-  if the sandbox is missing
-    do "run.set note" with "cannot find the sandbox (tools/sandbox/neno-sandbox in NENO_HOME, or next to the neno program)" as z4
-    give back the unset
+  do "run.direct" with the flags as off
+  remember the unset as sandbox
+  if the off is 0
+    do "run.sandbox" with 0 as sandbox
+    if the sandbox is missing
+      do "run.missing" with 0 as note
+      do "run.set note" with the note as z4
+      give back the unset
   do "files.private" with "neno-test" as dir
   if the dir is missing
     do "run.set note" with "could not make a private temporary folder" as z5
@@ -419,6 +600,13 @@ define "run.test" taking fname, tool, tail and flags
     give back the unset
   do "files.line" with the flags and 0 as secstext
   do "whole index" with the secstext as secs
+  remember the unset as scratch
+  if the off is 1
+    do "files.private" with "neno-scratch" as scratch
+    if the scratch is missing
+      do "run.set note" with "could not make a private temporary folder" as z5b
+      do "files.remove tree" with the dir as z5c
+      give back the unset
   do "proc.pipe" with 0 as rfd
   do "proc.pipe out" with 0 as wfd
   do "sys.here" with 0 as here
@@ -426,27 +614,51 @@ define "run.test" taking fname, tool, tail and flags
   ask the system for call 56 with the here, the znull, 0 and 0 as nullfd
   if the nullfd is less than 1
     remember 0 as nullfd
-  # the program starts inside the sandbox's scratch folder (NENO_SANDBOX_SCRATCH_CWD=1, as the old shell did for `neno test`): /usr/bin/env sets it, then starts the sandbox
-  do "join of" with "NENO_SANDBOX_SCRATCH_CWD=1\n" and the sandbox as args
-  do "join of" with the args and "\n-t\n" as args
-  join "" and the secs as secstr
-  do "join of" with the args and the secstr as args
-  do "join of" with the args and "\n" as args
-  do "join of" with the args and the out as args
   do "sandbox.now" with 0 as t0
-  do "proc.spawn" with "/usr/bin/env", the args, the nullfd and the wfd as pid
+  if the off is 1
+    do "proc.fork" with 0 as pid
+    if the pid is 0
+      do "run.direct child" with the out, the secs, the scratch, the nullfd, the wfd and the rfd as zd
+  otherwise
+    # the program starts inside the sandbox's scratch folder (NENO_SANDBOX_SCRATCH_CWD=1, as the old shell did for `neno test`): /usr/bin/env sets it, then starts the sandbox
+    do "join of" with "NENO_SANDBOX_SCRATCH_CWD=1\n" and the sandbox as args
+    do "join of" with the args and "\n-t\n" as args
+    join "" and the secs as secstr
+    do "join of" with the args and the secstr as args
+    do "join of" with the args and "\n" as args
+    do "join of" with the args and the out as args
+    do "proc.spawn" with "/usr/bin/env", the args, the nullfd and the wfd as pid
   do "proc.close" with the wfd as z8
   if the nullfd is more than 0
     do "proc.close" with the nullfd as z9
   if the pid is less than 1
     do "proc.close" with the rfd as z10
-    do "run.set note" with "could not start the sandbox" as z11
+    if the off is 1
+      do "run.set note" with "could not start the test program: the system refused a new process (too many processes, or not enough memory); close some programs and run neno test again" as z11
+      do "files.remove tree" with the scratch as z11b
+    otherwise
+      join "could not start the sandbox program " and the sandbox as m1
+      do "join of" with the m1 and ": the system refused a new process (too many processes, or not enough memory); close some programs and run neno test again, or run without the sandbox: neno test --direct, or NENO_SANDBOX=off for every run" as m2
+      do "run.set note" with the m2 as z11
+    do "run.setnum" with 2 and 1 as z11c
     do "files.remove tree" with the dir as z12
     give back the unset
   do "proc.read all" with the rfd as log
   do "proc.close" with the rfd as z13
   do "proc.wait" with the pid as end
   do "sandbox.now" with 0 as t1
+  if the off is 1
+    do "files.remove tree" with the scratch as z13b
+  otherwise
+    if the length of the log is 0
+      do "run.sandbox ended" with the end and the sandbox as why
+      if the why is missing
+        remember 0 as z13f
+      otherwise
+        do "run.set note" with the why as z13c
+        do "run.setnum" with 2 and 1 as z13d
+        do "files.remove tree" with the dir as z13e
+        give back the unset
   calculate the t1 minus the t0 as spent
   calculate the secs times 1000000 as limitus
   do "run.setnum" with 0 and the end as z14

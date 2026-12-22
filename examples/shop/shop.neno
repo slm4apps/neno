@@ -1,0 +1,47 @@
+# Shop: a larger project laid out in areas. The tree and the reason for each part are in README.md.
+#   products   GET /api/products, GET /api/products/:id, POST /api/products {"name", "price", "stock"}
+#   orders     POST /api/orders {"product": 1, "quantity": 3}, GET /api/orders
+# The plugins (plugins/*.neno) hold the logic that has no request in it, so tests can call it:
+#   money (cents), pricing (what an order costs, uses money), checks (what a request may hold)
+serve on port 8180
+use the pricing plugin
+use the checks plugin
+use the money plugin
+serve the files in "public"
+
+# ---- tables ----
+there is a table products with name, price and stock
+there is a table orders with product, quantity and total
+
+# ---- area: products ----
+when someone GETs /api/products
+  find all the products in products
+  reply with the products as JSON
+
+when someone GETs /api/products/:id
+  find the product in products whose id is the id in the path
+  if there is none, reply 404 with "no such product"
+  reply with the product as JSON
+
+when someone POSTs /api/products
+  the body must have a name, a price and a stock
+  do "checks.product" with the name in the body, the price in the body and the stock in the body as problem
+  if the problem is not "", reply 422 with the problem
+  add it to products
+  reply 201 with the new product as JSON
+
+# ---- area: orders ----
+when someone POSTs /api/orders
+  the body must have a product and a quantity
+  find the product in products whose id is the product in the body
+  if there is none, reply 404 with "no such product"
+  do "checks.order" with the quantity in the body and the stock of the product as problem
+  if the problem is not "", reply 422 with the problem
+  do "pricing.total" with the price of the product and the quantity in the body as total
+  add it to orders
+  set total of the new order to the total
+  reply 201 with the new order as JSON
+
+when someone GETs /api/orders
+  find all the orders in orders
+  reply with the orders as JSON

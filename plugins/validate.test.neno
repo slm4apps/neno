@@ -49,12 +49,12 @@ define "limit case" taking tables, name, k and lim
   if the name is "find_one_begin", remember 3 as many
   remember 0 as top
   if the byte at 0 of name is 100, remember 1 as top
-  do "sized" with the name, the k, the lim and the many as at
+  do "sized" with the name, the k, the lim and the many as offset
   join "limit " and the name as t1
   join the t1 and " " as t2
   join the t2 and the k as t3
   join the t3 and " at" as t4
-  do "finds" with the t4, the top, the at, the tables and "bytes long" as r1
+  do "finds" with the t4, the top, the offset, the tables and "bytes long" as r1
   calculate the lim plus 1 as over
   do "sized" with the name, the k, the over and the many as above
   join the t3 and " over" as t5

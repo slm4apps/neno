@@ -12,6 +12,11 @@
 #            without bwrap: no restriction on files or network, only the timeout, the process group kill and the
 #            scratch directory. It says so on stderr. (A plain Linux has nothing else that works without root.)
 #   NENO_SANDBOX=plain forces the plain Linux run, e.g. when bwrap is installed but cannot start (some containers).
+#   NENO_SANDBOX=off is read by `neno` itself: it then does not call this program at all (docs/safety.md).
+#
+# When the guard cannot start, stderr names the cause and the fix (docs/safety.md, "Sandbox errors and how to fix
+# them"). macOS: nothing is run and the exit status is 125. Linux: the run goes on with only the timeout and the
+# scratch directory, as before.
 #
 # The server's port is the host loopback port it binds: a client on this host reaches it. Reading is never
 # restricted. It is a guard against a wrong program writing files (macOS and Linux with bwrap) or reaching the network
@@ -19,11 +24,22 @@
 set -u
 secs=30
 if [ "${1:-}" = "-t" ]; then secs="$2"; shift 2; fi
-[ $# -ge 1 ] || { echo "usage: neno-sandbox [-t SECONDS] BINARY [ARGS...]" >&2; exit 2; }
+# --require-guard: never run without the file guard (a Linux without a working bwrap gives 125, nothing is run).
+# --guard-check: run nothing; print "neno-sandbox guard: NAME" and exit 0 when the guard starts here, else 125.
+# Both are for tools that must not run unguarded (tools/pipeline/check.py); the default behaviour is unchanged.
+require_guard=0; guard_check=0
+if [ "${1:-}" = "--require-guard" ]; then require_guard=1; shift; fi
+if [ "${1:-}" = "--guard-check" ] && [ $# -eq 1 ]; then guard_check=1; require_guard=1; set -- /usr/bin/true; fi
+[ $# -ge 1 ] || { echo "usage: neno-sandbox [-t SECONDS] [--require-guard] BINARY [ARGS...] | neno-sandbox --guard-check" >&2; exit 2; }
 here="$(cd "$(dirname "$0")" && pwd)"
 os="$(uname -s)"
 if [ "$os" = Darwin ]; then scratch="$(mktemp -d /private/tmp/neno-sandbox.XXXXXX)"
 else scratch="$(mktemp -d "${TMPDIR:-/tmp}/neno-sandbox.XXXXXX")"; fi
+if [ -z "$scratch" ]; then
+  printf 'neno-sandbox: could not make the scratch folder: the program was not started\n  cause: the temporary folder (%s) is full or not writable, or neno itself runs inside another sandbox that forbids writing there\n  fix: free space in that folder, or run neno from a normal Terminal window\n  or run without the sandbox: add --direct (neno run, neno dev, neno test), or set NENO_SANDBOX=off for every run; see "Sandbox errors and how to fix them" in docs/safety.md\n' \
+    "$([ "$os" = Darwin ] && echo /private/tmp || echo "${TMPDIR:-/tmp}")" >&2
+  exit 125
+fi
 pid=""
 cleanup() { [ -n "$pid" ] && kill "$pid" 2>/dev/null && wait "$pid" 2>/dev/null; rm -rf "$scratch"; }
 trap cleanup EXIT
@@ -46,16 +62,50 @@ if [ "${NENO_SANDBOX_SCRATCH_CWD:-}" = 1 ]; then
   cd "$scratch" || exit 1
 fi
 
+# the two ways to run without the sandbox, the last line of every sandbox message
+off="  or run without the sandbox: add --direct (neno run, neno dev, neno test), or set NENO_SANDBOX=off for every run; see \"Sandbox errors and how to fix them\" in docs/safety.md"
+# macOS: the program is not started when the Seatbelt guard cannot start (exit 125)
+nostart() { printf 'neno-sandbox: %s: the program was not started\n  cause: %s\n  fix: %s\n%s\n' "$1" "$2" "$3" "$off" >&2; exit 125; }
+
 if [ "$os" = Darwin ]; then
+  [ -x /usr/bin/sandbox-exec ] || nostart "/usr/bin/sandbox-exec (the macOS sandbox tool) was not found" \
+    "this macOS has no sandbox-exec, or it was removed" "reinstall or update macOS"
+  [ -r "$here/neno.sb" ] || nostart "the sandbox profile $here/neno.sb is missing" \
+    "the Neno install is incomplete" "install Neno again (./install.sh) so tools/sandbox/neno.sb is put back"
+  if ! err=$(/usr/bin/sandbox-exec -D "SCRATCH=$scratch" -f "$here/neno.sb" /usr/bin/true 2>&1 >/dev/null); then
+    nostart "the macOS sandbox could not start (${err:-sandbox-exec failed})" \
+      "neno itself runs inside another sandbox (some apps, editors, CI runners and AI agent shells do this), and macOS refuses to start this one inside it" \
+      "run neno from a normal Terminal window"
+  fi
+  [ "$guard_check" = 1 ] && { echo "neno-sandbox guard: seatbelt"; exit 0; }
   TMPDIR="$scratch" "${timer[@]}" /usr/bin/sandbox-exec -D "SCRATCH=$scratch" -f "$here/neno.sb" "$@" &
 else
   guard=()
-  if [ "${NENO_SANDBOX:-}" != plain ] && command -v bwrap >/dev/null 2>&1 \
-     && bwrap --ro-bind / / --dev-bind /dev /dev --proc /proc --bind "$scratch" "$scratch" --die-with-parent --new-session true >/dev/null 2>&1; then
+  # Linux: the run goes on with only the timeout and the scratch directory; the note says why and how to fix it
+  noguard() {
+    if [ "$require_guard" = 1 ]; then   # --require-guard / --guard-check: refuse instead of running without the guard
+      printf 'neno-sandbox: %s, so there is no file guard: the program was not started (--require-guard)\n  cause: %s\n  fix: %s\n' "$1" "$2" "$3" >&2
+      exit 125
+    fi
+    printf 'neno-sandbox: %s, so there is no file guard: only the time limit and a scratch folder apply\n  cause: %s\n  fix: %s\n%s\n' "$1" "$2" "$3" "$off" >&2; }
+  userns=/proc/sys/kernel/apparmor_restrict_unprivileged_userns
+  if [ "${NENO_SANDBOX:-}" = plain ]; then
+    noguard "NENO_SANDBOX=plain is set" "you asked for no bwrap guard" "unset NENO_SANDBOX to use bwrap again"
+  elif ! command -v bwrap >/dev/null 2>&1; then
+    noguard "bwrap (bubblewrap) is not installed" "the Linux file guard of the sandbox is bwrap" \
+      "install it: sudo apt install bubblewrap (Debian, Ubuntu), sudo dnf install bubblewrap (Fedora), sudo pacman -S bubblewrap (Arch)"
+  elif err=$(bwrap --ro-bind / / --dev-bind /dev /dev --proc /proc --bind "$scratch" "$scratch" --die-with-parent --new-session true 2>&1 >/dev/null); then
     guard=(bwrap --ro-bind / / --dev-bind /dev /dev --proc /proc --bind "$scratch" "$scratch" --die-with-parent --new-session)
+  elif [ "$(cat "$userns" 2>/dev/null)" = 1 ]; then
+    noguard "bwrap is installed but could not start (${err:-no reason given})" \
+      "this system blocks user namespaces for normal users: kernel.apparmor_restrict_unprivileged_userns = 1 (the default on Ubuntu 23.10 and later)" \
+      "allow it for bwrap with an AppArmor profile, or for every program: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 (lost at reboot unless put in /etc/sysctl.d/)"
   else
-    echo "neno-sandbox: no file or network guard on this Linux (bwrap not available or not allowed): only the timeout and a scratch directory" >&2
+    noguard "bwrap is installed but could not start (${err:-no reason given})" \
+      "this system or container does not let normal users make user namespaces (for example kernel.unprivileged_userns_clone = 0 on older Debian, a seccomp or AppArmor policy, or a container started without them)" \
+      "allow user namespaces on the host or container (for Docker: --security-opt seccomp=unconfined, or run neno on the host)"
   fi
+  [ "$guard_check" = 1 ] && { echo "neno-sandbox guard: bwrap"; exit 0; }
   TMPDIR="$scratch" "${timer[@]}" ${guard[@]+"${guard[@]}"} "$@" &
 fi
 pid=$!

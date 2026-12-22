@@ -1,0 +1,22 @@
+# The checks of the requests. Each gives back "" when the request is good, else the sentence for the 422 answer.
+#   checks.product   a name, a price such as "12.50" and a stock
+#   checks.order     a quantity and the stock that is left
+
+define "checks.product" taking name, price and stock
+  if the length of the name is 0
+    give back "a product needs a name"
+  calculate the price times 100 as scaled
+  if the scaled is less than 1
+    give back "the price must be an amount such as 12.50"
+  calculate the stock plus 0 as left
+  if the left is less than 0
+    give back "the stock cannot be below 0"
+  give back ""
+
+define "checks.order" taking quantity and stock
+  calculate the quantity plus 0 as q
+  if the q is less than 1
+    give back "the quantity must be at least 1"
+  if the q is more than the stock
+    give back "there is not enough stock"
+  give back ""

@@ -106,7 +106,7 @@ define "cache.fnv byte" taking state and b
   do "cache.put32" with the state, 4 and the nlo as done
   give back 1
 
-define "cache.hex8" taking out, at and v
+define "cache.hex8" taking out, offset and v
   for each i from 0 to 7
     calculate 7 minus the i as k
     calculate the k times 4 as sh
@@ -115,7 +115,7 @@ define "cache.hex8" taking out, at and v
     calculate the d plus 48 as c
     if the d is more than 9
       calculate the d plus 87 as c
-    calculate the at plus the i as spot
+    calculate the offset plus the i as spot
     put the byte the c at the spot of out
   give back 1
 
@@ -213,8 +213,8 @@ define "cache.parse hex" taking text
     if the c is more than 64
       if the c is less than 71
         calculate the c plus 32 as c
-    calculate the pad plus the k as at
-    put the byte the c at the at of out
+    calculate the pad plus the k as offset
+    put the byte the c at the offset of out
     calculate the k plus 1 as k
   give back the out
 
@@ -230,11 +230,11 @@ define "cache.copy" taking src, spot, n, dst and place
   give back 1
 
 # the end of the entry at `at`, or the unset when the bytes there are not a whole entry (a torn tail)
-define "cache.entry end" taking tbl and at
+define "cache.entry end" taking tbl and offset
   remember the length of the tbl as len
-  calculate the at plus 4 as p
+  calculate the offset plus 4 as p
   if the p is more than the len, give back the unset
-  do "cache.get32" with the tbl and the at as n
+  do "cache.get32" with the tbl and the offset as n
   calculate the p plus the n as p
   if the p is more than the len, give back the unset
   calculate the p plus 4 as q
@@ -245,28 +245,28 @@ define "cache.entry end" taking tbl and at
   if the e is more than the len, give back the unset
   give back the e
 
-define "cache.key at" taking tbl and at
-  do "cache.get32" with the tbl and the at as n
-  calculate the at plus 4 as from
+define "cache.key at" taking tbl and offset
+  do "cache.get32" with the tbl and the offset as n
+  calculate the offset plus 4 as source
   make a buffer of the n bytes as key
-  do "cache.copy" with the tbl, the from, the n, the key and 0 as done
+  do "cache.copy" with the tbl, the source, the n, the key and 0 as done
   give back the key
 
 # 0 when the key of the entry at `at` is the same as `key`, 1 when it sorts before it, 2 when it sorts after it (byte by byte, a key that is the start of another sorts first)
-define "cache.compare" taking tbl, at and key
-  do "cache.get32" with the tbl and the at as n
+define "cache.compare" taking tbl, offset and key
+  do "cache.get32" with the tbl and the offset as n
   remember the length of the key as m
-  calculate the at plus 4 as base
-  remember the n as least
+  calculate the offset plus 4 as base
+  remember the n as minimum
   if the m is less than the n
-    remember the m as least
+    remember the m as minimum
   remember 0 as i
-  repeat while the i is less than the least
+  repeat while the i is less than the minimum
     calculate the base plus the i as spot
-    remember the byte at the spot of tbl as a
+    remember the byte at the spot of tbl as mixed
     remember the byte at the i of key as b
-    if the a is less than the b, give back 1
-    if the a is more than the b, give back 2
+    if the mixed is less than the b, give back 1
+    if the mixed is more than the b, give back 2
     calculate the i plus 1 as i
   if the n is less than the m, give back 1
   if the n is more than the m, give back 2
@@ -275,52 +275,52 @@ define "cache.compare" taking tbl, at and key
 # the offset of the first entry whose key is not before `key` (the length of the table when there is none)
 define "cache.slot" taking tbl and key
   remember the length of the tbl as len
-  remember 0 as at
-  repeat while the at is less than the len
-    do "cache.compare" with the tbl, the at and the key as c
-    if the c is not 1, give back the at
-    do "cache.entry end" with the tbl and the at as e
-    remember the e as at
+  remember 0 as offset
+  repeat while the offset is less than the len
+    do "cache.compare" with the tbl, the offset and the key as c
+    if the c is not 1, give back the offset
+    do "cache.entry end" with the tbl and the offset as e
+    remember the e as offset
   give back the len
 
 define "cache.find" taking tbl and key
-  do "cache.slot" with the tbl and the key as at
+  do "cache.slot" with the tbl and the key as offset
   remember the length of the tbl as len
-  if the at is the len, give back the unset
-  do "cache.compare" with the tbl, the at and the key as c
-  if the c is 0, give back the at
+  if the offset is the len, give back the unset
+  do "cache.compare" with the tbl, the offset and the key as c
+  if the c is 0, give back the offset
   give back the unset
 
 define "cache.count" taking tbl
   remember the length of the tbl as len
-  remember 0 as at
+  remember 0 as offset
   remember 0 as n
-  repeat while the at is less than the len
-    do "cache.entry end" with the tbl and the at as e
-    remember the e as at
+  repeat while the offset is less than the len
+    do "cache.entry end" with the tbl and the offset as e
+    remember the e as offset
     calculate the n plus 1 as n
   give back the n
 
-define "cache.toks of" taking tbl and at
-  do "cache.get32" with the tbl and the at as n
-  calculate the at plus 4 as p
+define "cache.toks of" taking tbl and offset
+  do "cache.get32" with the tbl and the offset as n
+  calculate the offset plus 4 as p
   calculate the p plus the n as p
   do "cache.get32" with the tbl and the p as k
   give back the k
 
-define "cache.tok" taking tbl, at and i
-  do "cache.get32" with the tbl and the at as n
-  calculate the at plus 8 as p
+define "cache.tok" taking tbl, offset and i
+  do "cache.get32" with the tbl and the offset as n
+  calculate the offset plus 8 as p
   calculate the p plus the n as p
   calculate the i times 2 as step
   calculate the p plus the step as p
   do "cache.get16" with the tbl and the p as v
   give back the v
 
-define "cache.conf bits" taking tbl, at and i
-  do "cache.get32" with the tbl and the at as n
-  do "cache.toks of" with the tbl and the at as k
-  calculate the at plus 8 as p
+define "cache.conf bits" taking tbl, offset and i
+  do "cache.get32" with the tbl and the offset as n
+  do "cache.toks of" with the tbl and the offset as k
+  calculate the offset plus 8 as p
   calculate the p plus the n as p
   calculate the k times 2 as skip
   calculate the p plus the skip as p
@@ -353,19 +353,19 @@ define "cache.entry" taking key, toks and confs
 define "cache.insert" taking tbl, key, entry and replace
   remember the length of the tbl as len
   remember the length of the entry as el
-  do "cache.slot" with the tbl and the key as at
-  remember the at as rest
-  if the at is less than the len
-    do "cache.compare" with the tbl, the at and the key as c
+  do "cache.slot" with the tbl and the key as offset
+  remember the offset as rest
+  if the offset is less than the len
+    do "cache.compare" with the tbl, the offset and the key as c
     if the c is 0
       if the replace is 0, give back the tbl
-      do "cache.entry end" with the tbl and the at as rest
+      do "cache.entry end" with the tbl and the offset as rest
   calculate the len minus the rest as tail
-  calculate the at plus the el as p
+  calculate the offset plus the el as p
   calculate the p plus the tail as size
   make a buffer of the size bytes as out
-  do "cache.copy" with the tbl, 0, the at, the out and 0 as done
-  do "cache.copy" with the entry, 0, the el, the out and the at as done
+  do "cache.copy" with the tbl, 0, the offset, the out and 0 as done
+  do "cache.copy" with the entry, 0, the el, the out and the offset as done
   do "cache.copy" with the tbl, the rest, the tail, the out and the p as done
   give back the out
 
@@ -376,38 +376,38 @@ define "cache.put" taking tbl, key, toks and confs
 
 define "cache.load" taking raw
   remember the length of the raw as len
-  remember 0 as at
+  remember 0 as offset
   remember 1 as sorted
   remember 1 as going
   make a buffer of 0 bytes as prev
   remember 0 as havep
   repeat while the going is 1
-    do "cache.entry end" with the raw and the at as e
+    do "cache.entry end" with the raw and the offset as e
     if the e is missing
       remember 0 as going
     otherwise
-      do "cache.key at" with the raw and the at as key
+      do "cache.key at" with the raw and the offset as key
       if the havep is 1
-        do "cache.compare" with the raw, the at and the prev as c
+        do "cache.compare" with the raw, the offset and the prev as c
         if the c is not 2
           remember 0 as sorted
       remember the key as prev
       remember 1 as havep
-      remember the e as at
-  remember the at as good
+      remember the e as offset
+  remember the offset as good
   make a buffer of the good bytes as tbl
   do "cache.copy" with the raw, 0, the good, the tbl and 0 as done
   if the sorted is 1, give back the tbl
   make a buffer of 0 bytes as out
-  remember 0 as at
-  repeat while the at is less than the good
-    do "cache.entry end" with the raw and the at as e
-    do "cache.key at" with the raw and the at as key
-    calculate the e minus the at as el
+  remember 0 as offset
+  repeat while the offset is less than the good
+    do "cache.entry end" with the raw and the offset as e
+    do "cache.key at" with the raw and the offset as key
+    calculate the e minus the offset as el
     make a buffer of the el bytes as entry
-    do "cache.copy" with the raw, the at, the el, the entry and 0 as done
+    do "cache.copy" with the raw, the offset, the el, the entry and 0 as done
     do "cache.insert" with the out, the key, the entry and 1 as out
-    remember the e as at
+    remember the e as offset
   give back the out
 
 # the directory number that means "the current folder" for the file calls: -100 on Linux; the Mac uses -2 and answers a bad number with -9, so it is tried once (the per target table of the files plugin, item D3, replaces this)

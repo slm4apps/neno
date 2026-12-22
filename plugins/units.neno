@@ -52,9 +52,9 @@ define "units.hex" taking s
     if the hi is more than 9, calculate the hi plus 87 as hc
     calculate the lo plus 48 as lc
     if the lo is more than 9, calculate the lo plus 87 as lc
-    calculate the i times 2 as at
-    calculate the at plus 1 as at2
-    put the byte the hc at the at of out
+    calculate the i times 2 as offset
+    calculate the offset plus 1 as at2
+    put the byte the hc at the offset of out
     put the byte the lc at the at2 of out
     calculate the i plus 1 as i
   join "x" and the out as line
@@ -74,8 +74,8 @@ define "units.names" taking text
       do "validate.number" with the w2 as nstr
       remember 0 as k
       repeat while the k is less than the nstr
-        calculate the row plus 2 as at
-        calculate the at plus the k as rownum
+        calculate the row plus 2 as offset
+        calculate the offset plus the k as rownum
         do "units.string" with the text and the rownum as s
         do "units.name" with the s as n
         if the n is missing
@@ -144,17 +144,17 @@ define "units.check used" taking text and k
 
 define "units.check once" taking text and k
   do "units.names" with the text as seen
-  remember "" as missing
+  remember "" as absent
   remember 1 as n
   calculate the k plus 1 as limit
   repeat while the n is less than the limit
     do "units.has" with the seen and the n as has
     if the has is 0
-      if the length of the missing is more than 0, join the missing and " " as missing
-      join the missing and the n as missing
+      if the length of the absent is more than 0, join the absent and " " as absent
+      join the absent and the n as absent
     calculate the n plus 1 as n
-  if the length of the missing is 0, give back ""
-  do "units.bracket" with the missing as shown
+  if the length of the absent is 0, give back ""
+  do "units.bracket" with the absent as shown
   join "the model left out part of this line (its quoted texts or numbers " and the shown as m1
   join the m1 and " are not used); did you mean a shorter line, or the same line split in two?" as m2
   give back the m2
@@ -163,15 +163,15 @@ define "units.check once" taking text and k
 define "units.lines" taking text
   remember the length of the text as len
   remember 0 as count
-  remember 0 as at
-  repeat while the at is less than the len
-    if the byte at the at of text is 10, calculate the count plus 1 as count
-    calculate the at plus 1 as at
+  remember 0 as offset
+  repeat while the offset is less than the len
+    if the byte at the offset of text is 10, calculate the count plus 1 as count
+    calculate the offset plus 1 as offset
   give back the count
 
 # the unit text with the real texts where the names are (see the top of the file)
 define "units.resolve" taking text and lits
-  do "units.lines" with the lits as have
+  do "units.lines" with the lits as available
   remember "" as out
   remember 0 as row
   remember 1 as going
@@ -190,8 +190,8 @@ define "units.resolve" taking text and lits
       do "validate.number" with the w2 as nstr
       remember 0 as k
       repeat while the k is less than the nstr
-        calculate the row plus 2 as at
-        calculate the at plus the k as rownum
+        calculate the row plus 2 as offset
+        calculate the offset plus the k as rownum
         do "units.string" with the text and the rownum as s
         do "units.name" with the s as n
         remember the s as real
@@ -201,11 +201,11 @@ define "units.resolve" taking text and lits
           calculate the n minus 1 as slot
           remember 0 as bad
           if the n is 0, remember 1 as bad
-          if the n is more than the have, remember 1 as bad
+          if the n is more than the available, remember 1 as bad
           if the bad is 1
             join "! I could not understand this line (the model read a text, number or path number " and the n as m1
             join the m1 and " in it, but the line has only " as m2
-            join the m2 and the have as m3
+            join the m2 and the available as m3
             join the m3 and "); did you mean a text in quotes, a number or a path that starts with /?\n" as m4
             give back the m4
           do "units.string" with the lits and the slot as lit
@@ -221,20 +221,20 @@ define "units.resolve" taking text and lits
 # the lines of a text from line number `row` on, `count` lines
 define "units.slice" taking text, row and count
   remember the length of the text as len
-  do "validate.offset" with the text and the row as from
+  do "validate.offset" with the text and the row as source
   calculate the row plus the count as last
   do "validate.offset" with the text and the last as until
-  if the from is more than the len, remember the len as from
+  if the source is more than the len, remember the len as source
   if the until is more than the len, remember the len as until
-  do "part of" with the text, the from and the until as cut
+  do "part of" with the text, the source and the until as cut
   give back the cut
 
 # the text from line number `row` to its end
 define "units.rest" taking text and row
   remember the length of the text as len
-  do "validate.offset" with the text and the row as from
-  if the from is more than the len, remember the len as from
-  do "part of" with the text, the from and the len as cut
+  do "validate.offset" with the text and the row as source
+  if the source is more than the len, remember the len as source
+  do "part of" with the text, the source and the len as cut
   give back the cut
 
 # the children the chunks of a unit take, from the table
@@ -242,17 +242,17 @@ define "units.need" taking text and tables
   do "validate.line" with the text and 1 as ops
   remember the length of the ops as oplen
   if the ops is ".", remember 0 as oplen
-  remember 0 as at
+  remember 0 as offset
   remember 0 as sum
-  repeat while the at is less than the oplen
-    do "validate.word end" with the ops and the at as end
-    do "part of" with the ops, the at and the end as name
+  repeat while the offset is less than the oplen
+    do "validate.word end" with the ops and the offset as end
+    do "part of" with the ops, the offset and the end as name
     do "validate.chunk" with the tables, the name and 2 as ck
     if the ck is missing
       remember 0 as nothing
     otherwise
       calculate the sum plus the ck as sum
-    calculate the end plus 1 as at
+    calculate the end plus 1 as offset
   give back the sum
 
 # the unit with one more child at the end of its children
@@ -262,12 +262,12 @@ define "units.add child" taking text and child
   do "validate.word" with the head and 2 as w2
   do "validate.word" with the head and 3 as w3
   do "validate.number" with the w3 as nkids
-  calculate the nkids plus 1 as more
+  calculate the nkids plus 1 as extra
   join "U " and the w1 as h1
   join the h1 and " " as h2
   join the h2 and the w2 as h3
   join the h3 and " " as h4
-  join the h4 and the more as h5
+  join the h4 and the extra as h5
   join the h5 and "\n" as h6
   do "units.rest" with the text and 1 as rest
   join the h6 and the rest as whole
@@ -379,11 +379,11 @@ define "units.group" taking items, depth, rows and tables
   remember "" as out
   remember 1 as going
   repeat while the going is 1
-    do "units.get" with the rows and 1 as at
-    if the at is the count
+    do "units.get" with the rows and 1 as offset
+    if the offset is the count
       remember 0 as going
     otherwise
-      calculate the at plus 2 as slot
+      calculate the offset plus 2 as slot
       do "units.get" with the rows and the slot as row
       do "validate.line" with the items and the row as dline
       do "validate.word" with the dline and 1 as dw
@@ -394,7 +394,7 @@ define "units.group" taking items, depth, rows and tables
         calculate the row plus 1 as urow
         do "validate.span" with the items and the urow as size
         do "units.slice" with the items, the urow and the size as unit
-        calculate the at plus 1 as nextat
+        calculate the offset plus 1 as nextat
         do "units.put" with the rows, 1 and the nextat as z
         calculate the depth plus 1 as deeper
         do "units.group" with the items, the deeper, the rows and the tables as kids
@@ -404,8 +404,8 @@ define "units.group" taking items, depth, rows and tables
         do "units.need" with the unit and the tables as need
         do "validate.line" with the unit and 0 as uhead
         do "validate.word" with the uhead and 3 as w3
-        do "validate.number" with the w3 as have
-        calculate the have plus 1 as want
+        do "validate.number" with the w3 as available
+        calculate the available plus 1 as want
         if the klen is more than 0
           if the need is not the want, give back "! a line with an indented body does not take one\n"
           do "units.join" with the kids as joined
@@ -423,6 +423,6 @@ define "units.assemble" taking items and tables
   if the olen is more than 0
     if the byte at 0 of out is 33, give back the out
   do "units.get" with the rows and 0 as count
-  do "units.get" with the rows and 1 as at
-  if the at is not the count, give back "! indentation jumps a level\n"
+  do "units.get" with the rows and 1 as offset
+  if the offset is not the count, give back "! indentation jumps a level\n"
   give back the out

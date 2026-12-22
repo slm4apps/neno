@@ -700,6 +700,13 @@ define "cold shifted right" taking left, right and kinds
   calculate the x shifted right by the y as r
   give back the r
 
+# the cold path of the range loop (group for_range, linked for every program): a bound that is not a whole number is read as one (a text of digits with an optional minus sign, at most 18 digits); anything else gives
+# the unset, and the group stops as before
+define "for_range" taking x
+  if the x is missing, give back the x
+  do "to number" with the x and 2 as nzv
+  give back the nzv
+
 # join as a phrase (the group for `join A and B as NAME` is a phrase call): the bytes of A then the bytes of B, a missing value is empty, a number is its digits
 define "join text" taking left and right
   remember the length of the left as la

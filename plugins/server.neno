@@ -65,7 +65,7 @@ define "serve.add" taking slot and by
 
 # whole seconds of the real clock (call 169, gettimeofday, which a Mac has too): the low 4 bytes of the seconds
 define "serve.now" taking unused
-  ask the system for call 169 with the serve_clk and 0 as r
+  ask the system for call 169 with the serve_clk, 0 and 0 as r
   remember the byte at 0 of serve_clk as b0
   remember the byte at 1 of serve_clk as b1
   remember the byte at 2 of serve_clk as b2

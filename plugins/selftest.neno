@@ -36,7 +36,7 @@ define "selftest.openw" taking fname
 # microseconds since 1970
 define "selftest.now" taking unused
   make a buffer of 16 bytes as tv
-  ask the system for call 169 with the tv and 0 as r
+  ask the system for call 169 with the tv, 0 and 0 as r
   do "files.get" with the tv, 0 and 8 as secs
   do "files.get" with the tv, 8 and 4 as usec
   calculate the secs times 1000000 as us
@@ -44,14 +44,14 @@ define "selftest.now" taking unused
   give back the us
 
 # the number of tokens of the answer of a case that ends at the first end mark (264), mark included
-define "selftest.cut" taking gold, at and count
+define "selftest.cut" taking gold, offset and count
   remember 0 as n
   remember 0 as going
   if the count is more than 0
     remember 1 as going
   repeat while the going is 1
     calculate the n times 2 as o
-    calculate the at plus the o as o
+    calculate the offset plus the o as o
     do "cache.get16" with the gold and the o as tk
     calculate the n plus 1 as n
     if the tk is 264
@@ -70,9 +70,9 @@ define "selftest.first" taking res, gat, got, gold, wat and want
     calculate the d times 2 as o1
     calculate the gat plus the o1 as o2
     calculate the wat plus the o1 as o3
-    do "cache.get16" with the res and the o2 as a
+    do "cache.get16" with the res and the o2 as mixed
     do "cache.get16" with the gold and the o3 as b
-    if the a is the b
+    if the mixed is the b
       calculate the d plus 1 as d
     otherwise
       give back the d
@@ -96,22 +96,22 @@ define "selftest.request" taking emodel, gold and cases
   remember the length of the gold as glen
   remember the length of the emodel as elen
   calculate the elen plus 12 as size
-  remember 4 as at
+  remember 4 as offset
   remember 0 as i
   repeat while the i is less than the cases
-    calculate the at plus 4 as need
+    calculate the offset plus 4 as need
     if the need is more than the glen, give back the unset
-    do "cache.get32" with the gold and the at as plen
+    do "cache.get32" with the gold and the offset as plen
     calculate the plen times 2 as pbytes
-    calculate the at plus 4 as at
-    calculate the at plus the pbytes as at
-    calculate the at plus 4 as need
+    calculate the offset plus 4 as offset
+    calculate the offset plus the pbytes as offset
+    calculate the offset plus 4 as need
     if the need is more than the glen, give back the unset
-    do "cache.get32" with the gold and the at as olen
+    do "cache.get32" with the gold and the offset as olen
     calculate the olen times 2 as obytes
-    calculate the at plus 4 as at
-    calculate the at plus the obytes as at
-    if the at is more than the glen, give back the unset
+    calculate the offset plus 4 as offset
+    calculate the offset plus the obytes as offset
+    if the offset is more than the glen, give back the unset
     calculate the size plus 8 as size
     calculate the size plus the pbytes as size
     calculate the i plus 1 as i
@@ -123,23 +123,23 @@ define "selftest.request" taking emodel, gold and cases
   calculate the elen plus 8 as q
   do "cache.put32" with the req, the q and the cases as z
   calculate the elen plus 12 as q
-  remember 4 as at
+  remember 4 as offset
   remember 0 as i
   repeat while the i is less than the cases
-    do "cache.get32" with the gold and the at as plen
+    do "cache.get32" with the gold and the offset as plen
     calculate the plen times 2 as pbytes
-    calculate the at plus 4 as at
+    calculate the offset plus 4 as offset
     do "cache.put32" with the req, the q and the plen as z
     calculate the q plus 4 as q
     do "cache.put32" with the req, the q and 400 as z
     calculate the q plus 4 as q
-    copy the pbytes bytes from the at of gold to the q of req
+    copy the pbytes bytes from the offset of gold to the q of req
     calculate the q plus the pbytes as q
-    calculate the at plus the pbytes as at
-    do "cache.get32" with the gold and the at as olen
+    calculate the offset plus the pbytes as offset
+    do "cache.get32" with the gold and the offset as olen
     calculate the olen times 2 as obytes
-    calculate the at plus 4 as at
-    calculate the at plus the obytes as at
+    calculate the offset plus 4 as offset
+    calculate the offset plus the obytes as offset
     calculate the i plus 1 as i
   give back the req
 
@@ -147,7 +147,7 @@ define "selftest.run" taking model, golden and engine
   do "cache.read file" with the model as image
   if the image is missing
     do "join of" with "the model file " and the model as note
-    do "join of" with the note and " could not be read: No such file or directory (os error 2)" as note
+    do "join of" with the note and " could not be read: No such file or directory" as note
     do "selftest.err" with the note as code
     give back 2
   do "modelio.problem" with the image as bad
@@ -160,7 +160,7 @@ define "selftest.run" taking model, golden and engine
     give back 2
   do "cache.read file" with the golden as gold
   if the gold is missing
-    do "join of" with the golden and ": No such file or directory (os error 2)" as note
+    do "join of" with the golden and ": No such file or directory" as note
     do "selftest.err" with the note as code
     give back 2
   do "em.convert" with the image as emodel
@@ -205,20 +205,20 @@ define "selftest.run" taking model, golden and engine
     do "selftest.err" with "the engine program wrote no answer" as code
     give back 2
   remember the length of the res as rlen
-  remember 4 as at
+  remember 4 as offset
   remember 0 as rat
   remember 0 as i
   remember 0 as good
   remember 0 as tokens
   repeat while the i is less than the cases
-    do "cache.get32" with the gold and the at as plen
+    do "cache.get32" with the gold and the offset as plen
     calculate the plen times 2 as pbytes
-    calculate the at plus 4 as at
-    calculate the at plus the pbytes as at
-    do "cache.get32" with the gold and the at as olen
-    calculate the at plus 4 as wat
+    calculate the offset plus 4 as offset
+    calculate the offset plus the pbytes as offset
+    do "cache.get32" with the gold and the offset as olen
+    calculate the offset plus 4 as wat
     calculate the olen times 2 as obytes
-    calculate the wat plus the obytes as at
+    calculate the wat plus the obytes as offset
     do "selftest.cut" with the gold, the wat and the olen as want
     remember 0 as got
     calculate the rat plus 4 as need
@@ -236,11 +236,11 @@ define "selftest.run" taking model, golden and engine
     if the equal is 1
       calculate the good plus 1 as good
     otherwise
-      do "lift.decimal" with the i as is
+      do "lift.decimal" with the i as flag
       do "lift.decimal" with the spot as sp
       do "lift.decimal" with the got as gs
       do "lift.decimal" with the want as ws
-      do "join of" with "case " and the is as line
+      do "join of" with "case " and the flag as line
       do "join of" with the line and ": MISMATCH at output token " as line
       do "join of" with the line and the sp as line
       do "join of" with the line and " (got " as line

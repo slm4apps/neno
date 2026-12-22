@@ -1,0 +1,18 @@
+# Money in whole cents, so every figure is exact.
+#   money.cents   a price such as "12.50" as whole cents (1250), half a cent rounds up
+#   money.format  cents as a text with two places: 1234 gives "12.34"
+
+define "money.cents" taking text
+  calculate the text times 100 as scaled
+  round the scaled to 0 decimals as r
+  calculate the r plus 0 as cents
+  give back the cents
+
+define "money.format" taking cents
+  do "whole div" with the cents and 100 as whole
+  calculate the cents remainder 100 as rest
+  join the whole and "." as out
+  if the rest is less than 10
+    join the out and "0" as out
+  join the out and the rest as out
+  give back the out

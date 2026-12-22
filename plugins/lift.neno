@@ -13,9 +13,9 @@ use the modelio plugin
 # the state buffer st holds numbers of 4 bytes: 0 error code, 4 5 6 its numbers, 16 units, 24 ops of the unit, 28 place of the unit records, 32 place of the stack, 36 place of the op list. Error codes: 1 ends too early, 2 marker inside bytes (number a),
 # 3 expected marker (found a, wanted b), 4 unknown bytes (at a, from token b to token c), 5 two groups fit (at a, ops b and c), 6 strings do not end with zero, 7 bad start, 8 tokens after the end
 
-define "lift.fail" taking st, code, a, b and c
+define "lift.fail" taking st, code, mixed, b and c
   do "cache.put32" with the st, 0 and the code as done
-  do "cache.put32" with the st, 4 and the a as done
+  do "cache.put32" with the st, 4 and the mixed as done
   do "cache.put32" with the st, 8 and the b as done
   do "cache.put32" with the st, 12 and the c as done
   give back 1
@@ -37,21 +37,21 @@ define "lift.decimal" taking v
   remember 0 as j
   repeat while the j is less than the count
     calculate the count minus 1 as top
-    calculate the top minus the j as from
-    remember the byte at the from of rev as ch
+    calculate the top minus the j as source
+    remember the byte at the source of rev as ch
     put the byte the ch at the j of text
     calculate the j plus 1 as j
   give back the text
 
 # two hex digits of every byte from token a up to token b
-define "lift.hex" taking toks, a and b
-  calculate the b minus the a as count
+define "lift.hex" taking toks, mixed and b
+  calculate the b minus the mixed as count
   calculate the count times 2 as size
   make a buffer of the size bytes as text
   remember 0 as j
   repeat while the j is less than the count
-    calculate the a plus the j as at
-    calculate the at times 2 as spot
+    calculate the mixed plus the j as offset
+    calculate the offset times 2 as spot
     do "cache.get16" with the toks and the spot as v
     calculate the v shifted right by 4 as hi
     calculate the v and bits 15 as lo
@@ -70,25 +70,25 @@ define "lift.hex" taking toks, a and b
 
 define "lift.table" taking text
   remember the length of the text as len
-  remember 0 as at
+  remember 0 as offset
   remember 0 as count
-  repeat while the at is less than the len
-    do "lock.line end" with the text and the at as last
-    if the last is more than the at
+  repeat while the offset is less than the len
+    do "lock.line end" with the text and the offset as last
+    if the last is more than the offset
       calculate the count plus 1 as count
-    calculate the last plus 1 as at
+    calculate the last plus 1 as offset
   calculate the count times 16 as recs
   calculate the recs plus 8 as head
   calculate the head plus the len as size
   make a buffer of the size bytes as tbl
   do "cache.put32" with the tbl, 0 and the count as done
   remember the head as put
-  remember 0 as at
+  remember 0 as offset
   remember 0 as row
-  repeat while the at is less than the len
-    do "lock.line end" with the text and the at as last
-    if the last is more than the at
-      do "lock.line" with the text, the at and the last as line
+  repeat while the offset is less than the len
+    do "lock.line end" with the text and the offset as last
+    if the last is more than the offset
+      do "lock.line" with the text, the offset and the last as line
       do "lock.word" with the line and 0 as name
       do "lock.word" with the line and 1 as hex
       remember the length of the hex as hl
@@ -120,32 +120,32 @@ define "lift.table" taking text
       copy the nl bytes from 0 of name to the put of tbl
       calculate the put plus the nl as put
       calculate the row plus 1 as row
-    calculate the last plus 1 as at
+    calculate the last plus 1 as offset
   give back the tbl
 
 define "lift.name" taking tbl and k
   calculate the k times 16 as rb
-  calculate the rb plus 12 as at
+  calculate the rb plus 12 as offset
   calculate the rb plus 16 as at2
-  do "cache.get32" with the tbl and the at as from
+  do "cache.get32" with the tbl and the offset as source
   do "cache.get32" with the tbl and the at2 as nl
-  calculate the from plus the nl as upto
-  do "part of" with the tbl, the from and the upto as name
+  calculate the source plus the nl as upto
+  do "part of" with the tbl, the source and the upto as name
   give back the name
 
 # 1 when the group of op k is the bytes of the tokens from place at (the code of the unit ends at last)
-define "lift.match" taking tbl, toks, at and last and k
+define "lift.match" taking tbl, toks, offset, last and k
   calculate the k times 16 as rb
   calculate the rb plus 4 as at1
   calculate the rb plus 8 as at2
   do "cache.get32" with the tbl and the at1 as off
   do "cache.get32" with the tbl and the at2 as glen
   if the glen is less than 4, give back 0
-  calculate the at plus the glen as upto
+  calculate the offset plus the glen as upto
   if the upto is more than the last, give back 0
   remember 0 as j
   repeat while the j is less than the glen
-    calculate the at plus the j as t
+    calculate the offset plus the j as t
     calculate the t times 2 as spot
     do "cache.get16" with the toks and the spot as v
     calculate the off plus the j as bs
@@ -158,8 +158,8 @@ define "lift.match" taking tbl, toks, at and last and k
 # the length of the group of op k
 define "lift.group length" taking tbl and k
   calculate the k times 16 as rb
-  calculate the rb plus 8 as at
-  do "cache.get32" with the tbl and the at as glen
+  calculate the rb plus 8 as offset
+  do "cache.get32" with the tbl and the offset as glen
   give back the glen
 
 # decodes the code of unit u into the op list of st (word 24 = how many); 1 when it worked, else 0 and the error is in st
@@ -169,10 +169,10 @@ define "lift.ops" taking tbl, toks, st and u
   calculate the u times 20 as ur
   calculate the ubase plus the ur as ur
   calculate the ur plus 4 as ur2
-  do "cache.get32" with the st and the ur as from
+  do "cache.get32" with the st and the ur as source
   do "cache.get32" with the st and the ur2 as last
   do "cache.get32" with the tbl and 0 as count
-  remember the from as i
+  remember the source as i
   remember 0 as nops
   repeat while the i is less than the last
     remember 0 as hits
@@ -182,14 +182,14 @@ define "lift.ops" taking tbl, toks, st and u
       do "lift.match" with the tbl, the toks, the i, the last and the k as m
       if the m is 1
         if the hits is 1
-          calculate the i minus the from as rel
+          calculate the i minus the source as rel
           do "lift.fail" with the st, 5, the rel, the hit and the k as done
           give back 0
         remember the k as hit
         remember 1 as hits
       calculate the k plus 1 as k
     if the hits is 0
-      calculate the i minus the from as rel
+      calculate the i minus the source as rel
       do "lift.fail" with the st, 4, the rel, the i and the last as done
       give back 0
     calculate the nops times 4 as step
@@ -315,7 +315,7 @@ define "lift.units" taking toks, n, p and st
 # the Rust message of the error in st
 define "lift.message" taking tbl, toks and st
   do "cache.get32" with the st and 0 as code
-  do "cache.get32" with the st and 4 as a
+  do "cache.get32" with the st and 4 as mixed
   do "cache.get32" with the st and 8 as b
   do "cache.get32" with the st and 12 as c
   if the code is 1, give back "output ends too early"
@@ -323,7 +323,7 @@ define "lift.message" taking tbl, toks and st
   if the code is 7, give back "output must start with <BIN>, <FIX> or <ASK>"
   if the code is 8, give back "tokens after <END>"
   if the code is 2
-    do "lift.decimal" with the a as num
+    do "lift.decimal" with the mixed as num
     do "join of" with "unexpected marker token " and the num as left
     do "join of" with the left and " inside bytes" as msg
     give back the msg
@@ -335,13 +335,13 @@ define "lift.message" taking tbl, toks and st
       remember "BIN" as want
     if the b is 264
       remember "END" as want
-    do "lift.decimal" with the a as num
+    do "lift.decimal" with the mixed as num
     do "join of" with "expected <" and the want as left
     do "join of" with the left and ">, found token " as left
     do "join of" with the left and the num as msg
     give back the msg
   if the code is 4
-    do "lift.decimal" with the a as num
+    do "lift.decimal" with the mixed as num
     do "join of" with "unknown bytes at " and the num as left
     do "join of" with the left and ": " as left
     calculate the b plus 8 as far
@@ -350,7 +350,7 @@ define "lift.message" taking tbl, toks and st
     do "lift.hex" with the toks, the b and the far as hx
     do "join of" with the left and the hx as msg
     give back the msg
-  do "lift.decimal" with the a as num
+  do "lift.decimal" with the mixed as num
   do "lift.name" with the tbl and the b as nb
   do "lift.name" with the tbl and the c as nc
   do "join of" with "ambiguous at " and the num as left
@@ -428,16 +428,16 @@ define "lift.unit rows" taking tbl, toks, st, out and u
     put the byte 10 at the pos of out
     calculate the pos plus 1 as pos
     do "cache.put32" with the st, 40 and the pos as done
-  remember the sb as from
+  remember the sb as source
   remember the sb as j
   repeat while the j is less than the se
     calculate the j times 2 as spot
     do "cache.get16" with the toks and the spot as v
     if the v is 0
-      do "lift.hex" with the toks, the from and the j as hx
+      do "lift.hex" with the toks, the source and the j as hx
       do "join of" with "x" and the hx as row
       do "lift.put" with the out, the st and the row as done
-      calculate the j plus 1 as from
+      calculate the j plus 1 as source
     calculate the j plus 1 as j
   give back 1
 

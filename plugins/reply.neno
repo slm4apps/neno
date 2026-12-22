@@ -403,5 +403,5 @@ define "reply.bytes" taking status, ctype, content and extra
   join the head and the nl as head
   join the head and the nl as head
   if the bl is more than 0
-    join the head and the content as head
+    do "join of" with the head and the content as head
   give back the head

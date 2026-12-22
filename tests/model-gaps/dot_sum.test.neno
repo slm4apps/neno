@@ -1,3 +1,4 @@
+# neno test: skip needs the 0.2.3 model (trained in 0.2.3; a required check of its training gate)
 # Model gap (a): `the sum of N products of the half words at P of A and the words at Q of B` with the program's own buffer names,
 # held positions and counts, on either side of calculate, and in a log. The released 0.2.0 model learned it only with the buffer named `out`.
 # Expected to FAIL with the 0.2.0 model until the 0.2.2 data (tools/gen/misc_sample.py dot rows with real buffers) is trained.

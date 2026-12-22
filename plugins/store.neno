@@ -320,9 +320,9 @@ define "store.build" taking tname, id, jbody, old, ofield and oval
 
 # the first slot of the pair (table, id) in store_ih
 define "store.idslot" taking tab and id
-  calculate the id times 40503 as a
+  calculate the id times 40503 as mixed
   calculate the tab times 7919 as b
-  calculate the a plus the b as c
+  calculate the mixed plus the b as c
   calculate the c remainder 131072 as s
   give back the s
 
@@ -527,15 +527,15 @@ define "store.replay" taking total
           if the id is more than the lastid
             do "store.put" with the lastat and the id as z
           if the kind is 65
-            do "store.idxadd" with the tab, the id, the rowstart and the rl as kept
-            if the kept is 0
+            do "store.idxadd" with the tab, the id, the rowstart and the rl as retained
+            if the retained is 0
               do "store.put" with 52 and 1 as z
               remember 0 as going
           if the kind is 85
             do "store.idxfind" with the tab and the id as e
             if the e is missing
-              do "store.idxadd" with the tab, the id, the rowstart and the rl as kept
-              if the kept is 0
+              do "store.idxadd" with the tab, the id, the rowstart and the rl as retained
+              if the retained is 0
                 do "store.put" with 52 and 1 as z
                 remember 0 as going
             otherwise

@@ -4,11 +4,11 @@ use the versions plugin
 use the files plugin
 
 when the program starts
-  remember the unset as none
-  do "versions.parse" with "0.2.1" as a
+  remember the unset as nothing
+  do "versions.parse" with "0.2.1" as mixed
   do "versions.parse" with "0.10.0" as b
   do "versions.parse" with "0.9.9" as c
-  do "test.same" with "0.2.1 is a version", the a and 2000001 as x
+  do "test.same" with "0.2.1 is a version", the mixed and 2000001 as x
   do "test.true" with "0.10.0 is later than 0.9.9", 1 as x
   remember 0 as later
   if the b is more than the c
@@ -71,11 +71,11 @@ when the program starts
   do "files.make folders" with the v3 as z
   do "join of" with the home and "/versions/notes" as v4
   do "files.make folders" with the v4 as z
-  do "versions.installed" with the home as have
-  do "test.same" with "installed: with bin/neno and a version name, oldest first", the have and "0.2.0\n0.10.0\n" as x
-  do "versions.has" with the have and "0.10.0" as isin
+  do "versions.installed" with the home as available
+  do "test.same" with "installed: with bin/neno and a version name, oldest first", the available and "0.2.0\n0.10.0\n" as x
+  do "versions.has" with the available and "0.10.0" as isin
   do "test.same" with "an installed version is found", the isin and 1 as x
-  do "versions.has" with the have and "0.2.1" as isin
+  do "versions.has" with the available and "0.2.1" as isin
   do "test.same" with "a folder without bin/neno is not installed", the isin and 0 as x
   do "versions.active" with the home as act
   do "test.missing" with "nothing is active before a switch", the act as x
@@ -91,17 +91,21 @@ when the program starts
   do "test.same" with "a second switch replaces the link", the act and "0.10.0" as x
   do "files.remove tree" with the home as z
 
-  do "versions.gate" with "1f 2a\n", 0, "/nonexistent" and "m.nmw" as g
+  do "versions.gate" with "1f 2a\n", 0, "/nonexistent", "m.nmw" and "app.neno" as g
   do "test.same" with "no pin: build here", the g and "go" as x
-  do "versions.gate" with "neno 0.1.9 model abc\n", 1, "/nonexistent" and "m.nmw" as g
+  do "versions.gate" with "neno 0.1.9 model abc\n", 1, "/nonexistent", "m.nmw" and "app.neno" as g
   do "test.same" with "--repin: build here", the g and "go" as x
-  do "versions.gate" with "neno 0.1.9 model abc\n", 0, "/nonexistent" and "m.nmw" as g
-  do "test.same" with "pinned to a version that is not installed", the g and "!this project is pinned to Neno 0.1.9: run `neno update --to 0.1.9`, or `neno build --repin` to move it to 0.2.1" as x
-  do "versions.gate" with "neno 0.1.9 model abc\n", 0, the unset and "m.nmw" as g
+  do "versions.mine" with 0 as mine
+  do "join of" with "!this project is pinned to Neno 0.1.9: run `neno update --to 0.1.9` to install it, or `neno build app.neno --repin` to move the pin to " and the mine as want
+  do "versions.gate" with "neno 0.1.9 model abc\n", 0, "/nonexistent", "m.nmw" and "app.neno" as g
+  do "test.same" with "pinned to a version that is not installed", the g and the want as x
+  do "versions.gate" with "neno 0.1.9 model abc\n", 0, the unset, "m.nmw" and "app.neno" as g
   do "test.same" with "no home folder", the g and "!cannot find the home folder: set NENO_HOME" as x
-  do "versions.gate" with "neno 0.2.1 model abc\n", 0, "/nonexistent" and the unset as g
+  do "join of" with "neno " and the mine as here
+  do "join of" with the here and " model abc\n" as here
+  do "versions.gate" with the here, 0, "/nonexistent", the unset and "app.neno" as g
   do "test.same" with "this version and no model to check", the g and "go" as x
-  do "versions.gate" with "neno 0.2.1 model abc\n", 0, "/nonexistent" and "/nonexistent/m.nmw" as g
+  do "versions.gate" with the here, 0, "/nonexistent", "/nonexistent/m.nmw" and "app.neno" as g
   do "test.same" with "this version and a model that cannot be read", the g and "go" as x
   do "versions.short" with "0123456789abcdef" as sh
   do "test.same" with "a hash is shortened to eight characters and the dots", the sh and "01234567…" as x

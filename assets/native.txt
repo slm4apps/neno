@@ -80,16 +80,18 @@ O 0 ifslot -1 imm12
 O 12 blk -1 b26
 G repeat_while 5a03168a5a0317aa360080d2170080d25a0000b500000014 -1
 O 20 blk -1 b26
-G for_range 02000014c00820d46007ffa9620fffa91f0400f1400841fa61ffff5489030091630400d1230100f9210900f989030091230140f9210940f963040091230100f97f0001eb4d000054000000148a030091200080d2400d00a9 44
-O 76 slot 0 imm12
-O 28 hid -1 imm12
-O 44 hid -1 imm12
-O 72 blk -1 b26
-G for_each_in 02000014c00820d46007ffa91f0800f1a1ffff5489030091210100f93f0900f989030091210140f9230940f9240040f97f0004eb4300005400000014242000918568633863040091230900f98a030091200080d2401500a9 32
-O 76 slot 0 imm12
-O 20 hid -1 imm12
-O 32 hid -1 imm12
-O 56 blk -1 b26
+G for_range 02000014c00820d460077fa91f0400f1e0000054f00314aa800681a800000094944200d16007ffa960073fa960077ea91f0400f1e0000054f00314aa800681a800000094944200d16007ffa960073ea96007ffa9620fffa91f0400f1400841fa21fdff5489030091630400d1230100f9210900f989030091230140f9210940f963040091230100f97f0001eb4d000054000000148a030091200080d2400d00a9 116
+O 148 slot 0 imm12
+O 100 hid -1 imm12
+O 116 hid -1 imm12
+O 144 blk -1 b26
+O 28 phr -1 b26
+O 64 phr -1 b26
+G for_each_in 02000014c00820d46007ffa9800100b41f0800f181ffff5489030091210100f93f0900f989030091210140f9230940f9240040f97f0004eb4300005400000014242000918568633863040091230900f98a030091200080d2401500a9 36
+O 80 slot 0 imm12
+O 24 hid -1 imm12
+O 36 hid -1 imm12
+O 60 blk -1 b26
 G d_define fc7bbca9f95301a9f55b02a9f71b00f9fc0310aa0c0080528c030c8b9f020ceb620000549f7e81a8fdffff17f4030caa360080d2170080d20300805204008052658004aae51f00f9e20340f94200038b8503038b4400048b5f0004eb82000054461cc1a8a61c81a8fcffff17 -1
 O 20 size -1 imm16
 O 56 gbase -1 imm16
@@ -553,16 +555,18 @@ O 0 ifslot -1 imm12
 O 12 blk -1 b26
 G repeat_while 5a03168a5a0317aa360080d2170080d25a0000b500000014 -1
 O 20 blk -1 b26
-G for_range 02000014c00820d46007ffa9620fffa91f0400f1400841fa61ffff5489030091630400d1230100f9210900f989030091230140f9210940f963040091230100f97f0001eb4d000054000000148a030091200080d2400d00a9 44
-O 76 slot 0 imm12
-O 28 hid -1 imm12
-O 44 hid -1 imm12
-O 72 blk -1 b26
-G for_each_in 02000014c00820d46007ffa91f0800f1a1ffff5489030091210100f93f0900f989030091210140f9230940f9240040f97f0004eb4300005400000014242000918568633863040091230900f98a030091200080d2401500a9 32
-O 76 slot 0 imm12
-O 20 hid -1 imm12
-O 32 hid -1 imm12
-O 56 blk -1 b26
+G for_range 02000014c00820d460077fa91f0400f1e0000054f00314aa800681a800000094944200d16007ffa960073fa960077ea91f0400f1e0000054f00314aa800681a800000094944200d16007ffa960073ea96007ffa9620fffa91f0400f1400841fa21fdff5489030091630400d1230100f9210900f989030091230140f9210940f963040091230100f97f0001eb4d000054000000148a030091200080d2400d00a9 116
+O 148 slot 0 imm12
+O 100 hid -1 imm12
+O 116 hid -1 imm12
+O 144 blk -1 b26
+O 28 phr -1 b26
+O 64 phr -1 b26
+G for_each_in 02000014c00820d46007ffa9800100b41f0800f181ffff5489030091210100f93f0900f989030091210140f9230940f9240040f97f0004eb4300005400000014242000918568633863040091230900f98a030091200080d2401500a9 36
+O 80 slot 0 imm12
+O 24 hid -1 imm12
+O 36 hid -1 imm12
+O 60 blk -1 b26
 G d_define fc7bbca9f95301a9f55b02a9f71b00f9fc0310aa0c0080528c030c8b9f020ceb620000549f7e81a8fdffff17f4030caa360080d2170080d20300805204008052658004aae51f00f9e20340f94200038b8503038b4400048b5f0004eb82000054461cc1a8a61c81a8fcffff17 -1
 O 20 size -1 imm16
 O 56 gbase -1 imm16
@@ -1026,16 +1030,18 @@ O 3 ifslot -1 disp
 O 14 blk -1 rel32
 G repeat_while 4921ed4d09d5bd010000004531d24d85ed7505e900000000 -1
 O 20 blk -1 rel32
-G for_range eb01cc4983ef10498b07498b4f084983ef10498b17498b77084883f80175e34883fa0175dd498dbe0000000048ffce48893748894f10498dbe00000000488b3748ffc6488937483b77107e05e900000000498dbe0000000048c7070100000048897708 54
-O 84 slot 0 disp
-O 40 hid -1 disp
-O 57 hid -1 disp
-O 77 blk -1 rel32
-G for_each_in eb01cc4983ef10498b07498b4f084883f80275ee498dbe0000000048890f48c7471000000000498dbe00000000488b0f488b7710483b317205e9000000000fb644310848ffc648897710498d960000000048c7020100000048894208 38
-O 77 slot 0 disp
-O 23 hid -1 disp
-O 41 hid -1 disp
-O 58 blk -1 rel32
+G for_range eb01cc498b47f0498b4ff84883f801742a498901498949084c89ce4983c110e8000000004983e9104983ef10498b07498b4f08498947f049894ff8498b47e0498b4fe84883f801742a498901498949084c89ce4983c110e8000000004983e9104983ef10498b07498b4f08498947e049894fe84983ef10498b07498b4f084983ef10498b17498b77084883f8010f856fffffff4883fa010f8565ffffff498dbe0000000048ffce48893748894f10498dbe00000000488b3748ffc6488937483b77107e05e900000000498dbe0000000048c7070100000048897708 174
+O 204 slot 0 disp
+O 160 hid -1 disp
+O 177 hid -1 disp
+O 197 blk -1 rel32
+O 32 phr -1 rel32
+O 88 phr -1 rel32
+G for_each_in eb01cc4983ef10498b07498b4f084885c0742b4883f80275e9498dbe0000000048890f48c7471000000000498dbe00000000488b0f488b7710483b317205e9000000000fb644310848ffc648897710498d960000000048c7020100000048894208 43
+O 82 slot 0 disp
+O 28 hid -1 disp
+O 46 hid -1 disp
+O 63 blk -1 rel32
 G d_define 4883ec404c8934244c896424104c894c24184c8944242048896c24284c895424304989f6ba000000004c01f24889d14c29c9760c48c1e9034c89cf31c0f348ab4989d148c7c5010000004531d2be00000000bf000000004989fb49c1e3204909f34c895c2438488b14244801f24d8d1c364801d74839fa73110f1002410f11034883c2104983c310ebea -1
 O 37 size -1 imm32
 O 78 gbase -1 imm32
@@ -1410,7 +1416,7 @@ G d_table_memory 41bb860000004c89ceb802000000488d0d00000000498901498949084983c11
 O 17 text 0 rel32
 O 33 phr -1 rel32
 W and_bits_as divided_by_as do_end_as find_all find_among for_each for_each_in for_range hash_as join_as lowercase_as make_buffer make_stack make_stack_for minus_as or_bits_as plus_as random_as read_file_as read_token_as remainder_as remember_as round_as shl_as shr_as sign_token_as slug_as sys_end_as take_over times_as xor_bits_as
-R loop 451
+R loop 453
 U 1 2 0
 d_buffer
 x3634
@@ -4275,8 +4281,9 @@ x68656164
 x68656164
 x6e6c
 x68656164
-U 3 3 0
-v_held v_held join_as
+U 6 4 0
+do_begin v_held do_with v_held do_with do_end_as
+x6a6f696e206f66
 x68656164
 x636f6e74656e74
 x68656164
@@ -17437,22 +17444,80 @@ x6e7a77
 x3934
 x31
 x6e7a78
+U 2 2 1
+d_define d_param
+x776169742073656373
+x73656373
+U 22 11 4
+v_held c_missing if_then do_begin v_held do_with v_num do_with do_end_as v_held c_missing if_then v_held v_num c_less if_then v_held v_num c_more if_then v_held give_back
+x73656373
+x746f206e756d626572
+x73656373
+x32
+x6e7a76
+x6e7a76
+x6e7a76
+x30
+x6e7a76
+x3836343030
+x6e7a76
+U 2 2 0
+do_begin do_end_as
+x7761697420626164
+x6e7a7a
+U 2 2 0
+do_begin do_end_as
+x7761697420626164
+x6e7a7a
+U 2 2 0
+do_begin do_end_as
+x7761697420626164
+x6e7a7a
+U 2 2 0
+do_begin do_end_as
+x7761697420626164
+x6e7a7a
+U 1 1 1
+d_define
+x7761697420626164
+U 19 13 0
+v_str remember_as v_held v_length remember_as sys_begin v_num sys_with v_held sys_with v_held sys_with sys_end_as sys_begin v_num sys_with sys_end_as v_num give_back
+x6e656e6f3a20776169743a20746865207365636f6e6473206d75737420626520612077686f6c65206e756d6265722066726f6d203020746f2038363430305c6e
+x6e7a6d
+x6e7a6d
+x6e7a6d6c
+x3634
+x32
+x6e7a6d
+x6e7a6d6c
+x6e7a77
+x3934
+x31
+x6e7a78
+x30
 U 3 3 1
 d_define d_param d_param
 x776169745f72656164
 x6664
 x73656373
-U 23 17 0
-v_held v_num put_byte v_num v_num put_byte v_held v_num put_byte sys_begin v_held sys_with v_num sys_with v_held sys_with v_num sys_with v_num sys_with sys_end_as v_num give_back
-x6664
-x30
+U 37 24 0
+do_begin v_held do_with do_end_as do_begin v_held do_with v_num do_with v_held do_with do_end_as v_num v_num put_byte do_begin v_held do_with v_num do_with v_held do_with do_end_as sys_begin v_held sys_with v_num sys_with v_held sys_with v_num sys_with v_num sys_with sys_end_as v_held give_back
+x776169742073656373
+x73656373
+x6e7a73
+x726b2e7075743332
 x72745f706664
+x30
+x6664
+x7a
 x31
 x34
 x72745f706664
-x73656373
-x30
+x726b2e7075743332
 x72745f7473
+x30
+x6e7a73
+x7a
 x3733
 x72745f706664
 x31
@@ -17460,23 +17525,30 @@ x72745f7473
 x30
 x38
 x72
-x31
+x72
 U 3 3 1
 d_define d_param d_param
 x776169745f7772697465
 x6664
 x73656373
-U 23 17 0
-v_held v_num put_byte v_num v_num put_byte v_held v_num put_byte sys_begin v_held sys_with v_num sys_with v_held sys_with v_num sys_with v_num sys_with sys_end_as v_num give_back
-x6664
-x30
-x72745f706664
-x34
-x34
-x72745f706664
+U 37 24 0
+do_begin v_held do_with do_end_as do_begin v_held do_with v_num do_with v_held do_with do_end_as v_num v_num put_byte do_begin v_held do_with v_num do_with v_held do_with do_end_as sys_begin v_held sys_with v_num sys_with v_held sys_with v_num sys_with v_num sys_with sys_end_as v_num give_back
+x776169742073656373
 x73656373
+x6e7a73
+x726b2e7075743332
+x72745f706664
 x30
+x6664
+x7a
+x34
+x34
+x72745f706664
+x726b2e7075743332
 x72745f7473
+x30
+x6e7a73
+x7a
 x3733
 x72745f706664
 x31
@@ -17489,11 +17561,16 @@ U 2 2 1
 d_define d_param
 x776169745f7365636f6e6473
 x73656373
-U 17 11 0
-v_held v_num put_byte sys_begin v_num sys_with v_num sys_with v_held sys_with v_num sys_with v_num sys_with sys_end_as v_num give_back
+U 26 16 0
+do_begin v_held do_with do_end_as do_begin v_held do_with v_num do_with v_held do_with do_end_as sys_begin v_num sys_with v_num sys_with v_held sys_with v_num sys_with v_num sys_with sys_end_as v_num give_back
+x776169742073656373
 x73656373
-x30
+x6e7a73
+x726b2e7075743332
 x72745f7473
+x30
+x6e7a73
+x7a
 x3733
 x30
 x30
@@ -18748,12 +18825,18 @@ U 3 2 0
 v_held v_num c_equal
 x676f696e67
 x31
-U 34 26 1
-do_begin v_held do_with v_num do_with do_end_as v_num v_num put_byte v_num v_num put_byte v_num v_num put_byte v_num v_num put_byte sys_begin v_held sys_with v_held sys_with v_held sys_with v_num sys_with sys_end_as v_held v_num c_more if_then do_begin do_end_as
+U 12 8 1
+do_begin v_held do_with v_num do_with do_end_as v_held v_num c_more if_then do_begin do_end_as
 x776169745f72656164
 x6e7a73
 x31
 x77
+x77
+x30
+x72756e207461736b73
+x7a
+U 26 20 1
+v_num v_num put_byte v_num v_num put_byte v_num v_num put_byte v_num v_num put_byte sys_begin v_held sys_with v_held sys_with v_held sys_with v_num sys_with sys_end_as v_held v_num c_more if_then
 x3136
 x30
 x72745f706c
@@ -18774,8 +18857,6 @@ x32303438
 x6e7a6b
 x6e7a6b
 x32
-x72756e207461736b73
-x7a
 U 8 7 0
 v_held remember_as do_begin do_end_as do_begin v_held do_with do_end_as
 x6e7a6b
@@ -20527,12 +20608,15 @@ d_define d_param d_param
 x765f6669656c64
 x666e616d65
 x726f77
-U 11 6 1
-v_held c_missing if_then do_begin v_held do_with v_held do_with do_end_as v_held give_back
+U 15 9 1
+v_held c_missing if_then do_begin v_held do_with v_held do_with do_end_as do_begin v_held do_with do_end_as v_held give_back
 x726f77
 x6a736f6e2e6669656c64
 x726f77
 x666e616d65
+x6e7a76
+x77686f6c65206f722074657874
+x6e7a76
 x6e7a76
 x6e7a76
 U 2 1 0
@@ -20543,8 +20627,8 @@ d_define d_param d_param
 x765f6669656c645f6e616d6564
 x666e616d65
 x726f77
-U 29 17 5
-v_held c_missing if_then v_held c_missing if_then v_held v_length remember_as v_num remember_as v_held v_num c_more if_then repeat_while v_held v_num v_held v_part remember_as do_begin v_held do_with v_held do_with do_end_as v_held give_back
+U 33 20 5
+v_held c_missing if_then v_held c_missing if_then v_held v_length remember_as v_num remember_as v_held v_num c_more if_then repeat_while v_held v_num v_held v_part remember_as do_begin v_held do_with v_held do_with do_end_as do_begin v_held do_with do_end_as v_held give_back
 x666e616d65
 x726f77
 x666e616d65
@@ -20560,6 +20644,9 @@ x6e7a6964
 x6a736f6e2e6669656c64
 x726f77
 x6e7a6964
+x6e7a76
+x77686f6c65206f722074657874
+x6e7a76
 x6e7a76
 x6e7a76
 U 2 1 0
@@ -20872,13 +20959,10 @@ U 2 2 1
 d_define d_param
 x7265706c795f74657874
 x76616c7565
-U 19 11 2
-v_held v_num c_equal if_then do_begin v_held do_with do_end_as v_held c_missing if_then do_begin v_str do_with v_held do_with do_end_as v_num give_back
+U 15 8 2
+v_held v_num c_equal if_then v_held c_missing if_then do_begin v_str do_with v_held do_with do_end_as v_num give_back
 x72745f646f6e65
 x31
-x632074657874
-x76616c7565
-x76616c7565
 x76616c7565
 x7265706c792073656e64
 x746578742f706c61696e3b20636861727365743d7574662d38
@@ -22928,7 +23012,7 @@ x66696c65206661696c
 x777269746520746865206669727374204e2062797465733a204e206973206e6f7420612077686f6c65206e756d626572
 x6e7a78
 x31
-R values 39
+R values 40
 U 2 2 1
 d_define d_param
 x74657874206f66206e756d626572
@@ -25247,6 +25331,21 @@ x756e736574
 U 2 1 0
 v_held give_back
 x756e736574
+U 2 2 1
+d_define d_param
+x666f725f72616e6765
+x78
+U 11 6 1
+v_held c_missing if_then do_begin v_held do_with v_num do_with do_end_as v_held give_back
+x78
+x746f206e756d626572
+x78
+x32
+x6e7a76
+x6e7a76
+U 2 1 0
+v_held give_back
+x78
 U 3 3 1
 d_define d_param d_param
 x6a6f696e2074657874
@@ -26133,10 +26232,11 @@ R mac 11
 U 1 1 1
 d_define
 x636c6f636b207573
-U 21 18 1
-sys_begin v_held sys_with v_num sys_with sys_end_as v_num remember_as v_num remember_as v_num v_num for_range v_held v_num times_as v_held v_held plus_as v_held give_back
+U 23 19 1
+sys_begin v_held sys_with v_num sys_with v_num sys_with sys_end_as v_num remember_as v_num remember_as v_num v_num for_range v_held v_num times_as v_held v_held plus_as v_held give_back
 x313639
 x72745f6c6762
+x30
 x30
 x6e7a72
 x30
@@ -26184,15 +26284,20 @@ d_define d_param d_param
 x776169745f72656164
 x6664
 x73656373
-U 19 15 0
-v_held v_num put_byte v_num v_num put_byte v_held v_num times_as sys_begin v_held sys_with v_num sys_with v_held sys_with sys_end_as v_num give_back
-x6664
-x30
+U 28 20 0
+do_begin v_held do_with do_end_as do_begin v_held do_with v_num do_with v_held do_with do_end_as v_num v_num put_byte v_held v_num times_as sys_begin v_held sys_with v_num sys_with v_held sys_with sys_end_as v_held give_back
+x776169742073656373
+x73656373
+x6e7a73
+x726b2e7075743332
 x72745f706664
+x30
+x6664
+x7a
 x31
 x34
 x72745f706664
-x73656373
+x6e7a73
 x31303030
 x6e7a6d73
 x323330
@@ -26200,21 +26305,26 @@ x72745f706664
 x31
 x6e7a6d73
 x72
-x31
+x72
 U 3 3 1
 d_define d_param d_param
 x776169745f7772697465
 x6664
 x73656373
-U 19 15 0
-v_held v_num put_byte v_num v_num put_byte v_held v_num times_as sys_begin v_held sys_with v_num sys_with v_held sys_with sys_end_as v_num give_back
-x6664
-x30
-x72745f706664
-x34
-x34
-x72745f706664
+U 28 20 0
+do_begin v_held do_with do_end_as do_begin v_held do_with v_num do_with v_held do_with do_end_as v_num v_num put_byte v_held v_num times_as sys_begin v_held sys_with v_num sys_with v_held sys_with sys_end_as v_num give_back
+x776169742073656373
 x73656373
+x6e7a73
+x726b2e7075743332
+x72745f706664
+x30
+x6664
+x7a
+x34
+x34
+x72745f706664
+x6e7a73
 x31303030
 x6e7a6d73
 x323330
@@ -26227,11 +26337,16 @@ U 2 2 1
 d_define d_param
 x776169745f7365636f6e6473
 x73656373
-U 17 11 0
-v_held v_num put_byte sys_begin v_num sys_with v_num sys_with v_num sys_with v_num sys_with v_held sys_with sys_end_as v_num give_back
+U 26 16 0
+do_begin v_held do_with do_end_as do_begin v_held do_with v_num do_with v_held do_with do_end_as sys_begin v_num sys_with v_num sys_with v_num sys_with v_num sys_with v_held sys_with sys_end_as v_num give_back
+x776169742073656373
 x73656373
-x30
+x6e7a73
+x726b2e7075743332
 x72745f7473
+x30
+x6e7a73
+x7a
 x3933
 x30
 x30
@@ -26243,12 +26358,13 @@ x31
 U 1 1 1
 d_define
 x636c6f636b207365636f6e6473
-U 15 11 2
-v_num make_buffer sys_begin v_held sys_with v_num sys_with sys_end_as v_num remember_as v_num remember_as repeat_while v_held give_back
+U 17 12 2
+v_num make_buffer sys_begin v_held sys_with v_num sys_with v_num sys_with sys_end_as v_num remember_as v_num remember_as repeat_while v_held give_back
 x3136
 x7473
 x313639
 x7473
+x30
 x30
 x7263
 x30
@@ -26278,10 +26394,11 @@ U 2 2 1
 d_define d_param
 x73657276652e6e6f77
 x756e75736564
-U 38 35 0
-sys_begin v_held sys_with v_num sys_with sys_end_as v_num v_byte_at remember_as v_num v_byte_at remember_as v_num v_byte_at remember_as v_num v_byte_at remember_as v_held v_num shl_as v_held v_num shl_as v_held v_num shl_as v_held v_held plus_as v_held v_held plus_as v_held v_held plus_as v_held give_back
+U 40 36 0
+sys_begin v_held sys_with v_num sys_with v_num sys_with sys_end_as v_num v_byte_at remember_as v_num v_byte_at remember_as v_num v_byte_at remember_as v_num v_byte_at remember_as v_held v_num shl_as v_held v_num shl_as v_held v_num shl_as v_held v_held plus_as v_held v_held plus_as v_held v_held plus_as v_held give_back
 x313639
 x73657276655f636c6b
+x30
 x30
 x72
 x30

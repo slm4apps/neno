@@ -24,8 +24,8 @@ define "missing check" taking name and v
     log the line
   give back 1
 
-define "bits hex" taking bits
-  do "cache.hex16" with the bits as full
+define "bits hex" taking mask
+  do "cache.hex16" with the mask as full
   do "cache.hex" with the full as hx
   give back the hx
 
@@ -131,21 +131,21 @@ when the program starts
   do "cache.load" with the tbl as back
   do "show" with the back as hx
   do "same" with "load of a sorted file", the hx and "040000006c696e65020000002c01ffff6de7fb3d08ac7c3f080000006c696e65206f6e65030000000100020008010000003f0000803f0000803e080000006c696e652074776f0100000007006666663f" as r
-  do "cache.find" with the back and "line one" as at
-  do "cache.toks of" with the back and the at as k
+  do "cache.find" with the back and "line one" as offset
+  do "cache.toks of" with the back and the offset as k
   do "same" with "tokens of line one", the k and 3 as r
-  do "cache.tok" with the back, the at and 2 as tk
+  do "cache.tok" with the back, the offset and 2 as tk
   do "same" with "token 2 of line one", the tk and 264 as r
-  do "cache.conf bits" with the back, the at and 1 as bits
-  do "bits hex" with the bits as hx
+  do "cache.conf bits" with the back, the offset and 1 as mask
+  do "bits hex" with the mask as hx
   do "same" with "confidence bits of token 1", the hx and "3f800000" as r
-  do "cache.conf bits" with the back, the at and 2 as bits
-  do "bits hex" with the bits as hx
+  do "cache.conf bits" with the back, the offset and 2 as mask
+  do "bits hex" with the mask as hx
   do "same" with "confidence bits of token 2", the hx and "3e800000" as r
-  do "cache.find" with the back and "line one!" as at
-  do "missing check" with "find of a key that is not there" and the at as r
-  do "cache.find" with the back and "lin" as at
-  do "missing check" with "find of a start of a key" and the at as r
+  do "cache.find" with the back and "line one!" as offset
+  do "missing check" with "find of a key that is not there" and the offset as r
+  do "cache.find" with the back and "lin" as offset
+  do "missing check" with "find of a start of a key" and the offset as r
 
   remember the length of the tbl as whole
   remember 0 as cut

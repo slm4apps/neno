@@ -2,9 +2,10 @@
 # Linux reads the files cmdline and environ of /proc/self. macOS has no /proc: it asks the system (call 202, sysctl) for KERN_PROCARGS2 of its own process (mib 1, 49, pid).
 # Both end as one blob of zero ended texts: the arguments first (argument 0 is the program's own name), then the environment (NAME=value).
 # On a Mac the environment ends before the first text that starts with executable_path= (the system's own notes follow the environment in that buffer).
-# Limits: 262144 bytes for all of it; an argument cannot hold a zero byte. Phrases: "args.count", "args.get" index, "args.env count", "args.env at" index, "args.env value" name.
+# Limits: 262144 bytes for all of it; an argument cannot hold a zero byte. Phrases: "args.count", "args.get" index, "args.env count", "args.env at" index, "args.env value" name, "args.switch" name (an on/off setting).
 # Every phrase gives back the unset when there is nothing to give. The numbers are Linux arm64 call numbers: the linker puts the target's number in (getpid 172, sysctl 202, openat 56).
 use the system plugin
+use the bytes plugin
 
 make a buffer of 262144 bytes as args_blob
 make a buffer of 32 bytes as args_st
@@ -176,18 +177,18 @@ define "args.load mac" taking unused
         calculate the pos plus 1 as pos
       otherwise
         calculate 0 plus 0 as going
-  calculate the len minus the pos as have
-  if the have is less than 1, give back 0
-  copy the have bytes from the pos of raw to 0 of args_blob
+  calculate the len minus the pos as available
+  if the available is less than 1, give back 0
+  copy the available bytes from the pos of raw to 0 of args_blob
   remember 0 as scan
   remember 0 as seen
   remember 0 as end
   remember 0 as envstart
   remember 1 as going
   repeat while the going is 1
-    calculate the have minus the scan as left
+    calculate the available minus the scan as left
     if the left is less than 1
-      calculate the have plus 0 as end
+      calculate the available plus 0 as end
       calculate 0 plus 0 as going
     otherwise
       if the seen is the argc
@@ -300,3 +301,26 @@ define "args.env value" taking name
       give back the out
     calculate the fin plus 1 as pos
   give back the unset
+
+# an on/off setting of the environment (NENO_SANDBOX, NENO_LOCK, NENO_UPDATE_CHECK, NENO_CACHE): "off" for off, OFF, 0, no or false;
+# "on" for on, ON, 1, yes or true; the unset when the variable is not set or empty; any other value gives a note that starts with !
+# and names the values that are allowed (docs/settings.md)
+define "args.switch" taking name
+  do "args.env value" with the name as v
+  if the v is missing, give back the unset
+  if the length of the v is 0, give back the unset
+  if the v is "off", give back "off"
+  if the v is "OFF", give back "off"
+  if the v is "0", give back "off"
+  if the v is "no", give back "off"
+  if the v is "false", give back "off"
+  if the v is "on", give back "on"
+  if the v is "ON", give back "on"
+  if the v is "1", give back "on"
+  if the v is "yes", give back "on"
+  if the v is "true", give back "on"
+  do "join of" with "!" and the name as note
+  do "join of" with the note and "=" as note
+  do "join of" with the note and the v as note
+  do "join of" with the note and " is not a value it takes: set it to off (or 0, no, false) or on (or 1, yes, true), or unset it" as note
+  give back the note

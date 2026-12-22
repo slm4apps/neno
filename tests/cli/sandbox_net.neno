@@ -1,0 +1,49 @@
+# Probe of the sandbox network rule: tries a connection to 127.0.0.1 on PORT_NUMBER and one to 192.0.2.1 (a TEST-NET address, which no host answers), and logs the result code of each.
+# A negative code is the system's error number; 1 (not permitted) is what the sandbox gives for a denied connection. The harness tests/cli/sandbox.sh puts its listener's port in place of PORT_NUMBER.
+use the files plugin
+use the args plugin
+use the bytes plugin
+
+# 8 bytes of a socket address for the port and 127.0.0.1 (ipv 1) or 192.0.2.1 (ipv 2): Linux writes the family in two bytes, a Mac writes a length byte and the family in one
+define "address of" taking port and ipv
+  make a buffer of 16 bytes as sa
+  do "args.mac" with 0 as mac
+  if the mac is 1
+    put the byte 16 at 0 of sa
+    put the byte 2 at 1 of sa
+  otherwise
+    put the byte 2 at 0 of sa
+  calculate the port shifted right by 8 as hi
+  calculate the port and bits 255 as lo
+  put the byte the hi at 2 of sa
+  put the byte the lo at 3 of sa
+  if the ipv is 2
+    put the byte 192 at 4 of sa
+    put the byte 0 at 5 of sa
+    put the byte 2 at 6 of sa
+    put the byte 1 at 7 of sa
+  otherwise
+    put the byte 127 at 4 of sa
+    put the byte 1 at 7 of sa
+  give back the sa
+
+define "net socket" taking unused
+  ask the system for call 198 with 2, 1 and 0 as fd
+  give back the fd
+
+
+# 0 when a connection to the address was made, else the error below 0
+define "net connect" taking port and ipv
+  do "net socket" with 0 as fd
+  do "address of" with the port and the ipv as sa
+  ask the system for call 203 with the fd, the sa and 16 as r
+  ask the system for call 57 with the fd as z
+  give back the r
+
+when the program starts
+  do "net connect" with PORT_NUMBER and 1 as r1
+  log "loopback code:"
+  log the r1
+  do "net connect" with 80 and 2 as r2
+  log "outside code:"
+  log the r2
